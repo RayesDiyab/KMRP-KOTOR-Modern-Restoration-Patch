@@ -27,6 +27,7 @@ the game folder; the rest of this document names them as they were.
 | --- | --- |
 | `KMRP.log`, the installer's log | `KMRP\logs\install.log` |
 | `kmrp-kpm.log`, `kmrp-controller.log`, `kmrp-controller-events.log`, `kmrp-native-joystick.log`, `kmrp-native-preview.log`, `kmrp-layout-lifecycle.log`, `kmrp-confirm-focus.log`, `kmrp-rumble.log`, written by the game's modules | `KMRP\logs\`, the same names |
+| (none) | `KMRP\logs\kmrp-crash.log` and `kmrp-crash-*.dmp`, written when the game crashes, since 2026-11-15 ([`crash-record.md`](crash-record.md)) |
 | `KMRP_KPM.manifest` | `KMRP\kpm.manifest` |
 | `KMRP_DriverCompat.manifest` | `KMRP\driver-compat.manifest` |
 | `KMRP_DPI.manifest` | `KMRP\dpi.manifest` |

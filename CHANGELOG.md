@@ -130,6 +130,33 @@ rejects a tag with a suffix, so no 1.6.0 player is offered the beta. A build who
 has a suffix is offered nothing (`UpdateCheck.IsNewer` does not read it); the AppImage has no
 update check in any case.
 
+### Added
+
+- **A crash record in `KMRP\logs`.** When the game crashes, KMRP's module now writes
+  `kmrp-crash.log` and a minidump, `kmrp-crash-YYYYMMDD-HHMMSS.dmp`, the newest three
+  kept. Both are always written, whatever `debug-logs` says.
+  - The record gives the exception and where it happened, as module+offset. An address in
+    KMRP's engine block is also given as its address in the standalone `swkotor.exe`.
+  - It also gives the crashing thread, its start and its windows, the registers and code
+    bytes, the return addresses a scan of its stack finds, and every module loaded, with
+    its link stamp.
+  - **Why:** a player's logs, sent for crashes in cinematics and at a terminal on
+    2026-11-15, showed when the game ended but not why, so the cause had to be asked for
+    again from Event Viewer.
+  - **How it works:** `SetUnhandledExceptionFilter`, set first thing in `DllMain`. It is
+    put back in first place at every movie window if a later module took it, and the
+    filter it replaced is called afterwards, so Windows' own report is unchanged. The
+    record is written by a thread of its own. A crash with the loader lock held gets the
+    text alone, because a minidump there hangs the game: found by the new test, which
+    killed it after 120 s.
+  - **Source:** `src/controller-native/K1CrashRecord.cpp`; reference
+    [`docs/crash-record.md`](docs/crash-record.md).
+  - **Tested:** `testing/regression/Test-CrashRecord.py` crashes a test program eight
+    ways (null read and write, a second thread, a stack overflow, another module's filter,
+    KMRP's engine block, a call to 0, the loader lock held). Each record was checked, and
+    each minidump's exception stream against it. The module builds with it. **Not yet
+    seen in a game crash.**
+
 ### Fixed
 
 - **Linux AppImage on a Steam Deck: "This display reports no resolution KMRP can use"

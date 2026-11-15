@@ -8,6 +8,7 @@
 #include "KmrpOptions.h"
 #ifdef KMRP_NATIVE_RUNTIME
 #include "K1MovieActivation.h"   // kmrp.dll only
+#include "K1CrashRecord.h"
 #endif
 
 #include <windows.h>
@@ -134,6 +135,7 @@ extern "C" void __cdecl NativeMovieWindowOpenK1(void* player)
     BlackenMovieWindowK1(player);
 #ifdef KMRP_NATIVE_RUNTIME
     KmrpInstallMovieActivationFilterK1();   // once, before this list can end: K1MovieActivation.cpp
+    KmrpKeepCrashRecord();   // first place back from a module loaded since: K1CrashRecord.cpp
 #endif
 }
 

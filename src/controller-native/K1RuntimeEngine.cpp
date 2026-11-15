@@ -9,6 +9,7 @@
 #include "K1RuntimeAssets.h"
 #include "NativeEngine.generated.h"
 #include "K1EngineFields.h"
+#include "K1CrashRecord.h"
 #include <array>
 
 namespace {
@@ -91,6 +92,7 @@ void InitializeEngineAt(int width, int height)
     g_engineFeatures = features;
     Apply(features, &payload);
     if (g_nativeBlock) {
+        KmrpCrashRecordBlock(g_nativeBlock, kBlockSize, kBlockVa);
         g_engineWidth = width; g_engineHeight = height;
         Info("native embedded engine initialized for %dx%d", width, height);
     } else g_engineValues.clear();
@@ -204,6 +206,8 @@ BOOL WINAPI DllMain(HINSTANCE module, DWORD reason, LPVOID)
         // Loaded by KMRP's installer to make the art (KmrpPrepareAssets), not by the game:
         // nothing of the game's is there to change.
         if (GetEnvironmentVariableW(L"KMRP_PREPARE", nullptr, 0)) return TRUE;
+        // First, so that a crash in anything below is recorded too (K1CrashRecord.cpp).
+        KmrpInstallCrashRecord();
         // The installer opts swkotor.exe out of Windows' DPI virtualization with a
         // per-user AppCompat value (DpiCompatibilityOperations in KmrpPatcher.cs),
         // so a scaled desktop does not zoom an interface KMRP has already sized
