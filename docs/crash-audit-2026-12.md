@@ -105,7 +105,7 @@ then fails on the count, and the engine shows the target's name, as intended. Ne
 `SetTarget` nor the `SetNameLabel` it calls (`0x00685AF0`) reads the lists (checked in the
 matching reconstruction). The Mac copy (`macos/patches/kmrp-controller/xbox_hud.cpp`) had the
 same code and has the same fix, untested on the Mac:
-[handoff item 156](macos-handoff-1.5-to-1.6.md#156-the-xbox-huds-name-bar-no-longer-names-slot--1-windows-2026-12-06-crash-audit-c-01).
+[handoff item 156](macos-handoff-1.6-to-1.6.1.md#156-the-xbox-huds-name-bar-no-longer-names-slot--1-windows-2026-12-06-crash-audit-c-01).
 
 **Workaround for 1.6.0 and 1.6.1:** `[Hud] Style=PC` in `KMRP\controller.ini`, or the
 `xbox-hud` option off in KOTOR Patch Manager.
@@ -255,6 +255,52 @@ reconstruction): floats, then the glyph arrays at +0x18 and +0x24. The log has a
 `font-metrics-kept` line when a font was left as it was.
 
 **Status: Fixed.** Not seen in game; a resolution change should look exactly as before.
+
+**Corrected 2026-12-06.** "With +0x38 null, it makes one" holds on one of the load's two paths
+only. The load reads the texture's TXI-loaded flag (texture+0xE6, vtable +0x34); every load
+sets it at its end and only the texture's reset (`0x00420670`) clears it. With the flag clear
+it reads the loose `.txi` and makes the object as described. With it set it parses the TXI the
+texture stored at its first load into +0x38 as it is: a null there crashes in the first field
+(`ParseField` on a null `this`, `0x0042223A`), and no coordinates can be read, because the list
+reader (`0x00421FF0`) takes its lines from the resource stack, which holds no TXI on that path.
+Parsing in place on the loose path has one more fault: each coordinate list is resized by
+`0x00421310`, which copies the old count of entries into a buffer of the new count. All of
+this was seen in game on the second site below. A resolution change reads the new size's
+coordinates (measured 2026-10-04), so the window re-creation leaves the flag clear and this
+site took the safe path; it now goes through the same two-path routine as the second site.
+
+**Second site, found and fixed 2026-12-06.** The audit stopped at the first call. The text
+options page makes the same call: `ReloadFonts` in `K1TextOptions.cpp` ran `0x00422AF0` in
+place on every font texture whenever the Text Size or the font style changed, so a font whose
+`.txi` could not be found or had no glyph coordinates had its `CAurFontInfo` freed under every
+font the same way. It was found by the check of the Mac for these risks
+([handoff item 159](macos-handoff-1.6-to-1.6.1.md)), whose `fonts::Reload` is that routine's
+twin. A change of font resets each font texture first, so its load takes the loose path; a
+change of size alone does not, so its load takes the stored-TXI path.
+
+Seen in game 2026-12-06 with Original Font, in the test game at 3440x1440: the old in-place
+call crashed on the third size step with a corrupt heap (freeing the old coordinate array at
+`0x0042138E`, under the loose path's line loop at `0x00422BFB`). The fresh-object swap above
+crashed on a size step (`ParseField` on a null `this`). A fresh, zeroed object given on every
+path stopped the crash but blanked all text: the stored-TXI path left every coordinate at zero
+(read from the running game: 256 entries, all 0).
+
+Both Windows sites now call one routine, `KmrpFontInfo::Reload` in `K1FontInfoReload.h`. A
+texture with the flag set is not loaded: `KmrpFontMetricsLoadedK1`, the hook at the load's
+common return (`0x00422CC1`), scales its five measures from what they are to the size in use,
+which is all that path could change, and its glyph coordinates stay. A texture with the flag
+clear gets the fresh-object swap, with the fresh object zeroed and taken from the engine's heap
+(`0x006FA7E6`), so the resize copies nothing; the swap happens only when the load left it with
+glyphs. The engine routines are passed in, so the text options harness stands in for them.
+`K1_TXI_LOAD` (`0x00422AF0`) and `K1_FONT_INFO_DESTROY` (`0x00420610`) are named in
+`K1EngineAddresses.h`. `text_options_harness.cpp` models both paths, the flag and the reset,
+and checks in each of its 70 fixtures that the object every font reads stays the same, holds
+the newest TXI after a change of font, is left as it was when the TXI cannot be read or has no
+glyphs, and is only rescaled on a size step; it fails on the null-slot version and on the
+always-load version and passes now. The native runtime module builds and the quick group
+passes (43). **Seen in game 2026-12-06:** HD Font two size steps, Original Font, five size steps
+up and down, HD Font again, two more steps: no crash, all text drawn at every step, glyph
+coordinates read back from the running game correct, no marks over spaces.
 
 ## C-08: rumble calls the engine on a cached player pointer during load screens
 

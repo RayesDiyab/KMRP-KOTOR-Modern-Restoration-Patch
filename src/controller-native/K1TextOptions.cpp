@@ -1,6 +1,8 @@
 // Native K1 settings, using the graphics screen's actual templates and geometry.
 // No pre-authored .gui, fixed resolution, or dependency on controller support.
 #include "K1TextOptions.h"
+#include "K1EngineAddresses.h"
+#include "K1FontInfoReload.h"
 #include "K1TextLayout.h"
 #include "K1TextOptionsPolicy.h"
 #include "K1HudOptions.h"
@@ -724,7 +726,17 @@ void ReloadFonts(bool images) {
         // All styles retain the same native texture/font objects.
         // Reset frees image/GL state, not the CAurFontInfo used by GUI strings.
         if(images)Fn<Simple>(0x420670)(texture);
-        Fn<void(__thiscall*)(void*,const char*)>(0x422AF0)(texture,static_cast<char*>(texture)+0x98);
+        // A reset texture reads its .txi into a fresh object, swapped in only when it
+        // read glyphs, since the load frees the object every font of this name reads
+        // where the .txi is missing or has none; a texture not reset (a change of size
+        // alone) only has its measures scaled, all a load could change there
+        // (K1FontInfoReload.h; crash audit C-07, the second site, 2026-12-06).
+        KmrpFontInfo::Reload(texture,
+            [](void* t){KmrpFontMetricsLoadedK1(t);},
+            [](std::size_t size){return Fn<void*(__cdecl*)(std::size_t)>(static_cast<unsigned>(K1_OPERATOR_NEW))(size);},
+            [](void* t){Fn<void(__thiscall*)(void*,const char*)>(static_cast<unsigned>(K1_TXI_LOAD))(t,static_cast<char*>(t)+0x98);},
+            [](void* info){Fn<void(__thiscall*)(void*)>(static_cast<unsigned>(K1_FONT_INFO_DESTROY))(info);},
+            [](void* info){Fn<void(__cdecl*)(void*)>(static_cast<unsigned>(K1_OPERATOR_DELETE))(info);});
         if(images)Fn<void(__thiscall*)(void*,void*)>(0x46BD10)(Native(0x7A4770),texture);
     }
     // ConstructImage only decodes CPU pixels. The normal build queue also

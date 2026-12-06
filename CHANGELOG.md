@@ -327,7 +327,22 @@ update check in any case.
     through the game.
   - A badge is no longer filed into a screen that loading a save has destroyed.
   - After a resolution change, the font reload can no longer free the glyph data that the
-    game's fonts still use.
+    game's fonts still use. **The same after a change of Text Size or font** (2026-12-06): the
+    text options page reloads every font's TXI the same way (`ReloadFonts`,
+    `K1TextOptions.cpp`), a second copy the audit missed, found while checking the Mac for
+    the same risks. In game (2026-12-06) Original Font crashed on a Text Size step with the old code and
+    with the first version of this fix, and a second version left all text blank.
+    The engine's TXI load takes one of two paths. A texture just reset (a change of font)
+    reads its loose `.txi`; parsing that in place could free the fonts' object or overrun a
+    coordinate list that shrinks. A texture not reset (a change of size alone) parses the
+    TXI it stored at its first load into the object as it is, crashes on a null one, and
+    cannot read coordinates at all. Both sites now go through one routine,
+    `K1FontInfoReload.h`: a reset texture's load gets a fresh object, swapped in only when it
+    read glyphs, so a font whose `.txi` is missing or has no glyphs keeps its metrics; a
+    texture not reset is not loaded, only has its measures scaled by KMRP's hook, as the
+    load would have done, and keeps its glyphs. Seen in game: HD and Original Font, size
+    steps up and down and font switches, text right at every step. `Test-TextOptions`
+    models both paths and fails on each earlier version.
   - Rumble makes no engine call on the character during load screens and fades.
   - The controller patch's first unpack is locked against the movie thread.
 

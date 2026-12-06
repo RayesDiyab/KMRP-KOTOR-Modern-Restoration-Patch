@@ -1,4 +1,5 @@
 #include "K1EngineAddresses.h"
+#include "K1FontInfoReload.h"
 #include "K1RuntimeResolution.h"
 #include <windows.h>
 #include "KmrpOptions.h"
@@ -64,11 +65,11 @@ void Prepare(int width, int height)
 // size's coordinates (measured 2026-10-04: 1920x1080 -> 1920x1200 garbled every
 // label, and switching back restored them).
 //
-// 0x00422AF0 is the engine's own TXI load, __thiscall (texture, name). On a
-// texture that already has the object it parses into it in place; the glyph
-// arrays at +0x18 and +0x24 are resized by the parser (0x00421FF0 -> 0x00421310),
-// so every font keeps its pointer. Only fonts keep the object at all: the load
-// frees it when the TXI gave no glyph coordinates (0x00422C19).
+// 0x00422AF0 is the engine's own TXI load, __thiscall (texture, name). After the
+// window re-creation it reads the loose .txi of the new size, coordinates and all
+// (the measurement above), so the re-creation leaves the textures' TXI-loaded flag
+// clear, as only a reset (0x00420670) does. Only fonts keep the object at all: the
+// load frees it when the TXI gave no glyph coordinates (0x00422C19).
 //
 // 0x007A4798 is the engine's array of textures and 0x007A479C its count: the
 // lookup by name walks it (0x00420AE0). The array at 0x007A4770 is not it: that
@@ -76,48 +77,35 @@ void Prepare(int width, int height)
 // which is why the first version of this reloaded nothing. The name the load
 // takes is the string at +0x98, as 0x0042358B passes it.
 //
-// The load frees the object in two cases: no .txi found (0x00422B80, destroy at
-// 0x00420610, free at 0x006FA390, +0x38 = 0) and a .txi with no glyph coordinates
-// (0x00422C19). Every CAurFont of that name still points at it, so the next text
-// drawn would read freed glyph arrays: a font whose .txi was found at the old size
-// and not at the new one, or a TPC font whose TXI is embedded (the lookup is for a
-// loose .txi). So the load is given a fresh object (with +0x38 null it makes one,
-// 0x00422B2C, as at creation) and the fonts' own object is kept aside. A load that
-// gave glyphs swaps its contents into the fonts' object, which every font then
-// reads; the fresh object, now holding the old arrays, is freed as the engine frees
-// it. A load that freed its object, or skipped the file (0x00422B21), leaves the
-// fonts' object as it was: the old size's metrics, drawn small or large, never a
-// freed read (docs/crash-audit-2026-12.md, C-07). CAurFontInfo is 0x30 bytes with no
-// vtable: floats, then the two glyph arrays at +0x18 and +0x24.
+// The load frees that object where the .txi is missing or has no glyph
+// coordinates, while every CAurFont of that name still points at it, and parsing in
+// place overruns a coordinate list that shrinks, so the reload goes through
+// KmrpFontInfo::Reload (K1FontInfoReload.h, which says how): a font whose TXI cannot
+// be read keeps the old size's metrics, drawn small or large, never a freed read, and
+// a texture the re-creation did not reset only has its measures scaled
+// (docs/crash-audit-2026-12.md, C-07).
 void ReloadFontMetrics()
 {
     void** const textures = *reinterpret_cast<void***>(K1_TEXTURE_LIST);
     const int count = *reinterpret_cast<const int*>(K1_TEXTURE_COUNT);
     if (!textures || count <= 0 || count > 0x100000) return;
-    constexpr std::size_t kFontInfo = 0x38, kFontInfoSize = 0x30;
     int reloaded = 0, kept = 0;
     for (int i = 0; i < count; ++i) {
         void* const texture = textures[i];
-        if (!texture) continue;
-        void** const slot = reinterpret_cast<void**>(static_cast<char*>(texture) + kFontInfo);
-        void* const fonts = *slot;
-        if (!fonts) continue;
-        *slot = nullptr;
-        reinterpret_cast<void(__thiscall*)(void*, const char*)>(0x00422AF0)(
-            texture, static_cast<const char*>(texture) + 0x98);
-        void* const fresh = *slot;
-        *slot = fonts;
-        if (!fresh) {
-            ++kept;
-            continue;
-        }
-        unsigned char held[kFontInfoSize];
-        std::memcpy(held, fonts, kFontInfoSize);
-        std::memcpy(fonts, fresh, kFontInfoSize);
-        std::memcpy(fresh, held, kFontInfoSize);
-        reinterpret_cast<void(__thiscall*)(void*)>(0x00420610)(fresh);   // ~CAurFontInfo
-        reinterpret_cast<void(__cdecl*)(void*)>(K1_OPERATOR_DELETE)(fresh);
-        ++reloaded;
+        if (!texture || !*reinterpret_cast<void**>(static_cast<char*>(texture) + KmrpFontInfo::kSlot)) continue;
+        const bool read = KmrpFontInfo::Reload(
+            texture,
+            [](void* t) { KmrpFontMetricsLoadedK1(t); },
+            [](std::size_t size) {
+                return reinterpret_cast<void*(__cdecl*)(std::size_t)>(K1_OPERATOR_NEW)(size);
+            },
+            [](void* t) {
+                reinterpret_cast<void(__thiscall*)(void*, const char*)>(K1_TXI_LOAD)(
+                    t, static_cast<const char*>(t) + 0x98);
+            },
+            [](void* info) { reinterpret_cast<void(__thiscall*)(void*)>(K1_FONT_INFO_DESTROY)(info); },
+            [](void* info) { reinterpret_cast<void(__cdecl*)(void*)>(K1_OPERATOR_DELETE)(info); });
+        ++(read ? reloaded : kept);
     }
     Log("font-metrics", reloaded, count);
     if (kept) Log("font-metrics-kept", kept, count);

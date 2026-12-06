@@ -25,6 +25,11 @@ int boxesMade=0,boxesShown=0,boxMode=0,cancelAllowed=0;
 std::string boxMessage;
 std::vector<void*> refresh;
 bool fail=false;
+bool missingTxi=false;               // the TXI load finds no .txi and makes no font info
+int rescaled=0;                      // KmrpFontMetricsLoadedK1 calls
+bool glyphless=false;                // the TXI read has no upper-left coordinates
+int infoDestroyed=0;                 // ~CAurFontInfo (0x420610) calls
+void* fontInfo=nullptr;              // fnt_console's CAurFontInfo, the object every font reads
 bool held=false;
 std::map<void*,float> textColours;    // by CSWGuiTextParams::SetColor alone, as the engine's text
 std::map<unsigned,void*> functions;
@@ -90,8 +95,29 @@ void __fastcall AddPanel(void* mockSelf,void*,void* p,int mode,int){active.inser
 void __fastcall SetSelected(void* self,void*,unsigned selected){At<unsigned>(self,0x1C8)=(At<unsigned>(self,0x1C8)&~1u)|(selected&1);}
 void __fastcall SetMax(void* s,void*,int n){At<int>(s,0x70)=n;}
 void __fastcall SetValue(void* s,void*,int n){At<int>(s,0x74)=n;}
-void __fastcall Reset(void* self,void*){++resets;At<unsigned>(self,0x58)=0;At<void*>(self,0x40)=nullptr;At<unsigned char>(self,0xE0)=0;}
-void __fastcall Load(void* mockSelf,void*,const char*){++loads;}
+void __fastcall Reset(void* self,void*){++resets;At<unsigned>(self,0x58)=0;At<void*>(self,0x40)=nullptr;At<unsigned char>(self,0xE0)=0;At<unsigned char>(self,0xE6)=0;}
+void __fastcall DestroyInfo(void*,void*){++infoDestroyed;}
+// The engine's TXI load (swkotor1-reconstruction, init_00422af0). With the texture's
+// TXI-loaded flag (+0xE6) set it parses its stored TXI into +0x38 as it is: never a new
+// object, so a null there is the crash seen in game (ParseField on a null this,
+// 2026-12-06), and no coordinates, so a new object is left with none (all text gone,
+// also seen). With the flag clear (after Reset) a null +0x38 gets a new object first,
+// and a missing .txi, or one with no glyphs, has it destroyed, freed and +0x38 set to 0.
+// Either way the flag is set at the end. A loose parse writes its load's number in the
+// first int and the glyph count at +0x1C.
+void __fastcall Load(void* self,void*,const char*){
+    ++loads;
+    void* info=At<void*>(self,0x38);
+    if(At<unsigned char>(self,0xE6)){
+        assert(info && "TXI parsed into a null CAurFontInfo");
+        assert(At<int>(info,0x1C)>0 && "a stored TXI cannot give coordinates");
+        return;
+    }
+    At<unsigned char>(self,0xE6)=1;
+    if(!info){info=Allocate(0x30);At<void*>(self,0x38)=info;}
+    if(missingTxi||glyphless){DestroyInfo(info,nullptr);Free(info);At<void*>(self,0x38)=nullptr;return;}
+    At<int>(info,0)=loads;At<int>(info,0x1C)=1;
+}
 void __fastcall Image(void* self,void*){++images;At<unsigned char>(self,0xE0)=1;}
 void __fastcall Enqueue(void* self,void*,void* texture) {
     assert(self==Native(0x7A4770));refresh.push_back(texture);
@@ -133,7 +159,7 @@ void Setup() {
     MAP(0x41AB20,AddEvent);MAP(0x40A630,SetFocus);MAP(0x40BD70,Exists);MAP(0x40C830,Remove);MAP(0x40BC70,AddPanel);
     MAP(0x6E00D0,ChoiceCtor);MAP(0x685540,SetSelected);
     MAP(0x417EC0,SetMax);MAP(0x417EE0,SetValue);MAP(0x415DD0,SetFont);
-    MAP(0x420670,Reset);MAP(0x422AF0,Load);MAP(0x41FA30,Image);
+    MAP(0x420670,Reset);MAP(0x422AF0,Load);MAP(0x420610,DestroyInfo);MAP(0x41FA30,Image);
     MAP(0x46BD10,Enqueue);MAP(0x4217F0,BuildAll);
     MAP(0x626DF0,BoxCtor);MAP(0x627130,BoxCancel);MAP(0x414E10,SetColour);
     {
@@ -141,14 +167,14 @@ void Setup() {
         table[0x70/4]=reinterpret_cast<void*>(&BoxMessage);
     }
 #undef MAP
-    auto texture=static_cast<char*>(std::calloc(1,0x100));At<void*>(texture,0x38)=texture;
+    auto texture=static_cast<char*>(std::calloc(1,0x100));fontInfo=std::calloc(1,0x30);At<void*>(texture,0x38)=fontInfo;
     strcpy_s(texture+0x98,16,"fnt_console");At<unsigned>(texture,0x58)=At<unsigned>(texture,0xE8)=99;
     auto normal=static_cast<char*>(std::calloc(1,0x100));At<void*>(normal,0x38)=normal;
     strcpy_s(normal+0x98,16,"NormCubeMap");
     auto textures=new void*[2]{texture,normal};*static_cast<void***>(Native(0x7A4798))=textures;*static_cast<int*>(Native(0x7A479C))=2;
 }
 void CleanupFonts() {
-    auto textures=*static_cast<void***>(Native(0x7A4798));std::free(textures[0]);std::free(textures[1]);delete[] textures;
+    auto textures=*static_cast<void***>(Native(0x7A4798));std::free(textures[0]);std::free(textures[1]);delete[] textures;std::free(fontInfo);
 }
 }
 
@@ -168,6 +194,7 @@ std::vector<void*> KmrpRuntimePanelsK1(const char*) {
 }
 void KmrpReflowTextK1(){++Mock::reflows;}
 bool KmrpRuntimeIsFontK1(const char* name){return !_stricmp(name,"fnt_console");}
+extern "C" void __cdecl KmrpFontMetricsLoadedK1(void*){++Mock::rescaled;}
 static void* captionFollows=nullptr,*captionLeads=nullptr;
 void KmrpTextLayoutCaptionLikeK1(void* control,void* like){captionFollows=control;captionLeads=like;}
 std::uint64_t KmrpRuntimeOverrideFontSetK1(){return Mock::moddedSet;}
@@ -342,6 +369,52 @@ int main(int argc,char** argv) {
         auto texture=(*static_cast<void***>(Native(0x7A4798)))[0];
         assert(At<unsigned>(texture,0x58)!=0 && At<void*>(texture,0x40)!=nullptr);
         assert(Mock::resets==resetBefore+1 && Mock::builds==buildBefore+1 && Mock::refresh.empty());
+        // The font info every font reads stays the same object, holding the newest TXI,
+        // and the fresh object the load made is destroyed and freed (crash audit C-07).
+        assert(At<void*>(texture,0x38)==Mock::fontInfo && At<int>(Mock::fontInfo,0)==Mock::loads);
+        {
+            // A TXI that cannot be read leaves the fonts' object as it was, never freed;
+            // the load frees only the object it was given.
+            const int stamp=At<int>(Mock::fontInfo,0),loadsBefore=Mock::loads,destroyed=Mock::infoDestroyed;
+            Mock::missingTxi=true;
+            At<unsigned char>(texture,0xE6)=0;
+            --At<int>(sliders[Hud],0x74);KmrpTextOptionsFrameK1(manager);
+            assert(Mock::loads>loadsBefore && At<void*>(texture,0x38)==Mock::fontInfo);
+            assert(At<int>(Mock::fontInfo,0)==stamp && Mock::infoDestroyed==destroyed+1);
+            Mock::missingTxi=false;
+            At<unsigned char>(texture,0xE6)=0;
+            ++At<int>(sliders[Hud],0x74);KmrpTextOptionsFrameK1(manager);
+            assert(At<void*>(texture,0x38)==Mock::fontInfo && At<int>(Mock::fontInfo,0)==Mock::loads);
+            assert(Mock::infoDestroyed==destroyed+2);
+        }
+        {
+            // A loose .txi with no glyphs: the same, the load frees what it was given.
+            const int stamp=At<int>(Mock::fontInfo,0),destroyed=Mock::infoDestroyed;
+            Mock::glyphless=true;
+            At<unsigned char>(texture,0xE6)=0;
+            --At<int>(sliders[Hud],0x74);KmrpTextOptionsFrameK1(manager);
+            assert(At<void*>(texture,0x38)==Mock::fontInfo && At<int>(Mock::fontInfo,0)==stamp);
+            assert(Mock::infoDestroyed==destroyed+1);
+            Mock::glyphless=false;
+            At<unsigned char>(texture,0xE6)=0;
+            ++At<int>(sliders[Hud],0x74);KmrpTextOptionsFrameK1(manager);
+            assert(At<int>(Mock::fontInfo,0)==Mock::loads);
+        }
+        {
+            // A change of size alone leaves the textures loaded (flag set): no load at all,
+            // which could only parse into the object as it is and give no coordinates; the
+            // measures are scaled by KMRP's hook and the fonts' object, glyphs and all, is
+            // left as it was, across several steps up and down.
+            assert(At<unsigned char>(texture,0xE6));
+            const int stamp=At<int>(Mock::fontInfo,0),destroyed=Mock::infoDestroyed;
+            for(int step=0;step<4;++step){
+                const int loadsBefore=Mock::loads,rescaledBefore=Mock::rescaled;
+                At<int>(sliders[Hud],0x74)+=step%2?1:-1;KmrpTextOptionsFrameK1(manager);
+                assert(Mock::loads==loadsBefore && Mock::rescaled==rescaledBefore+1);
+                assert(At<void*>(texture,0x38)==Mock::fontInfo && At<int>(Mock::fontInfo,0)==stamp);
+                assert(At<int>(Mock::fontInfo,0x1C)==1 && Mock::infoDestroyed==destroyed);
+            }
+        }
         selected(Original);
         release();SelectOriginal(current,nullptr,nullptr);KmrpTextOptionsFrameK1(manager);assert(style==Original);selected(Original);
         release();const int sameBuild=Mock::builds;
@@ -380,8 +453,11 @@ int main(int argc,char** argv) {
             release();
             // A change: shown at once by the metrics alone, and nothing else happens.
             const int applied=Mock::applies,reset=Mock::resets,built=Mock::builds,loaded=Mock::loads;
+            const int rescaled=Mock::rescaled;
             slide(10);
-            assert(sizing.values[Menus]==Minimum+10 && Mock::loads>loaded && Unsaved() && !greyed());
+            // The fonts are loaded already, so their measures are scaled, not loaded again.
+            assert(sizing.values[Menus]==Minimum+10 && Mock::rescaled>rescaled && Mock::loads==loaded);
+            assert(Unsaved() && !greyed());
             for(int i=0;i<600;++i)frame();
             assert(Mock::applies==applied && Mock::resets==reset);          // however long it waits
             // Save, by the pad's X: Saving is on screen for a frame before the work holds it up.
