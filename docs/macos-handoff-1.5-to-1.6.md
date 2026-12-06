@@ -149,6 +149,7 @@ features** (Icon Size, HUD Size, Text Size, issue 92 and others): this document 
 | 148 | One `lbl_mileftbot.tga` for every size; blend table version 7 |
 | 149 | SDL loaded all or none (audit F-14) |
 | 150 | The old HD font deleted; every style's size from a table |
+| 151 | The PC HUD's combat queue in the game's order (issue 125) |
 
 Items 46 and 47 are in the 1.5.1 group below (46: the controller events log; 47: a Linux
 pad's own key, Windows and Wine only).
@@ -1986,6 +1987,16 @@ reads `assets/hd-fonts/<name>.txi` for `kmrfhdNN.txi`, which `fonts.cpp` (`FontS
 `kmrfhd`. `make_package_art.py` uses Arimo for the package art and needs another font
 (KMRP's own OFL fonts are in the KOTOR-KMRP Font Converter repository). **How to check:**
 text is the same size as before at every text size, and the Mac's sets build.
+
+## 151. The PC HUD's combat queue in the game's order (issue 125) (Windows 2026-12-06)
+
+KMRP's 3440x1440 HUD, `assets/override-3440x1440/mipc210x7.gui`, had `LBL_QUEUE1` and
+`LBL_QUEUE3` swapped (1616 and 1680), so the next queued action stood furthest from the current
+one. The two left edges are swapped in place (QUEUE1 1680, QUEUE2 1648, QUEUE3 1616), and
+Windows' `K1PcHudLayout.inc` is generated again from it. **What the Mac needs:** the Mac's
+sets come from the same file through `prepare_universal_resources.py`, so a rebuild of its sets
+brings it. **How to check:** queue three actions; the next one stands beside the current one.
+
 
 ## Windows-only changes from 1.5 to 1.6 (nothing for the Mac)
 

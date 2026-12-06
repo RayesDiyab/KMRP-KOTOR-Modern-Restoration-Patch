@@ -222,6 +222,14 @@ update check in any case.
 
 ### Fixed
 
+- **The PC HUD's queued combat actions are in the game's order again (issue 125).** The next
+  action stood furthest from the current one and the last nearest. In KMRP's 3440x1440 HUD,
+  `mipc210x7.gui`, `LBL_QUEUE1` was at 1616 and `LBL_QUEUE3` at 1680; the game's own
+  `mipc28x6.gui` steps left from the current action (418, 386, 368, 350). The two left edges
+  are swapped in place in `assets/override-3440x1440/mipc210x7.gui`, and the module's table,
+  `K1PcHudLayout.inc`, is generated again from it (`tools/build_pc_hud.py`), so it holds at
+  every size. **Tested:** `Test-HudOptions` now checks the order; it fails on the old table.
+  **Not yet seen in game:** queue three actions; the next one stands beside the current one.
 - **Fixes from the December 2026 code audit** (`docs/audit-2026-12-findings.md`, F-01 to
   F-17). Each was rechecked against the current source before it was changed, and every other
   place with the same pattern was searched for.
