@@ -333,7 +333,7 @@ update check in any case.
     the same risks. In game (2026-12-06) Original Font crashed on a Text Size step with the old code and
     with the first version of this fix, and a second version left all text blank.
     The engine's TXI load takes one of two paths. A texture just reset (a change of font)
-    reads its loose `.txi`; parsing that in place could free the fonts' object or overrun a
+    looks its TXI up again; parsing that in place could free the fonts' object or overrun a
     coordinate list that shrinks. A texture not reset (a change of size alone) parses the
     TXI it stored at its first load into the object as it is, crashes on a null one, and
     cannot read coordinates at all. Both sites now go through one routine,

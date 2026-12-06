@@ -66,10 +66,11 @@ void Prepare(int width, int height)
 // label, and switching back restored them).
 //
 // 0x00422AF0 is the engine's own TXI load, __thiscall (texture, name). After the
-// window re-creation it reads the loose .txi of the new size, coordinates and all
-// (the measurement above), so the re-creation leaves the textures' TXI-loaded flag
-// clear, as only a reset (0x00420670) does. Only fonts keep the object at all: the
-// load frees it when the TXI gave no glyph coordinates (0x00422C19).
+// window re-creation it reads the new size's TXI, coordinates and all (the
+// measurement above): reloading each picture (0x0041F6A0) runs FreeImage
+// (0x0041F570), which clears the texture's TXI-loaded flag, so the load looks the TXI
+// up again. Only fonts keep the object at all: the load frees it when the TXI gave no
+// glyph coordinates (0x00422C19).
 //
 // 0x007A4798 is the engine's array of textures and 0x007A479C its count: the
 // lookup by name walks it (0x00420AE0). The array at 0x007A4770 is not it: that

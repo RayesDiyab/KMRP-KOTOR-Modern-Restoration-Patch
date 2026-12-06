@@ -245,6 +245,9 @@ change) called it again on every live texture that has font info, in place. Wher
 cannot be found at the new size, or has no glyph coordinates, the object every font still
 points at was freed, and the next text drawn read freed glyph arrays. That applies to a TPC
 font whose TXI is embedded (the lookup is for a loose `.txi`), or to a size's files missing.
+(Corrected 2026-12-06: the lookup asks the resource manager for a TXI, which gives a loose
+`.txi` first and else the TPC's own, `0x0070C920`, as the maintainer's own reverse engineering found, so an
+embedded TXI is found; a size's files missing is the case that remains.)
 
 **Fix.** The load is given a fresh object (with +0x38 null, it makes one at `0x00422B2C`, as
 at creation), and the fonts' object is kept aside. A load that gives glyphs has its contents
@@ -258,16 +261,20 @@ reconstruction): floats, then the glyph arrays at +0x18 and +0x24. The log has a
 
 **Corrected 2026-12-06.** "With +0x38 null, it makes one" holds on one of the load's two paths
 only. The load reads the texture's TXI-loaded flag (texture+0xE6, vtable +0x34); every load
-sets it at its end and only the texture's reset (`0x00420670`) clears it. With the flag clear
-it reads the loose `.txi` and makes the object as described. With it set it parses the TXI the
-texture stored at its first load into +0x38 as it is: a null there crashes in the first field
+sets it at its end; FreeImage (`0x0041F570`) clears it, called by the texture's reset
+(`0x00420670`) and by every load of its picture (`0x0041F6A0`). With the flag clear it looks the
+TXI up again and makes the object as described. With it set it parses the copy of the TXI the
+texture kept at that load into +0x38 as it is: a null there crashes in the first field
 (`ParseField` on a null `this`, `0x0042223A`), and no coordinates can be read, because the list
 reader (`0x00421FF0`) takes its lines from the resource stack, which holds no TXI on that path.
-Parsing in place on the loose path has one more fault: each coordinate list is resized by
+Parsing in place on the lookup path has one more fault: each coordinate list is resized by
 `0x00421310`, which copies the old count of entries into a buffer of the new count. All of
-this was seen in game on the second site below. A resolution change reads the new size's
-coordinates (measured 2026-10-04), so the window re-creation leaves the flag clear and this
-site took the safe path; it now goes through the same two-path routine as the second site.
+this was seen in game on the second site below. A resolution change reloads every picture,
+which clears the flag (and it was measured reading the new size's coordinates, 2026-10-04), so
+this site took the lookup path and the fresh object was safe there; it now goes through the
+same two-path routine as the second site. Checked 2026-12-06 against the maintainer's own
+reconstruction of `CAurTextureBasic::Init`, `FreeImage`, `Reset` and the list resize: it
+agrees on every point above.
 
 **Second site, found and fixed 2026-12-06.** The audit stopped at the first call. The text
 options page makes the same call: `ReloadFonts` in `K1TextOptions.cpp` ran `0x00422AF0` in
@@ -275,12 +282,12 @@ place on every font texture whenever the Text Size or the font style changed, so
 `.txi` could not be found or had no glyph coordinates had its `CAurFontInfo` freed under every
 font the same way. It was found by the check of the Mac for these risks
 ([handoff item 159](macos-handoff-1.6-to-1.6.1.md)), whose `fonts::Reload` is that routine's
-twin. A change of font resets each font texture first, so its load takes the loose path; a
+twin. A change of font resets each font texture first, so its load takes the lookup path; a
 change of size alone does not, so its load takes the stored-TXI path.
 
 Seen in game 2026-12-06 with Original Font, in the test game at 3440x1440: the old in-place
 call crashed on the third size step with a corrupt heap (freeing the old coordinate array at
-`0x0042138E`, under the loose path's line loop at `0x00422BFB`). The fresh-object swap above
+`0x0042138E`, under the lookup path's line loop at `0x00422BFB`). The fresh-object swap above
 crashed on a size step (`ParseField` on a null `this`). A fresh, zeroed object given on every
 path stopped the crash but blanked all text: the stored-TXI path left every coordinate at zero
 (read from the running game: 256 entries, all 0).

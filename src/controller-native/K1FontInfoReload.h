@@ -8,12 +8,16 @@
 // The engine's TXI load, 0x00422AF0 (texture, name), parses into the CAurFontInfo at
 // texture+0x38 in place, the object every CAurFont of that name points at. Which path it
 // takes depends on the texture's TXI-loaded flag, texture+0xE6 (texture_is_txi_loaded,
-// vtable +0x34; swkotor1-reconstruction, texture.cpp, init_00422af0). Every load sets
-// that flag at its end (vtable +0xA4, also when no .txi was found), and only the
-// texture's reset (0x00420670) clears it.
+// vtable +0x34; swkotor1-reconstruction, texture.cpp, init_00422af0, and the maintainer's
+// own reconstruction of CAurTextureBasic, checked 2026-12-06). Every load sets that flag
+// at its end (vtable +0xA4, also when no .txi was found). FreeImage (0x0041F570) clears
+// it, and that runs from the texture's reset (0x00420670) and from every load of the
+// texture's picture (0x0041F6A0).
 //
-// - Flag clear (a texture just reset, as ReloadFonts does on a change of font): it reads
-//   the loose .txi. With +0x38 null it makes an object first; with no .txi found it
+// - Flag clear (a texture just reset, as ReloadFonts does on a change of font, or whose
+//   picture was loaded again, as after a change of resolution): it looks the TXI up
+//   through the resource manager, a loose .txi first, else the TPC's own (0x0044C740,
+//   0x0070C920), and reads it. With +0x38 null it makes an object first; with no TXI found it
 //   destroys the object (0x00420610), frees it (0x006FA390) and sets +0x38 to 0; with a
 //   .txi that gave no upper-left coordinates it does the same (0x00422C19). The next text
 //   drawn would then read freed glyph arrays. Parsing in place has a second fault: each
@@ -21,8 +25,8 @@
 //   entries into a buffer of the new count, so a TXI with fewer glyphs than the last one
 //   writes past the buffer (the heap corruption seen in game 2026-12-06, freeing the old
 //   array at 0x0042138E under 0x00422BFB).
-// - Flag set (every later load without a reset: a change of Text Size, a change of
-//   resolution): it parses the TXI the texture stored at its first load, line by line,
+// - Flag set (every later load with the picture left as it was, as on a change of Text
+//   Size alone): it parses the copy of the TXI the texture kept at that load, line by line,
 //   into +0x38 as it is. It never makes an object there, so with +0x38 null it crashes in
 //   the first field (ParseField on a null this, 0x0042223A; seen in game 2026-12-06 on a
 //   Text Size step with Original Font). It cannot read coordinates either: the list

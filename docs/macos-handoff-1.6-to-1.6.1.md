@@ -462,8 +462,9 @@ Mac. Both Windows sites now call `KmrpFontInfo::Reload` in
 `src/controller-native/K1FontInfoReload.h`: plain C++, no Windows code, the engine's routines
 passed in, so the Mac can include it as it is and pass its own routines for both of its sites
 (the metrics hook, operator new, the TXI load, `~CAurFontInfo`, operator delete). It reads the
-texture's TXI-loaded flag at +0xE6: a texture not reset since its last load (a change of size
-alone) is not loaded, only rescaled, because the load would parse the stored TXI without its
+texture's TXI-loaded flag at +0xE6, which every load sets and FreeImage clears (a reset or a
+new load of the picture): a texture with it set (a change of size alone) is not loaded, only
+rescaled, because the load would parse the stored TXI without its
 coordinates and crash on a fresh object; a reset texture (a change of font) gets a fresh,
 zeroed object, swapped in only when it read glyphs. Check that flag's offset and the metrics
 hook on the Mac build before using it. Seen in game on Windows 2026-12-06 after two failed

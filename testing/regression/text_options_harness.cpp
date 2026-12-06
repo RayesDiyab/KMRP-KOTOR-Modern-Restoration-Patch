@@ -103,8 +103,8 @@ void __fastcall DestroyInfo(void*,void*){++infoDestroyed;}
 // 2026-12-06), and no coordinates, so a new object is left with none (all text gone,
 // also seen). With the flag clear (after Reset) a null +0x38 gets a new object first,
 // and a missing .txi, or one with no glyphs, has it destroyed, freed and +0x38 set to 0.
-// Either way the flag is set at the end. A loose parse writes its load's number in the
-// first int and the glyph count at +0x1C.
+// Either way the flag is set at the end. A parse of a TXI found writes its load's
+// number in the first int and the glyph count at +0x1C.
 void __fastcall Load(void* self,void*,const char*){
     ++loads;
     void* info=At<void*>(self,0x38);
@@ -388,7 +388,7 @@ int main(int argc,char** argv) {
             assert(Mock::infoDestroyed==destroyed+2);
         }
         {
-            // A loose .txi with no glyphs: the same, the load frees what it was given.
+            // A TXI with no glyphs: the same, the load frees what it was given.
             const int stamp=At<int>(Mock::fontInfo,0),destroyed=Mock::infoDestroyed;
             Mock::glyphless=true;
             At<unsigned char>(texture,0xE6)=0;
