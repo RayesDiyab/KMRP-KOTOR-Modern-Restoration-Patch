@@ -97,7 +97,8 @@ Design and build documentation. Engine analysis lives one level over, in
 | [macos/README.md](../macos/README.md) | The macOS build. |
 | [macos/PLAYER-README.md](../macos/PLAYER-README.md) | The players' instructions, shipped in the Mac package as `README.md`. |
 | [macos/WINDOWS-PARITY.md](../macos/WINDOWS-PARITY.md) | Every Windows engine site and its state on the Mac. |
-| [macos-handoff-1.5-to-1.6.md](macos-handoff-1.5-to-1.6.md) | **The Mac's handoff from 1.5 to 1.6, 2026-10-22:** Mac players have 1.5.0 only (1.5.1 never reached them), so every change since that the macOS build needs, 1.5.1's repairs included, with what to do and how to check it. Read it first. |
+| [macos-handoff-1.6-to-1.6.1.md](macos-handoff-1.6-to-1.6.1.md) | **The Mac's handoff from 1.6.0 to 1.6.1, 2026-12-06:** Mac players have 1.6.0, so every change Windows made after the `v1.6.0` tag that the macOS build needs (items 145 on), with the Mac's state, what to do and how to check it. Read it first. |
+| [macos-handoff-1.5-to-1.6.md](macos-handoff-1.5-to-1.6.md) | **The Mac's handoff from 1.5 to 1.6, 2026-10-22 to 2026-11-13 (items 42 to 144):** every change from 1.5.0 to 1.6.0 the macOS build needed, 1.5.1's repairs included; the Mac's 1.6 port (`macos/PORT-1.6.md`) worked from it. Items after 1.6.0 moved to the 1.6.1 handoff. |
 | [macos-app-store.md](macos-app-store.md) | The Mac App Store edition of the game. |
 | [windows-handoff-2026-10-09.md](windows-handoff-2026-10-09.md) | Handoff from the Mac to Windows of that date. |
 | [macos-changes-from-windows.md](macos-changes-from-windows.md) | Retired 2026-10-22 for the file above; points to the old tracker in git history. |

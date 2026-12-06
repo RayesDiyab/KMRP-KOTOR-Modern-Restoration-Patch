@@ -1,0 +1,505 @@
+# macOS handoff: everything from 1.6.0 to 1.6.1
+
+> **Documentation standard.** This document follows
+> [`documentation-standard.md`](documentation-standard.md). Read it before editing
+> this file, and check the result still meets it: measured claims only, every
+> site tabulated, rejected alternatives and corrections kept visible, and
+> anything untested labelled as untested.
+
+**Kind: handoff.** Started 2026-12-06 at the maintainer's request. Mac players have **KMRP
+1.6.0** (`macos/VERSION` says 1.6.0; the package is `KMRP-macOS-1.6.0.dmg`, its port record
+[`macos/PORT-1.6.md`](../macos/PORT-1.6.md)). Windows tagged `v1.6.0` at `14dbe7b` on
+2026-11-13. This document holds everything Windows has changed since that tag that the Mac
+needs, and lists the rest, Windows' alone, at the end with the reason. It continues
+[macos-handoff-1.5-to-1.6.md](macos-handoff-1.5-to-1.6.md), which now ends at item 144.
+
+**How it was made.** A commit-by-commit check of `v1.6.0..84084f3` (26 commits, 2026-11-14 to
+2026-12-06), against the CHANGELOG's Unreleased section and
+[`1.6.1-issue-fixes.md`](1.6.1-issue-fixes.md). Items 145 to 156 were written in the 1.5-to-1.6
+handoff as their changes landed; they moved here on 2026-12-06 with their numbers and their
+text, because the CHANGELOG, the crash audit and the code cite them by number. Where the check
+found one of them incomplete or wrong, a paragraph headed **Added 2026-12-06** or
+**Corrected 2026-12-06** says so. Items 157 on are new.
+
+**Nothing here was built or run on a Mac.** Findings about the Mac were read in `macos/`. Five
+Mac files were changed on Windows since 1.6.0, each with the Windows change it follows, and
+none has been compiled by the Mac's build:
+
+| Mac file | Commit | Item |
+| --- | --- | --- |
+| `macos/patches/kmrp-controller/gui.cpp`, `prompts.cpp` | ae5629e | 145 |
+| `macos/tools/kmrp-livelayout-table.h` (generated) | ae5629e | 157 |
+| `macos/patches/kmrp-layout/text_rows.cpp` | 227ff74 | 146 |
+| `macos/tools/kmrp-guiblend.c` | 9a900af | 148 |
+| `macos/patches/kmrp-controller/backend_sdl.cpp` | bb285a9 | 149 |
+| `macos/patches/kmrp-controller/xbox_hud.cpp` | cb98c8a | 156 |
+
+**Version.** Windows' `PatchVersion` is `1.6.1-beta.1`, set for the Linux-only beta of issue
+102 (CHANGELOG, Unreleased). No 1.6.1 release version is set on any platform yet.
+
+## What changed, and the Mac's state
+
+"Ported" means the change was made in `macos/` from Windows, not built. "Shared" means the Mac
+compiles or builds from the same file, so a Mac build from this commit has it. "Port" means the
+Mac's own code needs the change.
+
+| # | Change | Windows commit | Mac |
+| --- | --- | --- | --- |
+| 145 | X is Assemble on the workbench (issue 104) | ae5629e | Ported |
+| 146 | Equipment rows no longer grow on every slot change (issue 106) | 227ff74 | Ported |
+| 147 | Check: a crash on character creation's Feats page (issue 107, Mac only) | c5069f8 | Check on a Mac |
+| 148 | One `lbl_mileftbot.tga` for every size; blend table version 7 | 9a900af | Shared |
+| 149 | SDL loaded all or none (audit F-14) | bb285a9 | Ported |
+| 150 | The old HD font deleted; every style's size from a table | 8f03248 | Port: `macos/build.sh` breaks without it |
+| 151 | The PC HUD's combat queue in the game's order (issue 125) | b4391bb | Shared |
+| 152 | Mines joined to the grenades on the Xbox-style HUD (issue 113) | 720f41b | Port |
+| 153 | A badge dimmed while its button is disabled (issue 110) | 216e2ea | Port |
+| 154 | X confirms the party selection (issue 111) | 95b92a5 | Port |
+| 155 | KMRP Original HD in every translation's letters (issue 122), packed to the code page | 6bdcec6, 84084f3 | Port |
+| 156 | The Xbox HUD's name bar no longer names slot -1 (crash audit C-01) | cb98c8a | Ported |
+| 157 | The workbench's lightsaber description inside its frame | ae5629e | Shared |
+| 158 | The art pack without the seven HUD files the game never loads | 48bafb0 | Port, optional: the Mac still packs them |
+| 159 | The crash audit's other eight risks (C-02 to C-09) on the Mac | cb98c8a | Port: C-02, C-07, C-08 present; read only |
+| 160 | The December 2026 code audit: what concerns the Mac | bb285a9 | Nothing more to port |
+
+**Not yet fixed on Windows**, so nothing for the Mac yet: issues 66 (map arrow size), 103
+(credits), 119 (portrait tooltip), 118 (Pazaak End Turn), 120 (mouse and pad), 112 (second
+level-up), and the gameplay reports 109, 114, 115 and 116. Their state is in
+[`1.6.1-issue-fixes.md`](1.6.1-issue-fixes.md).
+
+## 145. X is Assemble on the workbench (Windows 2026-11-14, issue 104)
+
+With a pad, upgrades could be added to an item at a workbench but not applied: the game keeps
+the D-pad off `BTN_ASSEMBLE` and `CSWGuiUpgrade`'s handler answers only B and the description
+scroll, so A only reached the focused slot or upgrade, and B cancelled. Windows' X now presses
+Assemble wherever the focus is (`K1_OK_BUTTONS` in `src/controller-native/K1NativeJoystick.cpp`)
+and its badge is `kmrpx_upgasm` (X) in place of `kmrpa_upgasm` (A).
+
+**Made on the Mac, not built or run:** `kOkButtons` in `macos/patches/kmrp-controller/gui.cpp`
+has `CSWGuiUpgrade` (`0x1005a5180`) at `0x3638`, the `BTN_ASSEMBLE` offset `prompts.cpp`
+already gave for the badge, and `prompts.cpp` names `kmrpx_upgasm` there. The offset comes from
+that badge row, which was itself mapped from Windows' `0x2AA0`; it was not read again from the
+Mac binary. **How to check:** at a workbench with a pad, put an upgrade in a slot with A,
+press X: the screen closes, and reopening it shows the upgrade applied. The badge on Assemble
+is X.
+
+## 146. Equipment rows no longer grow on every slot change (Windows 2026-11-15, issue 106)
+
+With the menu Text Size above 50%, the equipment screen's item rows grew taller each time the
+player moved to another slot, until only "None" was left in view (reported on a Steam Deck).
+The screen refills its list on every slot change with the same row objects and has the list
+restore their saved extents first (`CSWGuiListBox::AddControls`, restore extents on, Windows
+`0x006B985A`). Those extents hold the height KMRP's text rows gave the rows. A row that had
+left the list was forgotten, so it came back with that grown height as its authored one, and
+the room for the larger icon was added on top again. Windows' `K1TextRows.cpp` now keeps a
+row's state after it leaves its list (`departed`) and treats a saved height it gave the row
+itself as its own (`OwnHeight`).
+
+**Made on the Mac, not built or run:** the same change in
+`macos/patches/kmrp-layout/text_rows.cpp` (`State::departed`, `Depart`, `OwnHeight`, and
+`RowsForget` erasing from it). It passed a syntax-only clang compile on Windows with a stub
+`mach/mach.h`. That the Mac's equipment screen refills its list the same way was not read from
+the Mac binary. **How to check:** set the menu Text Size to 75%, open Equipment with items in
+the inventory, and move between a slot that has items and an empty one ten times: the rows keep
+one height and every item stays in view.
+
+## 147. Check: a crash on character creation's Feats page (issue 107, Mac only, 2026-11-15)
+
+A public Reddit report, copied into issue 107 on 2026-11-15: with KMRP 1.6 on Steam's Mac
+game, the game crashes every time the player opens the Feats page in character creation. The
+report gives no crash log, macOS version, Mac model or list of other mods, and it has not been
+reproduced. Nothing like it has been reported from Windows or Linux.
+
+**Not reproduced, read on Windows only.** No Mac and no `KOTOR_Exe` were at hand, so this is
+a reading of `macos/` against Windows' code and the reconstructed `CSWGuiFeatsCharGen`
+(`OnPanelAdded`, Windows `0x006F2F30`). The cause is not known.
+
+What opening Feats in character creation does, in order: `OnPanelAdded` shows the Feats
+tutorial box (`ShowTutorialWindow(0x12, ...)`), and when that closes, the granted popup
+(`skillinfo.gui`, "You have been granted the following feat(s) this level."). `BuildButtons`
+fills `LB_FEATS` with the chart's rows (`AddControls(..., 0, 1, 0)`), and the page lays out
+`LB_DESC`. KMRP for macOS changes each of these:
+
+| Suspect | Where | Why it is suspected |
+| --- | --- | --- |
+| The tutorial box fitted to its text, with KMRP's `tutorial.2da` and `tut_*` icons (merged with Override's since item 126) | `popup_fit.cpp`, `assets.cpp` | Shown first. Seen fitted on the Mac on 2026-09-30, on 1.5 |
+| The granted popup: rows spaced, list, OK and panel grown with the text size (`GrantedFilled`, `GrantedBaseline`, `GrantedFrame`) | `granted_popup.cpp`, `text_rows.cpp` | Shown next. The growth with the text size is new on the Mac in 1.6. The popup was seen on 2026-09-30, on 1.5 |
+| `ftchrgen.gui` and `skillinfo.gui` laid out at run time | Live Adaptive Layout, item 116 | New in 1.6. Not seen in play on Windows either |
+| The five KotOR Patch Manager patches added on 2026-11-13 (FTD's Stray Bug Fixes and Widescreen of 2026-11-09, K1 Shader Fixes, MP3 Playback Fix, Anti-Crash Prophylactics) | `macos/third_party/kpm-patches` | Added on release day, and checked only on the menus, Dantooine and Manaan |
+| The chart rows' text size and Icon Size code (`Chart`, `ChainRowExtent`) | `text_rows.cpp` | Less likely: the in-game Abilities screen uses the same row class (`0x1005a9cd0`) and was seen working at 50% and 100% text in 1.6 |
+
+None of the Mac's custom-character screens has been seen in 1.6: the 1.6 playtest of
+2026-11-03 made its character with the quick option (`macos/PORT-1.6.md`, *Playtest*).
+
+**Ruled out by reading:**
+- No hook of the 208 in the Mac package lies in the Feats screen's code or in the chain-row
+  code (`0x10028c000` to `0x10028e000`).
+- Item 146's change is not in 1.6.0 (it came after `v1.6.0`).
+- The controller's Feats offsets in `prompts.cpp` and `gui.cpp` follow Windows' class layout
+  with the Mac's 0x240-byte button (Windows 0x1C4). Its Feats code runs only on a pad press.
+- `ApplyIconRows` writes the chain row's height at `0x100570efc`, which is in
+  `__TEXT,__const` (`resolution_sizes.cpp`), so putting that page back to read and execute is
+  correct.
+
+**To check:**
+1. With the package installed as a player gets it, start New Game, choose Custom, and go to
+   Feats. Note whether the crash comes before the tutorial box, after it closes (as the
+   granted popup opens), or once the page itself is shown. Keep the crash report from
+   Console.
+2. If it crashes, install again with the five KotOR Patch Manager patches of 2026-11-13
+   ticked off in KotOR Patch Manager, then try again. This tells KMRP's own code apart from
+   theirs.
+3. Try at 50% and at 100% Text Size, and with an empty `Override` and one holding a mod's
+   `tutorial.2da`.
+4. If it does not crash, ask the reporter for the crash report, macOS version, Mac model and
+   mod list. Ask the maintainer before posting anything on the issue.
+
+## 148. One `lbl_mileftbot.tga` for every size; blend table version 7 (Windows 2026-11-16)
+
+At 4:3 sizes the boxes behind the HUD's eight top-right buttons were one solid black bar that
+showed between the buttons. The build drew the texture per size from that size's
+`mipc28x6.gui`, but since item 59 the module places those buttons from the 3440x1440 HUD, and
+in every 4:3 file the buttons overlap. It is now one file, drawn from
+`assets/override-3440x1440/mipc210x7.gui` (`tools/build_menubg_texture.py`), in the common
+files. `gui-blend.bin` is version 7 with no HUD section, and `kmrp-guiblend.c` no longer draws
+it.
+
+**For the Mac:** the helper change is in the shared `macos/tools/kmrp-guiblend.c`, and the
+table and the common files come from the same build, so a Mac package built from this commit
+has it. The Mac places the PC HUD from the same table (`macos/patches/kmrp-assets/pc_hud.cpp`
+includes `K1PcHudLayout.h`), so the boxes fit it there too. **How to check:** at a
+4:3 size such as 1600x1200, the eight buttons stand on separate boxes with the game showing
+between them, and at 50% and 100% HUD Size the boxes stay under the buttons.
+
+## 149. SDL loaded all or none (Windows 2026-12-05, audit F-14)
+
+When `kmrp-sdl3.dll` lacked one of the functions KMRP uses, the loader stopped at it and freed
+the library, but the pointers it had already filled still pointed into the freed library.
+Nothing called them, since every call is behind a flag that stays false, so it was latent.
+Windows' `K1ControllerBackend.cpp` now resolves every function, and if any is missing clears
+them all before freeing the library.
+
+**Made on the Mac, not built or run:** the same change in
+`macos/patches/kmrp-controller/backend_sdl.cpp` (`Load`: `missing`, `CLEAR`); the log line
+still names the first missing function. A syntax-only clang compile on Windows with stub
+`dlfcn.h`, `unistd.h` and `mach-o/dyld.h` raised nothing in the changed lines (only
+`CLOCK_MONOTONIC`, which the stubs leave out). **How to check:** nothing changes with the
+shipped `kmrp-sdl3.dylib`: the log still says `SDL3 3.4.16 loaded from ...` and a pad works.
+
+## 150. The old HD font deleted; every style's size from a table (Windows 2026-12-06)
+
+The old HD font is gone from the repository: `assets/hd-fonts` (its 18 atlases and TXI
+files), `assets/fonts` (Old Republic, Arimo, `KOTOR_UI_Open.ttf`, the FontForge files and the
+glyph templates) and its tools (`build_font_from_ttf.py`, `build_font_scale_sets.py`,
+`build_kotor_font.py`, `export_glyph_templates.py`, `build_hd_fonts.py`), with the superseded
+HD Original tools `build_hd_original_fonts.py` and `build_hd_original_otf.py`. KMRP's two
+fonts are the game's own and KMRP Original HD. What Windows changed:
+
+- **The size reference.** Every style's size was reckoned from the old font's TXI files,
+  carried in the pack as `kmrfhdNN.txi`. Their 18 `fontheight` values are now a table, the same
+  numbers: `FONT_SIZE_REFERENCE` in the new `tools/hd_font_sizes.py` (no Windows imports) and
+  `kFontSizeReference` in `K1RuntimeAssets.cpp`. The pack no longer carries `kmrfhd`
+  (pack version 11).
+- **The sets.** `prepare_universal_resources.py` no longer takes the `hd_fonts` argument or
+  `--font-scale-sets`. Each set now carries the 18 TXI files the module writes for KMRP
+  Original HD at the set's size (`hd_font_sizes.shared_font_txi`) and no atlas; the layouts
+  are measured with them (the Controller Layout screen's captions, the Container's width,
+  the prompt list). The script also makes HD Original's `fnt_galahad14` from the texture
+  pack first (`build/native-runtime/hd-original-fonts`).
+- **The remapping screen's "?".** Its outline is in
+  `assets/controller-glyphs/remap-question-mark.json`, taken from `KOTOR_UI_Open.ttf`. The
+  controller patch's drawn mark is byte for byte the same.
+
+**What the Mac needs:** `macos/build.sh` still passes `$ROOT/assets/hd-fonts` and
+`--font-scale-sets`, which the script no longer accepts: drop both. `make_kmrp_assets.py`
+reads `assets/hd-fonts/<name>.txi` for `kmrfhdNN.txi`, which `fonts.cpp` (`FontSizes`,
+`Source("kmrfhd", ...)`) reads for its size: either write `fontheight <value>` from
+`hd_font_sizes.FONT_SIZE_REFERENCE`, or, like Windows, put the table into `fonts.cpp` and drop
+`kmrfhd`. `make_package_art.py` uses Arimo for the package art and needs another font
+(KMRP's own OFL fonts are in the KOTOR-KMRP Font Converter repository). **How to check:**
+text is the same size as before at every text size, and the Mac's sets build.
+
+## 151. The PC HUD's combat queue in the game's order (issue 125) (Windows 2026-12-06)
+
+KMRP's 3440x1440 HUD, `assets/override-3440x1440/mipc210x7.gui`, had `LBL_QUEUE1` and
+`LBL_QUEUE3` swapped (1616 and 1680), so the next queued action stood furthest from the current
+one. The two left edges are swapped in place (QUEUE1 1680, QUEUE2 1648, QUEUE3 1616), and
+Windows' `K1PcHudLayout.inc` is generated again from it. **What the Mac needs:** the Mac's
+sets come from the same file through `prepare_universal_resources.py`, so a rebuild of its sets
+brings it. **How to check:** queue three actions; the next one stands beside the current one.
+
+**Corrected 2026-12-06:** the queue's places reach the Mac through the code, not only the sets.
+The Mac's `macos/patches/kmrp-assets/pc_hud.cpp` and `hud_options.cpp` include
+`src/controller-native/K1PcHudLayout.h`, which includes the regenerated `K1PcHudLayout.inc`,
+so the Mac's PC HUD takes the new order when its module is built from this commit; the sets
+bring the same file.
+
+
+## 152. Mines joined to the grenades on the Xbox-style HUD (issue 113) (Windows 2026-12-06)
+
+The Xbox-style HUD's third place showed the target's grenades while it offered any and the
+character's mines otherwise, so mines could not be chosen in a fight. Windows'
+`KmrpXboxHudListsK1` (`K1XboxHud.cpp`) now joins the mines (the fourth personal list) to the
+end of the target's grenade list while it has entries, with `JoinList`, as the medical items
+are joined. **What the Mac needs:** the same join where the Mac's Xbox HUD builds its lists, if
+it shares the place. **How to check:** in a fight with grenades and mines, the third place lists
+both and a mine is laid.
+
+**Added 2026-12-06:** the Mac's lists are joined in `ShapeLists`
+(`macos/patches/kmrp-controller/xbox_hud.cpp`), which already joins the other usable items to
+the medical ones with the Mac's `JoinList`, and the Mac file has Windows' place numbers
+(`kSharedTarget = 2`, `kSharedPersonal = 6`, `kTargetSlots = 3`). Windows' change, with the
+Mac's list stride (`kListStride`, 0x10) in place of 0xC:
+
+```cpp
+void* grenades = Part(menu, kMenuActionLists + kSharedTarget * kListStride);
+if (ListCount(grenades) > 0)
+    JoinList(grenades, Part(hud, kHudPersonalLists + (kSharedPersonal - kTargetSlots) * kListStride));
+```
+
+On Windows it runs before the target's lists are read for the HUD; where in the Mac's frame
+`ShapeLists` runs against that was not read.
+
+
+## 153. A badge dimmed while its button is disabled (issue 110) (Windows 2026-12-06)
+
+Windows' `SyncK1BadgeOverlays` (`K1XboxControls.cpp`) now dims a badge label every frame
+while its button's enabled bit (bit 3 of the control's flags at `+0x44`, which
+`CSWGuiControl::SetEnabled`, `0x004176A0`, writes) is clear, with Pazaak's shade, 0.4
+(`KmrpPromptDimK1`). Level-up's first screen disables Back and its B was bright. **What the Mac
+needs:** the same check where the Mac syncs its badge labels. **How to check:** level up with a
+pad; B is dim on the first screen.
+
+**Added 2026-12-06:** the Mac syncs its badge labels in `overlays::Sync`
+(`macos/patches/kmrp-controller/overlays.cpp`), which copies only the visible bit today, and
+has Pazaak's shade as `overlays::Dim(button, dim)` (0.4), which `pazaak.cpp` already calls. The
+Mac's `gui.cpp` names two bits of the flags byte at `+0x68`: `kCtlSelectable` (0x08) and
+`kCtlDisabled` (0x20). Which one Aspyr's `SetEnabled` writes was not read; read it in
+`KOTOR_Exe` before choosing, since Windows' bit 3 (0x08) is the one `SetEnabled` writes there.
+
+
+## 154. X confirms the party selection (issue 111) (Windows 2026-12-06)
+
+Windows adds `{K1_PARTY_SELECT_PANEL_VTABLE, 0x28B0}` to `K1_OK_BUTTONS`
+(`K1NativeJoystick.cpp`), so X presses OK from any focus, and the badge is `kmrpx_ptyok` (X,
+shown always) in place of `kmrpa_ptyok` (A, on focus). **What the Mac needs:** the same row in
+the Mac's OK list and, in `macos/patches/kmrp-controller/prompts.cpp`, `{0x3400,
+"kmrpx_ptyok", Variant::None, ...}` (BTN_DONE); the badge comes from
+`build_controller_prompt_textures.py`. **How to check:** party select with a pad: A adds or
+removes, X confirms from any focus, B backs out.
+
+**Added 2026-12-06:** both addresses are already in the Mac's files. `CSWGuiPartySelection`'s
+vtable is `0x1005ada20` (`prompts.cpp`, the `kPartySelectPrompts` row of the panel table) and
+`BTN_DONE` is `+0x3400` (`kPartySelectPrompts`, Windows `0x28B0`), so the row in `kOkButtons`
+(`macos/patches/kmrp-controller/gui.cpp`) is `{0x1005ada20UL, 0x3400}`, and the badge row
+becomes `{0x3400, "kmrpx_ptyok", Variant::None, nullptr, nullptr}`.
+
+## 155. KMRP Original HD in every translation's letters (issue 122) (Windows 2026-12-06)
+
+The HD atlases in `assets/hd-original-fonts` now hold the letters of Windows-1250, 1251, 1253,
+1254 and 1257 beside Windows-1252's, whose cells did not move. Seven atlases grew from 1024 to
+2048 a side, and every TXI now has 256 places (fnt_console had 127, dialogfont32x32 and the
+Light fonts 255). Each other code page has a TXI of its own in
+`assets/hd-original-fonts/cpNNNN/`, the same atlas pointed at its letters; Windows' pack
+carries them as `kmrf50NN.txi`, `kmrf51NN`, `kmrf53NN`, `kmrf54NN` and `kmrf57NN`
+(`tools/hd_font_sizes.py`, `CODE_PAGE_PREFIX` and `hd_original_code_page`). Windows' module
+reads the game's `dialog.tlk` once a run to learn its code page (`K1CodePage.h`, no Windows
+code in it; reference `tools/kmrp_codepage.py`), reads HD Font's TXI for that code page with
+the one atlas (`K1RuntimeAssets.cpp`, `HdTxiPrefix`, `StyleTxiPrefix`), and leaves the game
+its own fonts where KMRP has none of the style for it: Original Font outside Windows-1252, any
+style in a two-byte code page.
+
+**What the Mac needs:**
+
+- `macos/tools/make_kmrp_assets.py`: add the five code pages' TXI files under those names
+  (`hd_font_sizes.hd_original_code_page(name, encoding)` for each `CODE_PAGE_PREFIX` entry).
+  The atlases themselves come from the same files as now, only larger.
+- `macos/patches/kmrp-assets/fonts.cpp`: include `K1CodePage.h` and read the game's
+  `dialog.tlk` with it once; `CachedFont` takes the atlas prefix and the TXI prefix apart (the
+  cached pair named by the TXI's); `LinkFonts` picks the prefix as Windows'
+  `StyleTxiPrefix` does and leaves names out of a fresh view where it returns none.
+- `macos/patches/kmrp-assets/fonts.cpp`, `CachedFont`: pack the atlas to the code page
+  before fitting it, as Windows does. Windows' `CachedFont` reads the atlas's side from the
+  TGA header, calls `KmrpAtlasCompact::Compact(txi, tga, packed)` (`K1AtlasCompact.h`, plain
+  C++17, no Windows code: include it as it is) on the decoded atlas and the code page's TXI,
+  fits the result with `FitAtlas` as before, and writes `texturewidth` as the unpacked
+  atlas's fitted width times `packed` over the side, rounded up to six decimals, in whole
+  numbers: `(width * packed * 10000 + side - 1) / side` millionths, `width` being
+  `lround(side * factor)`. `packed` is the new square's side, the old side where nothing
+  changed (the formula then gives `width / 100` exactly). Without packing the seven atlases
+  that grew to 2048 fit to four times the pixels they did: about 84 MB more at 100% text
+  on a 2160-line screen and 21 MB at 1080 (measured from `FitAtlas`, not in game). With it
+  the 17 atlases take 110 to 115 MB at the bake size by code page, where 1.6.0 took 236 MB.
+  *Corrected 2026-12-06:* this item first said "the fitted copies are as before", then gave
+  the 84 MB as a cost Windows shared; Windows now packs. A first packing into oblong
+  atlases overlapped list rows in game and was replaced the same day by squares: the
+  engine steps between lines by v span x `texturewidth`.
+
+**How to check:** `testing/regression/code_page_harness.cpp` is plain C++17 and reads
+`dialog.tlk` files the way the module does; `Test-CodePage.py` builds it with MSVC only, so on
+the Mac build it with clang and compare its answers with `tools/kmrp_codepage.py`.
+`testing/regression/atlas_compact_harness.cpp` does the same for the packing
+(`Test-AtlasCompact.py`): built with clang it must write the same files as on Windows. In play: English text unchanged, the Options list's rows one under another as in 1.6.0 (oblong packing laid them over each other); a Polish or Russian `dialog.tlk` shows its letters
+under HD Font, and the game's own fonts under Original Font.
+
+**Also (same day):** in `fnt_d16x16.txi` and `fnt_d10x10b.txi` the cells of `]`, `‹` and `‘`
+(places 0x5D, 0x8B, 0x91) are narrowed to the width of `[`, `›` and `’` (192 px to 36, 36
+and 24), the left and top unchanged, so a conversation line has no wide gap after them. The
+atlas pixels are the same. The Mac takes this with the same TXI files; nothing in its code.
+
+## 156. The Xbox HUD's name bar no longer names slot -1 (Windows 2026-12-06, crash audit C-01)
+
+A Windows player's game crashed five times reading the target action menu's slot -1:
+`CSWGuiTargetActionMenu::SetTarget` reads `m_aActions[slot].IsActive()` before it checks the
+slot is not negative, and the Xbox HUD set the slot to -1 for that call to keep the target's
+name in the name bar ([`crash-audit-2026-12.md`](crash-audit-2026-12.md), C-01). Windows now
+names the focused slot and sets that slot's list count to 0 for the one call, then puts both
+back. **The Mac copy had the same code** (`macos/patches/kmrp-controller/xbox_hud.cpp`, the
+`if (seen)` block in `Frame`) and was changed the same way from Windows, with the Mac's
+`kListStride` (0x10) and `kListCount` (+8); **it was not built or tried on the Mac.**
+**What the Mac needs:** build it, and confirm in the Mac executable that `UpdateNameLabel`
+(`0x100230cb4`) reads no action list, as `0x00685CB0` does not on Windows. **How to check:**
+with a pad and the Xbox HUD, target an enemy and move the focus along its action slots: the
+name bar keeps the target's name, and nothing crashes. The rest of the crash audit is
+Windows code only; `macos/patches/` was not reviewed for the same kinds of bug.
+**Added 2026-12-06:** it has been read since, item 159.
+
+## 157. The workbench's lightsaber description inside its frame (Windows 2026-11-14, ae5629e)
+
+On the upgrade screen for a lightsaber the description's text started about 3 to 7 px right of
+and 3 to 5 px below its frame's inner edge, against about 15 and 22 px on the item list before
+it (the maintainer's screenshots, 3440x1440). The lightsaber screen's `LB_DESC_LS` sat at
+(1768, 198), level with its frame `LBL_DESCBG_LS` (1758, 198). In
+`assets/override-3440x1440/upgrade.gui` it is now 1780, 216, 1375 x 996 (was 1768, 198,
+1387 x 1014): the item list's inset, its right and bottom edges where they were. The other
+upgrade screen's `LB_DESC` already sits further in and is unchanged.
+
+**Shared:** `macos/tools/kmrp-livelayout-table.h`, which `tools/build_live_layout.py` writes from
+that file, changed in the same commit in that one row, and the Mac lays the screens out with it
+since its 1.6 port (`assets.cpp`, `KmrpLiveLayoutSet`; `macos/PORT-1.6.md`, items 102 and 111
+to 124). A Mac build from this commit has it. **Not seen in the game on any platform.** **How
+to check:** at a workbench, open a lightsaber's upgrade screen: the description's first line
+stands as far from the frame's top left corner as on the item list.
+
+## 158. The art pack without the seven HUD files the game never loads (Windows 2026-12-06, 48bafb0)
+
+Windows' `kmrp-assets.pack` named, for each resolution, nine HUD files besides KMRP's
+Controller Layout screen and prompt list. KMRP's HUD selector (constructor at `0x0068C4E2`)
+loads only `mipc210x7` (at 3440 wide) and `mipc28x6` (everywhere else); `mi8x6`, `mipc8x6`,
+`mipc10x7`, `mipc12x9`, `mipc16x12`, `mipc212x9` and `mipc216x12` were never read. They are
+left out by `UNLOADED_HUD` in `tools/build_native_assets.py` (pack version 10), and
+`kUnloadedHud` in `K1RuntimeAssets.cpp` deletes the blend helper's copies when a size's set is
+made.
+
+**The Mac still packs all seven, and loads none of them with KMRP's sets** (read 2026-12-06,
+not built). `macos/build.sh` makes `layouts.zip` with `tools/pack_resolution_layouts.py`, which
+has no HUD filter, and `macos/tools/make_kmrp_assets.py` turns every entry of each size's index
+into a pack entry; it imports neither `UNLOADED_HUD` nor anything like `kUnloadedHud`, and
+nothing in `macos/patches/kmrp-assets` deletes them. Which HUD file the game loads is set by the
+Mac's widescreen patch: in its `.gui`-file mode, which KMRP forces whenever it has a set
+(`kmrp-assets/layouts_ini.cpp`), `WriteGuiFileHudTemplate`
+(`macos/third_party/kpm-patches/K1WidescreenPatch/mac_widescreen.cpp`) points all five name
+sites of the HUD's constructor (`0x100233429` to `0x1002334d8`) at `mipc28x6`, or at
+`mipc210x7` at 3440x1440. Only its own layout mode, which does not use KMRP's sets, pins
+`mipc212x9`. The strings' addresses (`0x10052ac5c`, `0x10052ac52`) are taken from that
+source's comment, not read in `KOTOR_Exe`.
+
+**Corrected 2026-12-06:** the comment above `UNLOADED_HUD` in `tools/build_native_assets.py`
+says "The Mac's sets keep them: its widescreen patch loads mipc212x9". That holds only for the
+widescreen patch's layout mode, not with KMRP's sets.
+
+**What the Mac can do:** nothing is broken; the seven are dead weight in the pack and the
+cache, as they were on Windows. To match Windows, leave `UNLOADED_HUD` out in
+`make_kmrp_assets.py` and delete the blend helper's copies when a set is made, as
+`kUnloadedHud` does in `K1RuntimeAssets.cpp`, then correct that comment. A mod's own copy of a
+HUD file in Override is handled apart (`assets.cpp`, `kmrp-livelayout-table.h`) and is not
+affected. **How to check:** the pack's index names four files per size; the PC HUD and the
+Xbox-style HUD look as before at 1512x982, 3024x1964 and 3440x1440.
+
+## 159. The crash audit's other eight risks (C-02 to C-09) on the Mac (2026-12-06, cb98c8a)
+
+[`crash-audit-2026-12.md`](crash-audit-2026-12.md) found eight more crash risks of the kind
+item 156 fixes, by reading Windows' native code; none has been seen in a crash. Windows fixed
+all eight in `cb98c8a`. Item 156 said the Mac's patches were not reviewed for them. They were
+read on 2026-12-06, in `macos/` on Windows (no Mac and no `KOTOR_Exe` at hand):
+
+| ID | Windows risk | Mac code | On the Mac |
+| --- | --- | --- | --- |
+| C-02 | The D-pad on the Abilities screen with an empty Powers or Feats list reaches the game's list routine, which never checks for empty | `macos/patches/kmrp-controller/gui.cpp`: `kAbilities` (`0x10022d672`) is in `kNativeDirectionPanels`, and `NavigateFocus` hands the direction to the panel with no check of the list's count | **Present in KMRP's code.** Whether Aspyr's list handler checks the count was not read |
+| C-03 | The device count raised a frame before the pad's state block exists | `kmrp-controller/native.cpp`: `KmrpControllerTick` calls `EnsurePadState(input)` before it raises the count, in the same call | Not present |
+| C-04 | The background prebuild empties a size's folder the game is reading | `kmrp-assets/assets.cpp`: no prebuild thread; sets are made on the game's thread, and the game is given `set-<pid>-<n>`, a folder of hard links, never the set itself | Not present. Left over: where `link()` fails, `Link` falls back to `symlink`, and another process emptying an unsealed set would leave dangling links |
+| C-05 | Out of memory throws out of a hook or a thread | No `try` or `catch` in `macos/`; exceptions on (`macos/tools/make_kmrp_patch.py`, no `-fno-exceptions`) | Same shape, trigger absent: the module is x86_64, so the 32-bit address space that runs out on Windows does not exist. Judged negligible |
+| C-06 | A badge label filed into a panel already destroyed | `kmrp-controller/prompts.cpp` reads `FrontPanel(manager)` afresh every frame; `overlays::Make` files into the panel its caller passes | Not present |
+| C-07 | The font reload after a size change calls the TXI load in place, which frees the font info every font points at where the `.txi` is missing or has no glyphs | `kmrp-assets/resolution.cpp`, `ReloadFontMetrics`: Windows' old code, unchanged, calling `0x1001f866a` on every texture with info at `+0x48`; its own comment says the load frees the object when the TXI gives no glyph coordinates. The same call is in `kmrp-assets/fonts.cpp`, `fonts::Reload` | **Present.** Whether the Mac also frees on a missing `.txi` was not read |
+| C-08 | Rumble calls the engine on a cached player pointer during load screens and fades | `kmrp-controller/rumble.cpp`, `Tick`: `EngineSilent` only mutes; `PollHealth` and `UpdateSabers` still run, and `UpdateSabers` calls GetEquippedItemID (`0x1002977b4`) on the creature pointer | **Present, milder:** health is found by object id through the server, and `VfxOn` reads with `mach_vm_read_overwrite`. Whether `0x10028bc40` caches the player as Windows' `0x005F1420` does was not read |
+| C-09 | The controller patch's first unpack runs on two threads at once | `kmrp-controller/standalone.cpp`, `Unpack` and `FilesDirectory`: unlocked, as Windows' was | Probably not present: Windows' second thread is its movie thread, and the Mac's movie loop (`0x1000139e4`) is described as running inside the game loop (`gameplay.cpp`, `backend_sdl.cpp`); the preload thread is given the folder already made. Which thread runs Aspyr's movie loop was not read |
+
+The table comes from a read of the Mac source by a helper agent, which the maintainer's session
+spot-checked against the files for C-02, C-07 and C-08 and the HUD item (158); C-03 to C-06 and
+C-09 were not re-read.
+
+**What the Mac needs:**
+
+- **C-07 first:** do as Windows' `ReloadFontMetrics` now does (`K1RuntimeResolution.cpp`;
+  [`crash-audit-2026-12.md`](crash-audit-2026-12.md), C-07): give the load a fresh object, keep
+  the fonts' object aside, swap the contents in only when the load gives glyphs, and free the
+  fresh one as the engine does. It needs, read in `KOTOR_Exe`, the Mac's `CAurFontInfo` size
+  (Windows' 0x30 bytes, no vtable; the 64-bit layout differs) and its destructor and the
+  delete it is freed with. Apply it to both sites, `ReloadFontMetrics` and `fonts::Reload`.
+- **C-02:** spend the D-pad press on the Abilities screen while the shown list (Powers or
+  Feats) is empty, as Windows' `AbilityChartEmptyK1` does (`K1NativeJoystick.cpp`). It needs
+  the Mac's offsets of `CGuiInGame`'s ability view (Windows `+0xBC0`) and the two lists'
+  counts (Windows `+0x3F78`, `+0x3F88`).
+- **C-08:** skip the saber and health work, not only the output, while `EngineSilent` is
+  true, and mark the health reading invalid so a change across a load is no hit, as
+  Windows' `K1Rumble.cpp` now does (`g_health.valid = false` while `frozen`).
+
+**Also on Windows (found by this read, fixed 2026-12-06):** Windows had a second copy of
+C-07's call. `ReloadFonts` in `src/controller-native/K1TextOptions.cpp` called the TXI load
+(`0x00422AF0`) in place on every font texture whenever the text size or the font style
+changed, and `cb98c8a` had not changed it. It is the same call `fonts::Reload` makes on the
+Mac. Both Windows sites now call `KmrpFontInfo::Reload` in
+`src/controller-native/K1FontInfoReload.h`: plain C++, no Windows code, the engine's routines
+passed in, so the Mac can include it as it is and pass its own routines for both of its sites
+(the metrics hook, operator new, the TXI load, `~CAurFontInfo`, operator delete). It reads the
+texture's TXI-loaded flag at +0xE6: a texture not reset since its last load (a change of size
+alone) is not loaded, only rescaled, because the load would parse the stored TXI without its
+coordinates and crash on a fresh object; a reset texture (a change of font) gets a fresh,
+zeroed object, swapped in only when it read glyphs. Check that flag's offset and the metrics
+hook on the Mac build before using it. Seen in game on Windows 2026-12-06 after two failed
+versions; `docs/crash-audit-2026-12.md`, C-07, has the details.
+
+**How to check:** on the Abilities screen of a character with no powers, press the D-pad
+towards Powers and along it: nothing crashes. Change the resolution, then the Text Size and the
+font, ten times each: text keeps its letters. With a pad and rumble on, travel between modules
+and through a cutscene: nothing crashes.
+
+## 160. The December 2026 code audit: what concerns the Mac (Windows 2026-12-05, bb285a9)
+
+[`audit-2026-12-findings.md`](audit-2026-12-findings.md), F-01 to F-17. What it says about the
+Mac, item by item:
+
+| Finding | Windows | The Mac |
+| --- | --- | --- |
+| F-14, SDL partial load | Fixed | Ported: item 149 |
+| F-16, the pack's TGA filter and the font atlas fit in 32 bits | Fixed: sizes in 64 bits; the fit refuses an atlas over 65,535 px a side or 64 MB | Read, left alone: the Mac's `FitAtlas` (`macos/patches/kmrp-assets/fonts.cpp`) is built for x86_64 and arm64 only, where `size_t` is 64 bits |
+| F-12, 64 KB arrays on the stack every frame | Fixed: heap strings | Read, left alone: the Mac's 64 KB buffers (`assets.cpp`, `fonts.cpp`) are in load-time functions, not per frame |
+| F-11, Windows and Mac copies of the same logic (`K1Rumble.cpp` and `rumble.cpp`, `K1TextRows.cpp` and `text_rows.cpp`) | Deferred | Deferred until after the Mac handoff: sharing them means the Mac build compiling Windows sources |
+| F-03, KotOR Patch Manager keeps hooks it wrote when a later one fails | Narrowed; a rollback proposed in KMRP's KPM fork | The Mac installs through KotOR Patch Manager too, so a fix there would reach it; nothing to port |
+
+The rest (F-01, F-02, F-06, F-07, F-09, F-13, F-17, and the build tools found by
+`tools/find_vcvars.cmd`) is Windows' start-up, crash record, build and CI, in the table below.
+
+## Windows-only changes from 1.6.0 to 1.6.1 (nothing for the Mac)
+
+| Change | Commit | Why not the Mac |
+| --- | --- | --- |
+| Linux AppImage on a Steam Deck: portrait modes read as their landscape size (issue 102), `1.6.1-beta.1` | 58b0fcb | the Linux installer's `LinuxDisplay`; the Mac installer is its own |
+| A crash record in `KMRP\logs`: `kmrp-crash.log` and a minidump (`K1CrashRecord.cpp`, [`crash-record.md`](crash-record.md)) | 2026-11-15 | Windows' exception filter and minidumps. macOS already keeps a crash report of its own for every crash (Console, Crash Reports), which item 147 asks for |
+| The applier waits for a thread returning into a run (F-02); cache sweep out of `DllMain` (F-01, partly); every replaced crash filter called once (F-13) | bb285a9 | the Windows module's Steam start, loader lock and exception filter |
+| PDBs and maps in `dist\symbols\<version>\` (F-06); `tools/find_vcvars.cmd`; the CI `windows-tests` job and `run_regression.py --group ci` (F-07, F-17); requirements installed in CI | bb285a9, 741f372 | Windows build and CI; the Mac builds with `macos/build.sh` |
+| The controller module's README and its hash history (F-09) | bb285a9 | documents |
+| Docs and comments: KMRP ships no menu layout (Live Adaptive Layout makes them) | 7a0c0b7 | documents, and comments in `tools/` with no change in behaviour |
+| The GUI audit's baseline: the workbench description's scrollbar is not applicable | 1bf7a0f | test data |
+| README, features and press kit for the 1.6 release | 8ffe0e5, 2497b9d | documents |
+| The 1.6.1 issue plan, the crash audit's and the code audit's documents, issue 122's docs | 4384efc, fa311f7, fcb4828, 88c31c1, 19d752a | documents (what they ask of the Mac is in the items above) |
