@@ -61,6 +61,13 @@ Mac's own code needs the change.
 | 158 | The art pack without the seven HUD files the game never loads | 48bafb0 | Port, optional: the Mac still packs them |
 | 159 | The crash audit's other eight risks (C-02 to C-09) on the Mac | cb98c8a | Port: C-02, C-07, C-08 present; read only |
 | 160 | The December 2026 code audit: what concerns the Mac | bb285a9 | Nothing more to port |
+| 161 | Pazaak's End Turn and Stand by the pad: enabled is bit 0x08 (issue 118) | uncommitted | Port, small |
+| 162 | RB asks only the screen in front: not the Character screen behind a level-up (issue 112) | uncommitted | Port |
+| 163 | Stealth or a mine from the target's row is not an attack (Xbox-style HUD) | uncommitted | Port, after item 152 |
+| 164 | A resolution change after a Text Size change rereads the font TXIs | uncommitted | Check on a Mac |
+| 165 | The credits at the game's size and place (issue 103) | uncommitted | Port |
+| 166 | The minimap's arrow sized and centred on the Xbox-style HUD (issue 66) | uncommitted | Port |
+| 167 | The map arrow and markers at the game's proportions: the minimap's arrow 32/120 of its window on both HUDs, the Map screen's markers (H // 2) / 256 (issue 66) | uncommitted | Port |
 
 **Not yet fixed on Windows**, so nothing for the Mac yet: issues 66 (map arrow size), 103
 (credits), 119 (portrait tooltip), 118 (Pazaak End Turn), 120 (mouse and pad), 112 (second
@@ -491,10 +498,104 @@ Mac, item by item:
 The rest (F-01, F-02, F-06, F-07, F-09, F-13, F-17, and the build tools found by
 `tools/find_vcvars.cmd`) is Windows' start-up, crash record, build and CI, in the table below.
 
+## 161. Pazaak's End Turn and Stand by the pad (Windows 2026-12-06, issue 118)
+
+On Windows the pad pressed Pazaak's table buttons by calling the handler with the button,
+and `HandleContinue` and `HandleStand` then decline unless the button's `+0x4C` (the value of
+its last input event, written only by a mouse click) is set, so A worked or not by chance.
+Windows now hands no control and takes a button as enabled by bit `0x08`, as `SetEnabled`
+writes it. **The Mac already hands no control** (`macos/patches/kmrp-controller/gui.cpp`,
+`reinterpret_cast<PazaakClickFn>(click)(panel, nullptr)`). **What the Mac needs:** its
+`Clickable` (`gui.cpp`) tests the disabled bit (`kCtlDisabled`); on Windows `0x20` turned out
+to mean only "the mouse ignores it". Read the Mac's `SetEnabled` and test the bit it writes.
+**How to check:** a Pazaak game with a pad: A ends the turn and Y stands, every time, and
+neither works while the opponent plays.
+
+## 162. RB asks only the screen in front (Windows 2026-12-06, issue 112)
+
+Windows looked for any shown panel with the Character screen's dispatcher, so during a
+level-up, with the Character screen shown behind it, RB changed the character in the
+middle of the level-up. It now asks the panel in front by the engine's rule
+(`CSWGuiManager::IsPanelOnTop`, Windows `0x0040ADF0`: the last modal panel without the
+fading bits, and only with none, the last such panel of the whole list; the modal list is
+the manager's `+0x94`, count `+0x98`), or the tab's screen when the tab strip is in front.
+**The Mac has the old rule:** `PanelWithDispatcher` and `TopPanel` in
+`macos/patches/kmrp-controller/gui.cpp` walk the whole list only. **What the Mac needs:**
+find the modal list in the Mac's `IsPanelOnTop` and port both. **How to check:** on the
+Character screen RB changes the character; with X (Script Selection) open over it, and
+during a level-up, RB changes nothing.
+
+## 163. Stealth or a mine from the target's row is not an attack (Windows 2026-12-06)
+
+On the Xbox-style HUD, Stealth and the joined mines are used through the target menu's use
+routine (Windows `0x00689610`), which, with a hostile targeted out of combat, marks the use as
+an attack and attacks after it. Windows hooks it twice (`0x006896E9` before the target-kind
+tests, `0x0068979B` after the entry's routine) and gives a joined entry the kind -1 between;
+see [`controller-xbox-hud.md`](controller-xbox-hud.md), "A joined entry is not an attack".
+**What the Mac needs:** item 152 first (the mines joined), then the same two hooks at the
+Mac's sites. **How to check:** out of combat, target an enemy, and choose Stealth or a mine
+from its row: no "COMBAT MODE engaged", and Stealth stays on.
+
+## 164. Check: a resolution change after a Text Size change (Windows 2026-12-06)
+
+On Windows KMRP's reload after a change of Text Size loads each font's TXI with no picture
+load after it, so the texture's TXI-loaded flag (`+0xE6`) stayed set, and a later change of
+resolution only rescaled the old metrics. Windows now clears the flag before the
+resolution reload (`K1RuntimeResolution.cpp`). **The Mac reloads another way** (its TXI load's
+common return, `macos/patches/kmrp-assets/fonts.cpp`). **What the Mac needs:** a check only.
+**How to check:** change Text Size, then the resolution: menu and dialogue text is sharp and
+spaced as before the change, not too small or too large.
+
+## 165. The credits at the game's size and place (Windows 2026-12-06, issue 103)
+
+Three changes on Windows, measured against the unmodded game (CHANGELOG, Unreleased):
+the credits fonts drawn at the game's own rule, `fontheight` times 100 times the screen's
+height over 480 (`K1RuntimeAssets.cpp`, `FontSizes`); the credits list's one row left at the
+engine's height by the row adapter (`K1TextRows.cpp`, `CreditsList`, the panel's vtable
+`0x007541F0`); and a space before a credits text that starts with a newline, because KMRP's
+text setter strips leading newlines (`0x0068F53B`, `KmrpCreditsTextK1`). **What the Mac
+needs:** the font rule in the Mac's `FontSizes` (`macos/patches/kmrp-assets/fonts.cpp`, the
+same rule as Windows had, for `fnt_credits`, `fnt_creditsa`, `fnt_creditsb`); a check of
+whether the Mac's `text_rows.cpp` sizes the credits row; a check of whether the Mac strips a
+text's leading newlines. **How to check:** Movies, Credits: "- BIOWARE -" stands near the
+middle of the screen, a line is about 4% of the screen's height, and the long blocks rise
+from the bottom.
+
+## 166. The minimap's arrow on the Xbox-style HUD (Windows 2026-12-06, issue 66)
+
+The engine centres `LBL_ARROW` in the map once, in the HUD's constructor. Windows' Xbox-style
+HUD moves and resizes the map, so it now sizes the arrow at 32/120 of the map's shorter side
+(48/270 when first written; item 167) and centres it (`K1XboxHud.cpp`, `kHudArrow`
+`+0x5F40`), and gives the PC layout its own back. Seen in game on Windows at 3440x1440. **The Mac's `xbox_hud.cpp` has no row for
+`LBL_ARROW`.** **What the Mac needs:** the arrow's offset in the Mac's HUD and the same rule.
+**How to check:** the Xbox-style HUD at two resolutions: the arrow in the middle of the
+minimap, the same share of it at both.
+
+## 167. The map arrow and markers at the game's proportions (Windows 2026-12-06, issue 66)
+
+The maintainer asked for the game's map-to-arrow and map-to-marker ratio. Two parts:
+
+1. **The minimap's arrow** is the game's share of the map's window, 32 of 120 (the game's
+   `LBL_ARROW` in `LBL_MAPVIEW`, the same in all its HUD files), on both HUDs, centred.
+   Windows: `K1PcHudLayout.h` (`kPcArrowShare`, the PC HUD's arrow after the parts are
+   sized) and `K1XboxHud.cpp` (`kArrowShare`). At 3440x1440 the arrow is 72 px in the
+   270 px window. **What the Mac needs:** wherever the Mac places `LBL_ARROW` for the PC
+   HUD and the Xbox-style HUD, the side `round(window * 32 / 120)`, centred.
+2. **The Map screen's markers** scale by `(H // 2) / 256`, capped at 127/16, in place of
+   `max(1, H / 720)`. **Done in `macos/patches/kmrp-layout/area_map.cpp` (`MarkerScale`),
+   not built or run.** The map's own size is unchanged: `W // 2 x H // 2`, stretched on
+   screens wider than 16:9, by the maintainer's choice. `Test-KmrpLayoutPatch.py` checks
+   the new sizes (it needs the Mac executable).
+
+**How to check:** the minimap at two resolutions, the arrow 32/120 of the window at both;
+the Map screen at 1440 lines, the arrow 90 px, the selected note 56, the other notes 39,
+the party 45, each on its place, and clicking a note selects it.
+
 ## Windows-only changes from 1.6.0 to 1.6.1 (nothing for the Mac)
 
 | Change | Commit | Why not the Mac |
 | --- | --- | --- |
+| The controller module fills only the joystick the engine asks for (no change in play: the engine asks for device 0 alone) | uncommitted | the Windows DirectInput buffer hook; the Mac reads pads through SDL |
 | Linux AppImage on a Steam Deck: portrait modes read as their landscape size (issue 102), `1.6.1-beta.1` | 58b0fcb | the Linux installer's `LinuxDisplay`; the Mac installer is its own |
 | A crash record in `KMRP\logs`: `kmrp-crash.log` and a minidump (`K1CrashRecord.cpp`, [`crash-record.md`](crash-record.md)) | 2026-11-15 | Windows' exception filter and minidumps. macOS already keeps a crash report of its own for every crash (Console, Crash Reports), which item 147 asks for |
 | The applier waits for a thread returning into a run (F-02); cache sweep out of `DllMain` (F-01, partly); every replaced crash filter called once (F-13) | bb285a9 | the Windows module's Steam start, loader lock and exception filter |

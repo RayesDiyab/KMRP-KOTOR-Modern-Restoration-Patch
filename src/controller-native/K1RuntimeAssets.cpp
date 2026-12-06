@@ -810,16 +810,39 @@ const Group* CommonGroup()
 
 std::wstring Wide(const std::string& name) { return std::wstring(name.begin(), name.end()); }
 
+// The credits' three fonts (fnt_credits, fnt_creditsa, fnt_creditsb), whose size the game
+// already scales with the screen: CSWGuiInGameCredits' constructor gives its text the scale
+// screen height / 480 (0x0068FA70). So their TXI is the game's own at every resolution:
+// KMRP's measure at 720 lines, the least FontTargetHeight scales from, where it equals the
+// game's (fnt_credits 0.19, fnt_creditsa 0.14, fnt_creditsb 0.19), and the game's scale
+// does the rest. Measured 2026-12-06: the unmodded game draws the credits' lines 38 px
+// apart at 1280x960, 0.0396 of the screen's height; KMRP drew them 114 px apart at
+// 3440x1440 (TXI 0.38 times 100 times 1440 / 480), 0.0792, twice as large. Until that day
+// they were sized for the screen like every other font, so scaled twice (issue 103).
+constexpr int kCreditsFontHeight = 720;
+constexpr float kCreditsScaleBase = 480.0f;
+bool CreditsFont(unsigned i) { return i >= 9 && i <= 11; }
+
 // The size a font is drawn at on a screen `height` lines high: `target` at the default
 // text size (also what an Override font of that name is drawn at,
-// KmrpFontMetricsLoadedK1), `sized` at the text size in use.
-bool FontSizes(unsigned i, int height, float& target, float& sized)
+// KmrpFontMetricsLoadedK1), `sized` at the text size in use. `drawn` is the size its
+// atlas is fitted to, so one texel is one pixel on screen: `sized`, except for the
+// credits' fonts, which the game draws at their TXI's size times height / 480.
+bool FontSizes(unsigned i, int height, float& target, float& sized, float& drawn)
 {
     if (i >= 18) return false;
-    target = FontTargetHeight(static_cast<float>(kFontSizeReference[i]) * kSizeReferenceScale / kHdBakeScale,
-                              height);
-    sized = target * (static_cast<float>(KmrpTextSizeForFontK1(fontNames[i])) / KmrpTextOptions::Default);
+    const float reference = static_cast<float>(kFontSizeReference[i]) * kSizeReferenceScale / kHdBakeScale;
+    const float scale = static_cast<float>(KmrpTextSizeForFontK1(fontNames[i])) / KmrpTextOptions::Default;
+    target = CreditsFont(i) ? FontTargetHeight(reference, kCreditsFontHeight) : FontTargetHeight(reference, height);
+    sized = target * scale;
+    drawn = CreditsFont(i) && height > 0 ? sized * static_cast<float>(height) / kCreditsScaleBase : sized;
     return target > 0.0f;
+}
+
+bool FontSizes(unsigned i, int height, float& target, float& sized)
+{
+    float drawn;
+    return FontSizes(i, height, target, sized, drawn);
 }
 
 std::wstring GameFolder();
@@ -904,13 +927,16 @@ const char* StyleTxiPrefix(int style)
 // 1.0 to 1.3 s on the maintainer's PC. The atlas is `atlasPrefix`'s and the TXI
 // `txiPrefix`'s, which names the cached pair: HD Original's atlas is one for every code
 // page, its TXI one each (issue 122). Called under the build lock.
-bool CachedFont(const char* atlasPrefix, const char* txiPrefix, unsigned i, float sized, bool fitted,
-                std::wstring& txiPath, std::wstring& tgaPath)
+// `drawn`: the size the atlas is fitted to, where it differs from `sized` (FontSizes).
+bool CachedFont(const char* atlasPrefix, const char* txiPrefix, unsigned i, float sized, float drawn,
+                bool fitted, std::wstring& txiPath, std::wstring& tgaPath)
 {
-    unsigned bits;
+    unsigned bits, drawnBits;
     std::memcpy(&bits, &sized, sizeof bits);
-    wchar_t number[24];
-    swprintf_s(number, L"%02u-%08X", i, bits);
+    std::memcpy(&drawnBits, &drawn, sizeof drawnBits);
+    wchar_t number[40];
+    if (drawnBits == bits) swprintf_s(number, L"%02u-%08X", i, bits);
+    else swprintf_s(number, L"%02u-%08X-%08X", i, bits, drawnBits);
     const std::wstring base = root + L"\\fonts\\" + std::wstring(txiPrefix, txiPrefix + std::strlen(txiPrefix)) + number;
     txiPath = base + L".txi";
     tgaPath = base + L".tga";
@@ -941,7 +967,9 @@ bool CachedFont(const char* atlasPrefix, const char* txiPrefix, unsigned i, floa
         if (!KmrpAtlasCompact::Compact(txi, tga, packed) || packed <= 0) packed = side;
         if (side <= 0) return false;
         const long long millionths = (static_cast<long long>(width) * packed * 10000 + side - 1) / side;
-        if (!FitAtlas(tga, factor, newWidth) ||
+        // The texture's pixels for the size it is drawn at; its TXI (texturewidth above)
+        // for `sized`. The two differ only for the credits' fonts.
+        if (!FitAtlas(tga, drawn / own, newWidth) ||
             !SetTxiField(txi, "texturewidth", millionths / 1000000.0)) return false;
     }
     // Each under a working name, the atlas first: a TXI is never there without it.
@@ -1098,8 +1126,8 @@ bool ApplyTextPreferences()
         for (unsigned i = 0; i < 18; ++i)
             fontListed[i] = modded && overrideAtStart[i] ? OverridePair(i) : txiPrefix != nullptr;
     for (unsigned i = 0; i < 18; ++i) {
-        float target, sized;
-        if (!FontSizes(i, fontHeight, target, sized)) return false;
+        float target, sized, drawn;
+        if (!FontSizes(i, fontHeight, target, sized, drawn)) return false;
         overrideFontHeights[fontNames[i]] = target;
         const std::wstring name = fontsView + L"\\" + Wide(fontNames[i]);
         if (!fontListed[i]) {
@@ -1134,7 +1162,7 @@ bool ApplyTextPreferences()
         if (!txiPrefix) continue;   // listed for Override's font, no longer chosen: as it was
         {
             Locked lock;
-            if (!CachedFont(atlasPrefix, txiPrefix, i, sized, fitted, txi, tga)) return false;
+            if (!CachedFont(atlasPrefix, txiPrefix, i, sized, drawn, fitted, txi, tga)) return false;
         }
         if (!Link(tga, name + L".tga") || !Link(txi, name + L".txi")) return false;
     }
@@ -1175,11 +1203,11 @@ void PrefitFonts(int height)
     const char* txiPrefix = StyleTxiPrefix(style);
     if (!txiPrefix) return;     // the game's own fonts (ApplyTextPreferences)
     for (unsigned i = 0; i < 18; ++i) {
-        float target, sized;
-        if (!FontSizes(i, height, target, sized)) return;
+        float target, sized, drawn;
+        if (!FontSizes(i, height, target, sized, drawn)) return;
         std::wstring txi, tga;
         Locked lock;
-        if (!CachedFont(original ? "kmrfog" : "kmrfho", txiPrefix, i, sized, !original, txi, tga)) return;
+        if (!CachedFont(original ? "kmrfog" : "kmrfho", txiPrefix, i, sized, drawn, !original, txi, tga)) return;
     }
 }
 

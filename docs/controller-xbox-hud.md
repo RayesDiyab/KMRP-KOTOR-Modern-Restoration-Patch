@@ -335,6 +335,22 @@ frame:
 - **Keeps the minimap at the game's own size**: its frame takes the Xbox frame's top
   right corner and the size the PC layout gives it, and the button and the map's
   rectangle keep their places inside the frame.
+- **Sizes and centres the minimap's arrow** (`LBL_ARROW`, HUD `+0x5F40`), the party
+  leader's marker, since 2026-12-06 (issue 66). The engine centres it in the map's
+  rectangle once, in the HUD's constructor (`0x0068C100`), and never again, so after
+  the map's rectangle moved and grew the arrow stood at the old one's centre, off the
+  map. The module gives it the game's share of the map, 32 of 120 (`LBL_ARROW` 32x32 in
+  `LBL_MAPVIEW` 120x120 in every one of the game's HUD files; `kArrowShare`), of the map's
+  shorter side, and centres it; the PC layout gets its own rectangle back and uses the
+  same share (`K1PcHudLayout.h`, `kPcArrowShare`). Until later on 2026-12-06 the share
+  was the 3440x1440 file's 48 of 270, two thirds of the game's. **Seen in game**
+  (2026-12-06, the KPM test game, HUD Size default), read from memory, at 48 of 270: at
+  3440x1440 the map 270x270 at (3117, 121), the arrow 48x48 at (111, 111); at 1280x720
+  the map 135x135 at (1118, 60), the arrow 24x24 at (55, 55). The picture is magnified to the window at both (`.kmz`, the window over
+  120), so the 720p minimap enlarged twice matches the 1440p one, arrow and rooms alike.
+  The picture's own size (`+0x6090`, `+0x6094`, copied from `LBL_MAP` by the constructor)
+  is 512x256 at 3440x1440 and 512x512 at 1280x720, as the HUD files have it; the zoom
+  is the same either way. Other HUD Sizes not looked at.
 - **Writes the combat line.** In place of the PC's "COMBAT MODE engaged. Press the
   Disengage button to cancel." (dialog.tlk 48208), the Xbox game's own line, which
   is still in dialog.tlk (42475, "COMBAT MODE engaged. <bbutton> to disengage."):
@@ -467,6 +483,28 @@ enemy's feats, so Stealth was not in the row; now it follows the feats there.
 **Limits.** The entry does not show whether Stealth is on. After A on a
 personal slot the engine clears the character's actions when not in combat mode,
 as it does after a Force power; what that does to a queue was not looked at.
+
+### A joined entry is not an attack
+
+Since 2026-12-06. Stealth (above) and the mines, joined after the target's grenades
+(issue 113), are entries in the **target's** lists, so A on them goes through the target
+menu's use routine (`0x00689610`, `esi` the entry, `edi` the menu), not the personal
+one. That routine reads the target's kind (`+0x1AEA` of the menu: -1 none, 0 an
+object, 3 a hostile) before it calls the entry: for a hostile it marks the use as an
+attack (`0x00689707`), shows "COMBAT MODE engaged" (dialog.tlk 48208, `0x0068971F`)
+and, after the entry's routine, calls the attack on the target (`0x006897CF`). So with
+an enemy targeted out of combat, Stealth or laying a mine also started a fight.
+
+Two hooks put the kind aside for a joined entry and back after it:
+
+| VA | Function | What it does |
+| --- | --- | --- |
+| `0x006896E9` | `KmrpTargetRowUseK1(entry, menu)` | if the entry is Stealth (by its id) or sits in the grenades list at or past the target's own count, saves the kind and sets it to -1 |
+| `0x0068979B` | `KmrpTargetRowUsedK1(menu)` | after the entry's routine (`0x00689798`), puts the saved kind back |
+
+The list's own count is remembered by `KmrpXboxHudListsK1` before it joins the mines.
+A grenade of the target's own is used as before. **Tested:** builds and packages; **not
+yet seen in game** (it needs a hostile in sight out of combat and a mine or Stealth).
 
 ## The pause notice and the target's circle
 

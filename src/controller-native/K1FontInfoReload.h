@@ -10,12 +10,15 @@
 // takes depends on the texture's TXI-loaded flag, texture+0xE6 (texture_is_txi_loaded,
 // vtable +0x34; CAurTextureBasic::Init, 0x00422AF0, read from the game's code on
 // 2026-12-06). Every load sets that flag
-// at its end (vtable +0xA4, also when no .txi was found). FreeImage (0x0041F570) clears
-// it, and that runs from the texture's reset (0x00420670) and from every load of the
-// texture's picture (0x0041F6A0).
+// at its end (vtable +0xA4, also when no .txi was found). The texture's reset clears it
+// (0x004206BB), and so does FreeImage (0x0041F570), but only when it frees a picture
+// (0x0041F632): the game frees every picture once it is uploaded (0x004216A0 ends in
+// it), so a texture that has been drawn has the flag clear until a TXI load without a
+// picture after it, as KMRP's own on a change of Text Size, sets it again.
 //
-// - Flag clear (a texture just reset, as ReloadFonts does on a change of font, or whose
-//   picture was loaded again, as after a change of resolution): it looks the TXI up
+// - Flag clear (a texture just reset, as ReloadFonts does on a change of font; a texture
+//   whose picture was uploaded since its last load; and every texture after a change of
+//   resolution, since ReloadFontMetrics clears the flag first): it looks the TXI up
 //   through the resource manager, a loose .txi first, else the TPC's own (0x0044C740,
 //   0x0070C920), and reads it. With +0x38 null it makes an object first; with no TXI found it
 //   destroys the object (0x00420610), frees it (0x006FA390) and sets +0x38 to 0; with a

@@ -616,6 +616,17 @@ constexpr std::uintptr_t kSetBaseFont = K1_TEXT_SET_BASE_FONT;   // CSWGuiTextPa
 // drawn in (+0x6080, LBL_MAPVIEW's in the layout file).
 constexpr std::ptrdiff_t kHudDescriptionBottom = 0xA454;
 constexpr std::ptrdiff_t kHudMapWindow = 0x6080;       // left, top, width, height
+// The player's arrow, LBL_ARROW, drawn in that rectangle and placed in it, as its
+// left and top in the rectangle. The HUD's constructor (0x0068C100) centres it once,
+// and nothing in the engine moves or sizes it after: DrawMap (0x0068AB10) draws it
+// turned about its own extent, as it stands. So this layout sizes and centres it
+// whenever it sizes the map (issue 66), at the game's share of the window: LBL_ARROW 32 in
+// LBL_MAPVIEW 120 in every one of its HUD files. The picture is magnified by the window
+// over 120 (KMRP's .kmz), so the arrow is the game's size among the rooms. KMRP's PC HUD
+// uses the same number (K1PcHudLayout.h, kPcArrowShare); this patch keeps its own copy, as
+// it uses nothing of KMRP's. The first version (2026-12-06) took the PC table's 48 in 270.
+constexpr std::ptrdiff_t kHudArrow = 0x5F40;
+constexpr double kArrowShare = 32.0 / 120.0;
 constexpr std::ptrdiff_t kHudQueueButton = 0x6CD0;     // BTN_CLEARONE, which the Y cue follows
 // The box a line of speech or a notice appears in is a panel of its own,
 // CSWGuiBarkBubble, which CGuiInGame holds at +0x4C. Its Draw (0x006A9CE0) puts it
@@ -811,6 +822,7 @@ struct Layout {
     bool bubbleKept = false;
     int bubbleTop = 0;                 // the speech box's top in the Xbox layout, under the name bar
     Extent arrowMargin{};      // LBL_ARROW_MARGIN's rectangle as the layout has it
+    Extent arrow{};                    // LBL_ARROW's, as the engine placed it
     bool arrowMarginKept = false;
     float spareAlpha = 1.0f;           // of LBL_MENUBG's fill, which the hooks draw with
     HudSizes sizes{};                  // the parts' sizes the Xbox layout was applied at
@@ -837,6 +849,7 @@ void Keep(void* hud)
     g_layout.descriptionBottom = At<int>(hud, kHudDescriptionBottom);
     std::memcpy(g_layout.mapWindow, &At<int>(hud, kHudMapWindow), sizeof g_layout.mapWindow);
     std::memcpy(g_layout.menu, &At<int>(Part(hud, kHudTargetMenu), kMenuOrigin), sizeof g_layout.menu);
+    g_layout.arrow = At<Extent>(Part(hud, kHudArrow), kControlExtent);
 }
 
 Extent Placed(const Piece& piece, const Kept& kept, int width, int height)
@@ -1058,6 +1071,8 @@ void ApplyXbox(void* hud, int width, int height)
         map[1] = mapTop;
         map[2] = mapWidth;
         map[3] = mapHeight;
+        const int arrow = (std::max)(1, KmrpHudOptions::Round((std::min)(mapWidth, mapHeight) * kArrowShare));
+        SetExtent(Part(hud, kHudArrow), {(mapWidth - arrow) / 2, (mapHeight - arrow) / 2, arrow, arrow});
         (void)left;
     }
     g_messageRow = {0, Scale(kMessageRow[0], height), width, Scale(kMessageRow[1], height)};
@@ -1196,6 +1211,7 @@ void RestorePc(void* hud, void* seen)
     At<int>(hud, kHudDescriptionBottom) = g_layout.descriptionBottom;
     std::memcpy(&At<int>(hud, kHudMapWindow), g_layout.mapWindow, sizeof g_layout.mapWindow);
     std::memcpy(&At<int>(menu, kMenuOrigin), g_layout.menu, sizeof g_layout.menu);
+    SetExtent(Part(hud, kHudArrow), g_layout.arrow);
     if (g_layout.cues) {
         if (void* cue = KmrpGuiCueK1(hud, kHudQueueButton)) SetExtent(cue, g_layout.queueCue);
     }
@@ -2588,8 +2604,13 @@ void AddStealth(void* list, void* creature, void* client)
     At<int>(entry, kEntryCount) = 1;
 }
 
+// How many of the target's grenades are its own, the mines joined after them; -1 while
+// the lists are the game's own. Read by KmrpTargetRowUseK1, below.
+int g_ownGrenades = -1;
+
 extern "C" void __cdecl KmrpXboxHudListsK1(void* menu)
 {
+    g_ownGrenades = -1;
     if (!menu || !Enabled() || !g_layout.xbox || !IsControllerInputActiveK1()) return;
     void* hud = At<void*>(menu, kMenuInterface);
     void* app = *reinterpret_cast<void**>(K1_CLIENT_EXO_APP_ROOT);
@@ -2607,7 +2628,8 @@ extern "C" void __cdecl KmrpXboxHudListsK1(void* menu)
     // chosen entry's routine on the entry's object with the character, lays it as the
     // personal row does (Stealth in the feats' list relies on the same).
     void* grenades = Part(menu, kMenuActionLists + kSharedTarget * 0xC);
-    if (ListCount(grenades) > 0)
+    g_ownGrenades = ListCount(grenades);
+    if (g_ownGrenades > 0)
         JoinList(grenades, Part(hud, kHudPersonalLists + (kSharedPersonal - kTargetSlots) * 0xC));
     void* party = reinterpret_cast<void*(__thiscall*)(void*)>(kGetParty)(client);
     void* creature = party ? reinterpret_cast<void*(__thiscall*)(void*)>(kGetPlayerCharacter)(party) : nullptr;
@@ -2615,6 +2637,59 @@ extern "C" void __cdecl KmrpXboxHudListsK1(void* menu)
     AddStealth(skills, creature, client);
     void* feats = Part(menu, kMenuActionLists + kFeatsSlot * 0xC);
     if (ListCount(feats) > 0) AddStealth(feats, creature, client);
+}
+
+// A joined entry used from the target's row, as from the character's own row.
+//
+// The target's row is used through CSWGuiTargetActionMenu::DoTargetAction (0x00689610).
+// After it has the chosen entry (esi) and before it calls the entry's routine, it reads
+// the kind of target (menu +0x1AEA): a hostile (3) out of combat mode marks the action
+// as an attack (0x00689707 to 0x00689710), and a hostile shows "COMBAT MODE engaged"
+// (dialog.tlk 48208, 0x00689732 to 0x00689751); after the routine the mark turns combat
+// mode on (SetAttackTarget(1), 0x006897CF). The character's own row
+// (CSWGuiMainInterface::DoPersonalAction, 0x0068AE53 on) does neither. So Stealth or a
+// mine chosen from the target's row while a hostile was targeted out of combat started
+// a fight, which ended the Stealth at once.
+//
+// Two hooks in that routine. The first, after it has checked that the entry can be used
+// (test byte ptr [ebp+0x440], 1 at 0x006896E9: seven bytes, nothing to relocate), gives
+// a joined entry the kind "no target" (-1, what 0x0060FC00 starts from) for the
+// routine's two tests; the second, after the entry's routine (imul ebx, ebx, 0x71C at
+// 0x0068979B: six bytes, nothing to relocate), puts the kind back. Every way through
+// the routine from the first passes the second: there is no exit between them. Nothing
+// reads the kind in between but those two tests (0x00689707, 0x0068971F): a mine's
+// routine, CSWCCreature::PartyMenuUseItem (0x0060F590, `ret 8`), only sends the server a
+// message (0x00677BD0), and Stealth's is StealthChosen, above. Entries the game made
+// itself are never touched.
+void* g_retypedMenu = nullptr;
+signed char g_retypedKind = 0;
+
+extern "C" void __cdecl KmrpTargetRowUsedK1(void* menu);
+
+bool JoinedEntry(void* menu, const char* entry)
+{
+    if (At<int>(entry, kEntryId) == kStealthId) return true;   // only ever joined
+    if (g_ownGrenades < 0) return false;
+    void* grenades = Part(menu, kMenuActionLists + kSharedTarget * 0xC);
+    const char* first = At<char*>(grenades, 0);
+    const int count = ListCount(grenades);
+    return first && entry >= first + g_ownGrenades * kEntrySize && entry < first + count * kEntrySize;
+}
+
+extern "C" void __cdecl KmrpTargetRowUseK1(void* entry, void* menu)
+{
+    if (g_retypedMenu) KmrpTargetRowUsedK1(g_retypedMenu);  // never left set; belt and braces
+    if (!entry || !menu || !JoinedEntry(menu, static_cast<const char*>(entry))) return;
+    g_retypedMenu = menu;
+    g_retypedKind = At<signed char>(menu, kMenuTargetKind);
+    At<signed char>(menu, kMenuTargetKind) = -1;
+}
+
+extern "C" void __cdecl KmrpTargetRowUsedK1(void* menu)
+{
+    if (!g_retypedMenu) return;
+    if (g_retypedMenu == menu) At<signed char>(menu, kMenuTargetKind) = g_retypedKind;
+    g_retypedMenu = nullptr;
 }
 
 // The pause box while the game lays it out its own way. Found and repaired on the Mac

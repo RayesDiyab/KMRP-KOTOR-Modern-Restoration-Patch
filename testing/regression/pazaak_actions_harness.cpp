@@ -8,7 +8,8 @@ template<class T> T* FieldAt(void* p, std::size_t n) { return reinterpret_cast<T
 constexpr auto K1_PAZAAK_GAME_DISPATCHER = 0x0067E8F0u;
 constexpr std::size_t K1_PAZAAK_CARD_MODE = 0x86E4, K1_PAZAAK_HAND_CARDS = 0x2DE0, K1_PAZAAK_HAND_STRIDE = 0x31C;
 constexpr std::size_t K1_PANEL_ACTIVE = 0x1C, K1_CTL_FLAGS = 0x44;
-constexpr unsigned K1_CTL_FLAG_VISIBLE = 2, K1_CTL_FLAG_DISABLED = 0x20;
+constexpr unsigned K1_CTL_FLAG_VISIBLE = 2, K1_CTL_FLAG_SELECTABLE = 8, K1_CTL_FLAG_DISABLED = 0x20;
+constexpr std::size_t K1_PAZAAK_END_TURN = 0x6C4C, K1_PAZAAK_STAND = 0x6E20;
 constexpr int K1_GUI_EVENT_CONFIRM = 0x27;
 constexpr std::size_t K1_PAZAAK_FLIPS = 0x62BC, K1_PAZAAK_FLIP_STRIDE = 0x1C4;
 constexpr std::size_t K1_PAZAAK_FLIP_ICON = 0x69CC, K1_PAZAAK_FLIP_LEGEND = 0x6B0C;
@@ -40,6 +41,23 @@ void __fastcall MockFlash(void* p, void*, const float* colour) {
 }
 void __fastcall MockFlip(void*, void*, void* card) { ++flips; *FieldAt<int>(card, 0x308) ^= 1; }
 void __fastcall MockDraw(void*, void*, float) { ++draws; }
+// HandleContinue and HandleStand as the engine has them: handed a control whose last input
+// value (+0x4C) is 0, they return without acting; handed none, they act.
+static int continues, stands;
+static void* lastControl = reinterpret_cast<void*>(1);
+void __fastcall MockContinue(void*, void*, void* control) {
+    lastControl = control;
+    if (control && !*FieldAt<int>(control, 0x4C)) return;
+    ++continues;
+}
+void __fastcall MockStand(void*, void*, void* control) {
+    lastControl = control;
+    if (control && !*FieldAt<int>(control, 0x4C)) return;
+    ++stands;
+}
+// The production code calls the handler by these addresses; here they are the mocks.
+static const std::uintptr_t K1_PAZAAK_HANDLE_CONTINUE = reinterpret_cast<std::uintptr_t>(&MockContinue);
+static const std::uintptr_t K1_PAZAAK_HANDLE_STAND = reinterpret_cast<std::uintptr_t>(&MockStand);
 void __fastcall MockTextColor(void* params, void*, const float* color) {
     std::memcpy(static_cast<char*>(params) + 0x1C, color, 12);
 }
@@ -161,6 +179,26 @@ int main() {
         require(draws == 0, "PC flip legend painted over controller action");
         controller = false; PazaakMouseOnlyDrawK1(legend, nullptr, .016f);
         require(draws == 1, "Mouse legend drawing lost");
+    }
+    // Issue 118: A and Y with the pad alone, on buttons no mouse ever clicked (+0x4C 0, as
+    // the table's memory may leave it), end the turn and stand; a disabled or hidden
+    // button is not pressed.
+    for (std::size_t member : {K1_PAZAAK_END_TURN, K1_PAZAAK_STAND}) {
+        void* const button = FieldAt<char>(panel, member);
+        *FieldAt<int>(button, 0x4C) = 0;
+        *FieldAt<unsigned>(button, K1_CTL_FLAGS) = K1_CTL_FLAG_VISIBLE | K1_CTL_FLAG_SELECTABLE;
+        continues = stands = 0; lastControl = button;
+        if (member == K1_PAZAAK_END_TURN) PazaakEndTurnK1(panel); else PazaakStandK1(panel);
+        require(lastControl == nullptr, "A Pazaak button press handed the handler a control");
+        require((member == K1_PAZAAK_END_TURN ? continues : stands) == 1, "A Pazaak button press did nothing");
+        *FieldAt<unsigned>(button, K1_CTL_FLAGS) = K1_CTL_FLAG_VISIBLE;   // disabled: SetEnabled(0)
+        continues = stands = 0;
+        if (member == K1_PAZAAK_END_TURN) PazaakEndTurnK1(panel); else PazaakStandK1(panel);
+        require(!continues && !stands, "A disabled Pazaak button was pressed");
+        *FieldAt<unsigned>(button, K1_CTL_FLAGS) = K1_CTL_FLAG_SELECTABLE;  // hidden
+        if (member == K1_PAZAAK_END_TURN) PazaakEndTurnK1(panel); else PazaakStandK1(panel);
+        require(!continues && !stands, "A hidden Pazaak button was pressed");
+        ++cases;
     }
     *FieldAt<void*>(panel, K1_PANEL_ACTIVE) = nullptr;
     flips = flashes = 0; PazaakFlipFocusedCardK1(panel);

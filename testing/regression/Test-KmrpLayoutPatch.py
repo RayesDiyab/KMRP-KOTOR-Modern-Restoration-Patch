@@ -58,9 +58,10 @@ WIDESCREEN_OWNED = {0x1002bfb49}
 DECLARED_OVERLAPS = {0x1002bfb49, 0x1002bfbc0}
 
 # Mac scaled modes the build has no set for (see Test-GuiBlendHelper.py), plus the edges of
-# the rule: below 720 everything stays vanilla, and above 5715 the marker scale is capped.
+# the rules: below 720 the text rule stays vanilla (the map's markers still follow the map's
+# height), and from 4064 lines the map markers' scale is capped.
 EXTRA_RESOLUTIONS = ["640x480", "800x600", "1280x720", "1281x721", "1280x832", "1352x878", "1710x1112",
-                     "1800x1169", "1920x1243", "2056x1329", "3600x2338", "10240x5760"]
+                     "1800x1169", "1920x1243", "2056x1329", "3600x2338", "7222x4062", "7225x4064", "10240x5760"]
 # Where the driver says the near page is (any address will do for checking the bytes).
 NEAR_PAGE = 0x101000000
 
@@ -174,8 +175,9 @@ def disassemble(code: bytes, address: int) -> list[str]:
 
 
 def marker_scale(height: int) -> float:
-    """ResolutionPatch.MarkerScaleForHeight: the height rule, capped at 127/16."""
-    return min(windows_scale(height), f32(127.0 / 16.0))
+    """ResolutionPatch.MarkerScaleForHeight: the map's height (half the screen's) over the
+    game's 256, capped at 127/16 (since 2026-12-06; the text rule before)."""
+    return min(f32((height // 2) / 256), f32(127.0 / 16.0))
 
 
 def marker_size(vanilla: int, height: int) -> int:

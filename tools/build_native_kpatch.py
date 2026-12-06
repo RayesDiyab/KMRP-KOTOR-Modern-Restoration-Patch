@@ -90,6 +90,7 @@ PARAMETERS = {
     'KmrpTextStringDrawK1': [('ecx', 'pointer')],
     'KmrpTextIdealHeightK1': [('ecx', 'pointer')],
     'KmrpTextListDrawK1': [('ecx', 'pointer')],
+    'KmrpCreditsTextK1': [('edx', 'pointer')],
     'KmrpFontMetricsLoadedK1': [('edi', 'pointer')],
     'KmrpTextureUploadedK1': [('ebx', 'pointer')],
     'KmrpAllowRuntimeResolutionK1': [('esp+4', 'pointer'), ('esp+8', 'pointer')],

@@ -65,12 +65,11 @@ void Prepare(int width, int height)
 // size's coordinates (measured 2026-10-04: 1920x1080 -> 1920x1200 garbled every
 // label, and switching back restored them).
 //
-// 0x00422AF0 is the engine's own TXI load, __thiscall (texture, name). After the
-// window re-creation it reads the new size's TXI, coordinates and all (the
-// measurement above): reloading each picture (0x0041F6A0) runs FreeImage
-// (0x0041F570), which clears the texture's TXI-loaded flag, so the load looks the TXI
-// up again. Only fonts keep the object at all: the load frees it when the TXI gave no
-// glyph coordinates (0x00422C19).
+// 0x00422AF0 is the engine's own TXI load, __thiscall (texture, name). With the
+// texture's TXI-loaded flag clear it looks the TXI up again and reads the new size's,
+// coordinates and all (the measurement above); the loop below clears the flag first.
+// Only fonts keep the object at all: the load frees it when the TXI gave no glyph
+// coordinates (0x00422C19).
 //
 // 0x007A4798 is the engine's array of textures and 0x007A479C its count: the
 // lookup by name walks it (0x00420AE0). The array at 0x007A4770 is not it: that
@@ -82,8 +81,7 @@ void Prepare(int width, int height)
 // coordinates, while every CAurFont of that name still points at it, and parsing in
 // place overruns a coordinate list that shrinks, so the reload goes through
 // KmrpFontInfo::Reload (K1FontInfoReload.h, which says how): a font whose TXI cannot
-// be read keeps the old size's metrics, drawn small or large, never a freed read, and
-// a texture the re-creation did not reset only has its measures scaled
+// be read keeps the old size's metrics, drawn small or large, never a freed read
 // (docs/crash-audit-2026-12.md, C-07).
 void ReloadFontMetrics()
 {
@@ -94,6 +92,15 @@ void ReloadFontMetrics()
     for (int i = 0; i < count; ++i) {
         void* const texture = textures[i];
         if (!texture || !*reinterpret_cast<void**>(static_cast<char*>(texture) + KmrpFontInfo::kSlot)) continue;
+        // Always the lookup, as the texture's reset clears the flag (0x004206BB): this
+        // runs before the window is made again (ReInitAurora, 0x005F19B2), so no picture
+        // has been loaded for the new size yet to clear it. It is clear here as a rule,
+        // since the game frees every picture once it is uploaded (FreeImage, which
+        // clears it, 0x0041F632), but KMRP's own reload after a change of Text Size
+        // loads the TXI without a picture after it and leaves the flag set; a change of
+        // resolution after that only rescaled, and the new size's atlas was drawn with
+        // the old size's coordinates.
+        static_cast<char*>(texture)[KmrpFontInfo::kLoaded] = 0;
         const bool read = KmrpFontInfo::Reload(
             texture,
             [](void* t) { KmrpFontMetricsLoadedK1(t); },

@@ -955,8 +955,7 @@ bool KmrpRuntimeLayoutDimensions(void* manager, int width, int height)
             // (0x00693F60) at the recipe's marker sizes: the player's arrow (+0x60, 32
             // at the game's size, 0x0069405B) and the selection circle (+0x64, 16,
             // 0x006940DC). FieldValue's kind 10. Not seen wrong; set with the rest.
-            const float scale = height > 720 ? static_cast<float>(height) / 720.f : 1.f;
-            const float marker = scale > 127.f / 16.f ? 127.f / 16.f : scale;
+            const float marker = KmrpMapMarkerScale(height);
             const struct { unsigned at; int base; } pictures[] = {{0x60, 32}, {0x64, 16}};
             for (const auto& picture : pictures) {
                 void* image = At<void*>(overlay, picture.at);

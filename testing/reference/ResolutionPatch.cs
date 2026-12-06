@@ -222,9 +222,15 @@ namespace Kmrp
         // gold v10.
         private const float MarkerMaxScale = 127.0f / 16.0f;
 
+        // Since 2026-12-06 the factor is the map's height over the game's 256 (the map is
+        // half the screen's height tall), so every marker keeps the game's share of the
+        // map's height, at the maintainer's request: 2.8125x at 1440p,
+        // 1.40625x at 720p, below 1 under 512 lines. Until then it was ScaleForHeight, the
+        // text rule above, which left markers at 0.71 of the game's share. K1EngineFields.h,
+        // KmrpMapMarkerScale, is the module's copy.
         internal static float MarkerScaleForHeight(int height)
         {
-            float scale = ScaleForHeight(height);
+            float scale = (height / 2) / 256.0f;
             return scale > MarkerMaxScale ? MarkerMaxScale : scale;
         }
 

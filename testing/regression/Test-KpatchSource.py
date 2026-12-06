@@ -20,9 +20,14 @@ sys.path.insert(0, str(ROOT / 'tools'))
 import kpatch_common
 import build_native_kpatch as native
 
-source = next((p for p in (ROOT / 'build/kmrp/kpm-patches' / native.NAME, ROOT / 'dist/native' / native.NAME)
-               if p.exists()), None)
-assert source, 'KMRP.kpatch has not been built'
+# The newer of the two places a build writes it: build_kmrp.ps1 writes build/kmrp/kpm-patches,
+# a module-only build (tools/build_native_kpatch.py) dist/native. Until 2026-12-06 the first was
+# taken whenever it existed, so after a module-only build this checked an older package.
+candidates = [p for p in (ROOT / 'build/kmrp/kpm-patches' / native.NAME, ROOT / 'dist/native' / native.NAME)
+              if p.exists()]
+assert candidates, 'KMRP.kpatch has not been built'
+source = max(candidates, key=lambda p: p.stat().st_mtime)
+print(f"checking {source.relative_to(ROOT)}")
 result = native.validate(source)
 # No controller option since 2026-10-05: controller support is a patch of its own.
 assert result['id'] == 'kmrp' and result['options'] == ['map-notes', 'hd-icons', 'debug-logs'], result

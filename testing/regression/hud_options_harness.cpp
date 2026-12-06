@@ -105,7 +105,8 @@ int main() {
         }
         assert(l.window.width == l.window.height && l.window.width == 270);
         const Rect arrow = l.rect[Find("LBL_ARROW")];
-        assert(arrow.left == (270 - 48) / 2 && arrow.top == (270 - 48) / 2 && arrow.width == 48);
+        // The game's 32 in 120 of the window since 2026-12-06 (the file's 48 before): 72.
+        assert(arrow.left == (270 - 72) / 2 && arrow.top == (270 - 72) / 2 && arrow.width == 72 && arrow.height == 72);
         // The combat cues beside the placed buttons are those KMRP ships in mipc210x7.gui
         // at 3440x1440 (read from build/kmrp/resources/gui-3440x1440.zip, 2026-10-30).
         const Rect disengage = l.rect[Find("BTN_CLEARALL")];
@@ -175,6 +176,8 @@ int main() {
             assert(l.window.width == l.window.height && l.window.width > 0);
             const Rect arrow = l.rect[Find("LBL_ARROW")];
             assert(std::abs(2 * arrow.left + arrow.width - l.window.width) <= 1);
+            // At the game's share of the window, whatever the screen and the minimap's size.
+            assert(std::abs(arrow.width * 120 - l.window.width * 32) <= 60 && arrow.width == arrow.height);
             // The combat-mode message as far from the minimap's notices as at 50% (the
             // shipped HUD has it starting 9 of 1440's pixels inside LBL_CASH's box, which
             // shows only while credits come in).

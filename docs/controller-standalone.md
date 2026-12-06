@@ -286,6 +286,29 @@ places" and "Stealth"):
 Packaged against the clean executable with all 38 sites guarded; passes
 `Test-ControllerKpatch.py`. Not compared with the other patches of KOTOR Patch Manager.
 
+**Since 2026-12-06: 40 hooks.** Two more in the target menu's use routine
+(`CSWGuiTargetActionMenu`'s use, `0x00689610`), so that an entry the Xbox-style HUD joined
+to the target's lists (Stealth, and the mines after the grenades) is used as the
+character's own action and does not attack the target
+([`controller-xbox-hud.md`](controller-xbox-hud.md), "A joined entry is not an attack"):
+
+| VA | Original bytes | Function | Change |
+| --- | --- | --- | --- |
+| `0x006896E9` | `F6 85 40 04 00 00 01` | `KmrpTargetRowUseK1` | new: before the routine reads the target kind (`+0x1AEA`), `esi` the entry, `edi` the menu |
+| `0x0068979B` | `69 DB 1C 07 00 00` | `KmrpTargetRowUsedK1` | new: after the entry's own routine (called at `0x00689798`), `edi` the menu |
+
+`NativeJoystickBufferK1` (`0x005E30F6`) gains a second parameter, `esp+148`: the device the
+engine asks for. The module fills device 0's buffer and leaves any other's alone, where
+until now any device asked for got the pad's state. This changes nothing today: the
+engine never makes a DirectInput joystick, so it only asks for device 0. With two
+virtual pads (2026-12-06, the KPM test game) the old and the new build behave the same,
+and the log's `buf=` counter (calls, then calls for another device) reads `N/0`.
+
+Both new sites hold these bytes in the CD and GOG executables; the Steam one is encrypted on
+disk there, as at every older site, and KotOR Patch Manager reads it after the unwrap.
+Neither is a branch target or has anything to relocate. Packaged with `--check
+--verify-clean` against the CD and GOG executables.
+
 Controller remapping, the same day, adds no hook: it runs from `NativeGuiFrameK1`
 and `NativeJoystickBufferK1` above (neither `kotor1.hooks.toml` nor
 `build_controller_kpatch.py` was changed for it).

@@ -339,8 +339,21 @@ void Amounts(void** rows, int count, std::map<void*, Row>& states) {
     }
 }
 }
+// The credits' list (CSWGuiInGameCredits +0x64, its constructor 0x0068F8D0) is left to
+// the engine (issue 103). Its one row is a label the engine keeps as tall as the list:
+// a block shown still (+0x5E4 set) is set without padding and centred in it, and a block
+// that scrolls is padded with the row's height of empty lines (Show, 0x0068F448). Sized
+// to its text like other label rows, the row was 66 px for "- BIOWARE -" at 3440x1440,
+// so the block stood at the top of the screen (the unmodded game: 872 of a 960-line
+// window, the block at mid height), and 36,024 px for a block that scrolls, which made
+// the padding a few lines. The engine also scales the credits with the screen itself.
+bool CreditsList(void* list) {
+    const void* const panel = static_cast<const char*>(list) - 0x64;
+    return IsReadableK1(panel, sizeof(std::uintptr_t)) && At<std::uintptr_t>(panel, 0) == 0x7541F0;
+}
 void KmrpTextRowsK1(void* list) {
     if (!list || At<std::uintptr_t>(list, 0) != 0x73E840) return;
+    if (CreditsList(list)) return;
     auto& state = lists[list]; if (state.busy) return;
     void** rows = At<void**>(list, 0x29C);
     const int count = At<int>(list, 0x2A0);

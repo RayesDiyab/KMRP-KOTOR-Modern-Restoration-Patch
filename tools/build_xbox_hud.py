@@ -301,8 +301,9 @@ def pieces(offsets: dict | None = None) -> list[dict]:
         place(tag, (box[0] - portrait[0], box[1] - portrait[1], box[2], box[3]), side=RELATIVE, flags=PARTY)
 
     # Minimap, top right. The map itself is drawn in a rectangle the HUD keeps beside
-    # these controls (MAP_VIEW; the module sets it). LBL_MAP and LBL_ARROW are moved
-    # by the engine inside that rectangle and are left to it.
+    # these controls (MAP_VIEW; the module sets it). The engine draws LBL_MAP in that
+    # rectangle; LBL_ARROW it centres there only once, when the HUD is made, so the
+    # module sizes and centres it with the map (K1XboxHud.cpp, kHudArrow; issue 66).
     place("LBL_MAPBORDER", (673, 34, 78, 78), side=RIGHT, edge=TOP, fill="lbl_minimap")
     place("BTN_MINIMAP", MAP_VIEW, side=RIGHT, edge=TOP)
 

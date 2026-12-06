@@ -38,6 +38,10 @@ struct PcPiece {
 #include "K1PcHudLayout.inc"
 constexpr int kPcPieceCount = static_cast<int>(sizeof kPcPieces / sizeof kPcPieces[0]);
 
+// The minimap arrow's side over the map window's: the game's LBL_ARROW 32 in LBL_MAPVIEW
+// 120, the same in all its HUD files. K1XboxHud.cpp's kArrowShare is the same number.
+constexpr double kPcArrowShare = 32.0 / 120.0;
+
 // A length at 3440x1440 on this screen: the screen's height over 1440.
 inline double ScreenScale(int height) { return double(height) / kPcBaseHeight; }
 // The target menu's scale, as the packager scaled it for each size
@@ -145,10 +149,14 @@ inline Layout Lay(int width, int height, const std::array<int, KmrpHudOptions::E
         out.group[PcAttack].left -= least;
     }
     // The arrow in the middle of the window, as the HUD's constructor puts it
-    // (CSWGuiMainInterface, 0x0068C100: half of what the window leaves either way).
+    // (CSWGuiMainInterface, 0x0068C100: half of what the window leaves either way), at the
+    // game's share of it: 32 in the game's 120 (every mipc*.gui), so against the map's rooms
+    // it is the game's size, since the picture is magnified by the window over 120 (.kmz).
+    // Until 2026-12-06 it kept the 3440x1440 file's 48 in 270, two thirds of that.
     for (int i = 0; i < kPcPieceCount; ++i) {
         if (!(kPcPieces[i].flags & kArrow)) continue;
         Rect& a = out.rect[i];
+        a.width = a.height = (std::max)(1, Round(out.window.width * kPcArrowShare));
         a.left = (out.window.width - a.width) / 2;
         a.top = (out.window.height - a.height) / 2;
     }

@@ -311,6 +311,19 @@ original_bytes = [0x8B, 0x41, 0x14, 0x8D, 0x50, 0x01]
 source = "ecx"
 type = "pointer"
 
+# The credits' text, just before CSWGuiInGameCredits::Show (0x0068F3A0) sets it
+# (KmrpCreditsTextK1, K1TextLayout.cpp; issue 103): after `push edx`, the text,
+# and before `call 0x00415E00`. LEA ECX,[ESI+0x42C]: six bytes, nothing to
+# relocate, not a branch target; EDX still the caller's CExoString.
+[[hooks]]
+address = 0x0068F53B
+type = "detour"
+function = "KmrpCreditsTextK1"
+original_bytes = [0x8D, 0x8E, 0x2C, 0x04, 0x00, 0x00]
+[[hooks.parameters]]
+source = "edx"
+type = "pointer"
+
 # Native lists may populate after the common GUI frame; adapt their rows before
 # this first draw as well. SUB ESP,8 / PUSH EBP / MOV EBP,[ESP+0x10].
 [[hooks]]

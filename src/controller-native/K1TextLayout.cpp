@@ -867,6 +867,31 @@ extern "C" void __cdecl KmrpTextStringDrawK1(void* object) {
 }
 extern "C" void __cdecl KmrpTextListDrawK1(void* list) {KmrpTextRowsK1(list);}
 
+// The credits' text, before it is set (issue 103). CSWGuiInGameCredits::Show
+// (0x0068F3A0) sets a block that is shown still (+0x5E4 set) as it is, centred in its
+// row, and a block that scrolls with the row's height of empty lines before it, so it
+// starts below the list and scrolls up into it; that text goes to the label at
+// 0x0068F541. KMRP's executable strips the newlines a GUI text begins with, in the
+// text setter itself (0x00415E0D, the .ktn section), for item descriptions that
+// open with a blank line; so a scrolling block started at the top of the screen. A
+// space before them keeps the same number of lines (the first is a space instead of
+// nothing) and is not a newline the setter strips. The hook is just before the call,
+// with the caller's CExoString in edx: the caller's copy is changed, the one it
+// destroys after the call. (The credits' row is left at the engine's height by
+// K1TextRows.cpp, CreditsList; sized to its text, it made the padding a few lines.)
+extern "C" void __cdecl KmrpCreditsTextK1(void* text)
+{
+    if (!text) return;
+    const char* const chars = At<const char*>(text, 0);
+    if (!chars || chars[0] != '\n') return;
+    std::string padded(" ");
+    padded += chars;
+    void* made[2] = {nullptr, nullptr};   // CExoString: characters, capacity
+    Fn<void*(__thiscall*)(void*, const char*)>(K1_EXOSTRING_CTOR)(made, padded.c_str());
+    Fn<void*(__thiscall*)(void*, const void*)>(K1_EXOSTRING_ASSIGN)(text, made);
+    Fn<void(__thiscall*)(void*)>(K1_EXOSTRING_DTOR)(made);
+}
+
 void KmrpTextFlowK1(void* wrapper) {Policy(wrapper,Mode::Flow);}
 void KmrpTextBoundedK1(void* wrapper) {Policy(wrapper,Mode::Bounded);}
 void KmrpTextEditableK1(void* wrapper) {Policy(wrapper,Mode::Editable);}

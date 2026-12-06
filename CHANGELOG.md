@@ -304,6 +304,14 @@ update check in any case.
     build of 2026-12-06). The built pack was read back: 66 sizes, four files each. **Not yet
     seen in game.**
 
+- **The controller module fills only the joystick the engine asks for.** Its joystick
+  buffer routine (`NativeJoystickBufferK1`, at `0x005E30F6`) now reads the device the engine
+  asks for (`esp+148`, the routine's first argument) and gives the pad's state to device 0
+  alone. Until now any device asked for got it. **No change in play:** the engine never
+  makes a DirectInput joystick, so it only ever asks for device 0. With two virtual pads
+  plugged in (2026-12-06, the KPM test game), the old and the new build behave the same, and
+  the new build's log counts no call for another device (`buf=N/0`).
+
 ### Fixed
 
 - **A crash with the Xbox-style HUD while the pad is on a target's actions.** A player's game
@@ -522,6 +530,108 @@ Built 2026-11-14 from `2497b9d` with these changes uncommitted.
   `Test-TextRows.py` and `Test-TextLayoutRows.py` pass, and the native runtime module builds.
   **Not seen in the game.** Which other screens refill their lists this way was not checked.
 
+- **The credits at the game's own size and place (issue 103).** KMRP drew the credits
+  twice the game's size, at the top of the screen, and the blocks that scroll ran faster
+  than the game's. Measured on the Movies tab's credits, KMRP at 3440x1440 against the
+  unmodded game in a 960-line window, as shares of the screen's height:
+
+  | | Unmodded game | KMRP before | KMRP now |
+  | --- | --- | --- | --- |
+  | Line pitch | 0.0396 (38 px at 960) | 0.0792 (114 px at 1440) | 0.0396 |
+  | "- BIOWARE -" (a block shown still) | 0.485 | at the top | 0.486 |
+  | A still block's last line | 0.625 | at the top | 0.625 |
+  | A scrolling block | starts below the list, 0.104 a second | starts at the top, 0.156 a second | starts below the list, 0.093 a second |
+
+  Three causes, three changes:
+  - **Font size.** The game draws a credits font at its `fontheight` times 100 times the
+    screen's height over 480 (`fnt_credits` and `fnt_creditsb` 0.19, `fnt_creditsa` 0.14).
+    KMRP sized the three like every other font. Their size is now taken as at 720 lines and
+    drawn at the screen's height over 480 (`K1RuntimeAssets.cpp`, `FontSizes`).
+  - **The row.** The credits list has one row, a label the engine keeps as tall as the list:
+    it centres a still block in it, and puts a row's height of empty lines before a block
+    that scrolls. KMRP's row adapter sized that row to its text (66 px for "- BIOWARE -"),
+    so the still block stood at the top and the padding shrank to a few lines. The adapter
+    now leaves the credits' list alone (`K1TextRows.cpp`, `CreditsList`).
+  - **The padding.** KMRP's executable strips the newlines a GUI text begins with (the text
+    setter at `0x00415E0D`), for item descriptions that open with a blank line, and that
+    stripped the scrolling blocks' padding too. A new hook (`0x0068F53B`,
+    `KmrpCreditsTextK1`) puts a space before a credits text that starts with a newline, so
+    the number of lines is the same and nothing is stripped.
+
+  **Seen in game** (2026-12-06, the KPM test game at 3440x1440): the measures in the table's
+  last column, still blocks still, as in the game. The scrolling speed (0.093 against 0.104)
+  was not explained. The list's width is still the live layout's, wider than the game's
+  4:3 column; the lines are centred, so the text stands where the game's does.
+- **The minimap's arrow on the Xbox-style HUD (issue 66).** The engine centres the party
+  leader's arrow (`LBL_ARROW`) in the map once, in the HUD's constructor, and never again,
+  so on the Xbox-style HUD, whose map is moved and resized, the arrow kept the PC layout's
+  size and place. The HUD now sizes the arrow and centres it, and gives the PC layout its
+  own back. **Seen in game** (2026-12-06, the KPM test game, HUD Size default), read from
+  memory, at the share used then (48 of 270): at 3440x1440 the map's window is 270x270 and
+  the arrow 48x48 at (111, 111); at 1280x720 the window is 135x135 and the arrow 24x24 at
+  (55, 55). The map's picture is magnified to the window at both (the window over 120), so
+  the 720p minimap enlarged twice matches the 1440p one: the same rooms, the arrow the same
+  size among them. Other HUD Sizes were not looked at.
+- **The map arrow and markers at the game's proportions (issue 66).** At the maintainer's
+  request (2026-12-06), "the same map to arrow and points ratio as vanilla":
+  - The minimap's arrow, on both HUDs, is the game's share of the map's window, 32 of 120
+    (`LBL_ARROW` in `LBL_MAPVIEW` in every one of the game's HUD files). KMRP's layout
+    kept the 3440x1440 file's 48 of 270, two thirds of that. At 3440x1440 the arrow is now
+    72 px in the 270 px window, at 1280x720 36 in 135.
+  - The Map screen's markers (the notes, the party and the player's arrow) are the game's
+    share of the map's height: the map is half the screen's height tall, so the factor is
+    (H // 2) / 256, where it was max(1, H / 720), 0.71 of that share. At 3440x1440 the
+    arrow is 90 px (was 64), the selected note 56 (40), the other notes 39 (28), the party
+    45 (32); at 1280x720 45, 28, 20 and 22, where they were the game's own sizes.
+  - The map's picture keeps its width of half the screen's, so on screens wider than 16:9
+    it is wider than the game's 440:256 shape (1.39 times at 21:9). The maintainer chose to
+    keep that the same day ("no one complained").
+  - **Seen in game** (2026-12-06, the KPM test game reset and installed with this build's
+    installer, Xbox-style HUD, HUD Size default), read from memory and screenshots: at
+    3440x1440 the minimap's window 270 px and the arrow 72 px at (99, 99); at 1280x720 135
+    and 36 at (49, 49), 32/120 of it at both. On the Map screen every note and the arrow on
+    its room; the selected note's ring 48 px at 3440x1440 (34 before) and 24 at 1280x720 (18
+    before), 0.0686 of the map's height at both.
+
+  This factor is close to one tried and dropped in 1.5 as "too large" (3.36 at 3440x1440,
+  from the map's width). That one followed the stretched width; this one follows the
+  height, which keeps the game's look in the map's height.
+- **RB during a level-up changed the character under it (issue 112).** The pad's
+  previous and next character worked on any shown screen that has them, wherever it stood.
+  During a level-up the Character screen stays shown behind the level-up panels, so RB
+  changed the character in the middle of the level-up, and the choices were then refused
+  or given to someone else. The module now asks only the screen in front, by the engine's
+  own rule (`CSWGuiManager::IsPanelOnTop`, `0x0040ADF0`: the last modal panel that is not
+  fading, and only with none, the last such panel of the whole list), or the tab's screen
+  when the in-game menu's tab strip is in front. **Seen in game** (2026-12-06, the KPM test
+  game, Xbox controls): RB on the Character screen still changes the character (Aaryn Sora
+  to Bastila), and with Script Selection open over the Character screen (X) RB changes
+  nothing (Bastila before and after). The level-up itself was not reached (no level was
+  pending in the test save), and the old build was not tried the same way. Whether this is
+  what the reporter met is not known.
+- **A on Pazaak's End Turn or Stand did nothing at random (issue 118).** The pad pressed a
+  table button by calling its handler with the button. Given a button, `HandleContinue`
+  and `HandleStand` return at once unless its `+0x4C` is set, and `+0x4C` is the value of
+  the button's last input event: only a mouse click writes it, and the table is made in
+  memory that is not cleared, so with the pad alone the press worked or not by chance. The
+  handler is now given no control, as the game's own calls give it. A button counts as
+  enabled by bit `0x08` (what `SetEnabled` writes); `0x20` only means the mouse ignores it.
+  `pazaak_actions_harness.cpp` gains the case; `Test-PazaakActions.py` fails on the old code
+  and passes on the new. **Not seen in game** (no Pazaak table in the test saves).
+- **Stealth or a mine from the target's row started a fight (Xbox-style HUD).** Stealth,
+  and the mines joined after the target's grenades (issue 113), are used through the target
+  menu's use routine (`0x00689610`). With a hostile targeted out of combat, that routine
+  marks the use as an attack, shows "COMBAT MODE engaged" and attacks the target after the
+  entry's own routine, so the Stealth ended at once. Two new hooks in that routine
+  (`0x006896E9`, `0x0068979B`) give a joined entry the target kind "none" for those tests
+  and put the kind back after it. The target's own grenades are used as before. **Not seen
+  in game** (it needs a hostile in sight out of combat).
+- **A change of resolution after a change of Text Size or font drew text with the old size's
+  glyph places.** After KMRP's own reload for a change of Text Size or font, a font's
+  texture kept its TXI-loaded flag set, because no picture load followed to clear it. A
+  change of resolution after that only rescaled the old metrics, and the new size's atlas
+  was drawn with the old size's coordinates. The resolution reload now clears the flag
+  before it loads (`K1RuntimeResolution.cpp`). **Not seen in game.**
 ## [1.6.0] -- 2026-11-13
 
 **The released files.** Three installers, published on the `v1.6.0` release:

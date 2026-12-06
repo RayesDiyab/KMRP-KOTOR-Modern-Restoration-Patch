@@ -144,6 +144,25 @@ XBOX_HUD_LISTS_HOOK = {
     'skip_original_bytes': False, 'exclude_from_restore': [],
     'parameters': [{'source': 'ebp', 'type': 'pointer'}],
 }
+# Its sixth and seventh: CSWGuiTargetActionMenu::DoTargetAction (0x00689610), so that a
+# Stealth or a mine the fifth joined into the target's row is used as from the
+# character's own row, without the routine's "a hostile is targeted: attack"
+# (K1XboxHud.cpp, KmrpTargetRowUseK1). Before: test byte ptr [ebp+0x440],
+# 1, after the entry was found usable (esi = the entry, edi = the menu). After: imul
+# ebx, ebx, 0x71C, after the entry's routine (edi = the menu). Neither has anything to
+# relocate; the test's flags are made again by the instruction itself after the handler.
+XBOX_HUD_TARGET_USE_HOOK = {
+    'address': 0x006896E9, 'type': 'detour', 'function': 'KmrpTargetRowUseK1',
+    'original_bytes': [0xF6, 0x85, 0x40, 0x04, 0x00, 0x00, 0x01],
+    'skip_original_bytes': False, 'exclude_from_restore': [],
+    'parameters': [{'source': 'esi', 'type': 'pointer'}, {'source': 'edi', 'type': 'pointer'}],
+}
+XBOX_HUD_TARGET_USED_HOOK = {
+    'address': 0x0068979B, 'type': 'detour', 'function': 'KmrpTargetRowUsedK1',
+    'original_bytes': [0x69, 0xDB, 0x1C, 0x07, 0x00, 0x00],
+    'skip_original_bytes': False, 'exclude_from_restore': [],
+    'parameters': [{'source': 'edi', 'type': 'pointer'}],
+}
 # The minigames: the entry of CSWMiniGame::UpdateAxis, ecx = the game, [esp+4] = the
 # vector the keys gave (mov eax, [ecx+0x80], one instruction, nothing to relocate).
 # The game calls it once a frame in a swoop race and in the turret; the pad's stick
@@ -219,6 +238,8 @@ def hooks():
     selected.append(dict(XBOX_HUD_PAUSE_HOOK))
     selected.append(dict(XBOX_HUD_PAUSE_DONE_HOOK))
     selected.append(dict(XBOX_HUD_LISTS_HOOK))
+    selected.append(dict(XBOX_HUD_TARGET_USE_HOOK))
+    selected.append(dict(XBOX_HUD_TARGET_USED_HOOK))
     selected.append(dict(MINIGAME_AXIS_HOOK))
     for index, h in enumerate(selected):
         span = range(h['address'], h['address'] + len(h['original_bytes']))

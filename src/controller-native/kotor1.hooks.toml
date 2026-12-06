@@ -389,6 +389,15 @@ type = "pointer"
 # the stack, and hook parameters come from registers. ebx, esi and edi are all
 # pushed by this point, so the consumed exit unwinds correctly, and GetEvents
 # ignores this function's return value.
+#
+# GetEvents calls the routine once for each joystick slot the engine counted
+# (0x005E2620 to 0x005E263C, the device pushed as slot - 2), so the handler is
+# given the device too: [esp+0x94] here (the routine's first argument, below
+# 0x84 bytes of locals and three registers). Only device 0 gets the pad's
+# records. Until 2026-12-06 it was not passed, so any device asked for would
+# have got them. The engine as shipped only ever asks for device 0 (it never
+# creates a DirectInput joystick; two virtual pads, 2026-12-06: no call for
+# another device), so this guards a future caller and changes nothing today.
 [[hooks]]
 address = 0x005E30F6
 type = "detour"
@@ -400,6 +409,10 @@ exclude_from_restore = ["eax"]
 
 [[hooks.parameters]]
 source = "esi"
+type = "pointer"
+
+[[hooks.parameters]]
+source = "esp+148"
 type = "pointer"
 
 # Override the movement axes at the single point every control scheme passes

@@ -810,6 +810,7 @@ struct StickState {
     // that has to keep running to reproduce the problem.
     unsigned long initCalls = 0;
     unsigned long bufferCalls = 0;
+    unsigned long otherDeviceCalls = 0;     // of those, for a device other than 0
     unsigned long recordsEmitted = 0;
     unsigned long movementCalls = 0;
     unsigned long overrideFrames = 0;
@@ -1325,7 +1326,8 @@ void FillNativeJoystickBufferK1(int deviceIndex, void* outBuffer)
     }
 
     if (deviceIndex != 0) {
-        return;                     // only the first pad, for now
+        ++g_stick.otherDeviceCalls; // another controller the game counted: no records
+        return;
     }
 
     std::int32_t x = 0;
@@ -2823,9 +2825,12 @@ extern "C" void __cdecl NativeCameraFrameK1(void* clientInternal)
     FeedNativeCameraK1(clientInternal);
 }
 
-extern "C" int __cdecl NativeJoystickBufferK1(void* outBuffer)
+// `device` is the slot of the routine's first argument, the joystick the engine
+// asks for (kotor1.hooks.toml says where it is read). A missing slot is taken as
+// device 0, as before it was passed.
+extern "C" int __cdecl NativeJoystickBufferK1(void* outBuffer, const int* device)
 {
-    FillNativeJoystickBufferK1(0, outBuffer);
+    FillNativeJoystickBufferK1(device ? *device : 0, outBuffer);
     return 1;                       // consumed: skip the original body
 }
 
@@ -3025,8 +3030,8 @@ constexpr std::size_t K1_CTL_PANEL = 0x34;         // the panel the control belo
 
 constexpr std::size_t K1_VTABLE_HANDLE_INPUT = 0x3C;
 
-// CSWGuiManager::IsOnTop walks the panel list from the end and skips anything
-// carrying these bits, so the topmost panel without them is the one in front.
+// CSWGuiManager::IsPanelOnTop skips panels carrying these bits (fading in or out)
+// when it looks for the one in front; see TopPanelK1 for the lists it walks.
 constexpr std::uint32_t K1_PANEL_FLAG_SKIP = 0x600;
 
 constexpr std::uint8_t K1_CTL_FLAG_VISIBLE    = 0x02;
@@ -3162,14 +3167,18 @@ std::uintptr_t DispatcherOfK1(void* object)
     return *FieldAt<std::uintptr_t>(vtable, K1_VTABLE_HANDLE_INPUT);
 }
 
-void* TopPanelK1()
+// The panel in front, by the engine's own rule (CSWGuiManager::IsPanelOnTop,
+// 0x0040ADF0): the last modal panel without the skip bits, and only when there is
+// none, the last such panel of the whole list. A modal panel is in both lists, and
+// is usually last in the whole list too, but a panel shown again while it was
+// still fading becomes modal without moving to the end.
+constexpr std::size_t K1_MGR_MODAL_ARRAY = 0x94;
+constexpr std::size_t K1_MGR_MODAL_COUNT = 0x98;
+
+void* LastShownPanelK1(void* manager, std::size_t arrayField, std::size_t countField)
 {
-    void* const manager = *reinterpret_cast<void**>(K1_GUI_MANAGER_PTR);
-    if (!LooksLikePointerK1(manager)) {
-        return nullptr;
-    }
-    void** const panels = *FieldAt<void**>(manager, K1_MGR_PANEL_ARRAY);
-    const int count = *FieldAt<int>(manager, K1_MGR_PANEL_COUNT);
+    void** const panels = *FieldAt<void**>(manager, arrayField);
+    const int count = *FieldAt<int>(manager, countField);
     if (!LooksLikePointerK1(panels) || count <= 0 || count > 256) {
         return nullptr;
     }
@@ -3183,6 +3192,18 @@ void* TopPanelK1()
         }
     }
     return nullptr;
+}
+
+void* TopPanelK1()
+{
+    void* const manager = *reinterpret_cast<void**>(K1_GUI_MANAGER_PTR);
+    if (!LooksLikePointerK1(manager)) {
+        return nullptr;
+    }
+    if (void* const modal = LastShownPanelK1(manager, K1_MGR_MODAL_ARRAY, K1_MGR_MODAL_COUNT)) {
+        return modal;
+    }
+    return LastShownPanelK1(manager, K1_MGR_PANEL_ARRAY, K1_MGR_PANEL_COUNT);
 }
 
 // --------------------------------------------------- the in-game tab bar
@@ -3919,14 +3940,31 @@ int PanelCountK1()
     return (count > 0 && count <= 256) ? count : 0;
 }
 
-// The panel in front carrying this dispatcher, or null. Pure memory reads, so it
-// is safe to ask from inside the input hook.
+// The screen in front carrying this dispatcher, or null: the panel in front
+// (TopPanelK1), or, when that is the in-game menu's tab strip, the tab's screen
+// below it. Pure memory reads, so it is safe to ask from inside the input hook.
+//
+// It used to return any shown panel with the dispatcher, wherever it was in the
+// list. During a level-up the Character screen stays shown behind the level-up
+// panels, so RB there changed the character in the middle of the level-up, and
+// the server then refused the choices or gave them to someone else (issue 112).
 void* PanelWithDispatcherK1(std::uintptr_t dispatcher)
 {
+    void* const front = TopPanelK1();
+    if (!front) {
+        return nullptr;
+    }
+    const std::uintptr_t frontDispatcher = DispatcherOfK1(front);
+    if (frontDispatcher == dispatcher) {
+        return front;
+    }
+    if (frontDispatcher != K1_INGAME_MENU_DISPATCHER) {
+        return nullptr;
+    }
     const int count = PanelCountK1();
     for (int i = count - 1; i >= 0; --i) {
         void* const panel = PanelAtK1(i);
-        if (!panel) {
+        if (!panel || panel == front) {
             continue;
         }
         if ((*FieldAt<std::uint32_t>(panel, K1_PANEL_FLAGS) & K1_PANEL_FLAG_SKIP) != 0) {
@@ -4647,8 +4685,8 @@ void UpdateGuiCuesK1()
 // LBL_FLIPICON at +0x69CC and LBL_FLIPLEGEND (32331 "Flip Hand Card") at +0x6B0C;
 // BTN_XTEXT (32332 "End Turn") at +0x6C4C, its 0x27 on HandleContinue (0x0067EC20);
 // BTN_YTEXT (32333 "Stand") at +0x6E20, its 0x27 on HandleStand (0x0067ED00). Both
-// handlers take the button, `ret 4`, and decline when it is disabled
-// ([button+0x4C]), when the hand is not the player's ([panel+0x86D4] 3 or 4) or
+// handlers take the button, `ret 4`, and decline when a button is given whose
+// last input event was not a press ([button+0x4C]; KMRP gives none), when the hand is not the player's ([panel+0x86D4] 3 or 4) or
 // while a card is being chosen. BTN_FLIP0..3 at +0x62BC, 0x1C4 apart, each a
 // click on 0x0067DDA0 (the flip button, `ret 4`), which flips hand card
 // [button+0x50] if it is a +/- card. In all 50 of the menu pack's pazaakgame.gui
@@ -4779,17 +4817,24 @@ bool PazaakTableInFrontK1(void* panel)
     return panel != nullptr && DispatcherOfK1(panel) == K1_PAZAAK_GAME_DISPATCHER;
 }
 
-// A press of one of the table's buttons, exactly as a click on it, and only while it
-// is on screen and enabled, as only then can it be clicked.
+// A press of one of the table's buttons, and only while it is on screen and
+// enabled, as only then can it be clicked. Enabled is bit 0x08 set (SetEnabled
+// writes it); 0x20 is only "the mouse ignores it".
+//
+// The handler is given no control, as the game's own calls give it (issue 118).
+// Handed the button, HandleContinue and HandleStand return at once unless its
+// +0x4C is set, and +0x4C is the value of the button's last input event: only a
+// mouse click writes it, and the table comes from memory that is not cleared, so
+// with the pad alone the press worked or did nothing by chance.
 void PressPazaakButtonK1(void* panel, std::size_t member, std::uintptr_t handler, const char* what)
 {
     void* const button = FieldAt<std::uint8_t>(panel, member);
     const std::uint32_t flags = *FieldAt<std::uint32_t>(button, K1_CTL_FLAGS);
-    if ((flags & K1_CTL_FLAG_VISIBLE) == 0 || (flags & K1_CTL_FLAG_DISABLED) != 0) {
+    if ((flags & K1_CTL_FLAG_VISIBLE) == 0 || (flags & K1_CTL_FLAG_SELECTABLE) == 0) {
         return;
     }
     LogGuardK1(what, panel, K1_GUI_EVENT_CONFIRM, 1);
-    reinterpret_cast<void(__thiscall*)(void*, void*)>(handler)(panel, button);
+    reinterpret_cast<void(__thiscall*)(void*, void*)>(handler)(panel, nullptr);
 }
 
 void PazaakEndTurnK1(void* panel)
@@ -8021,7 +8066,7 @@ extern "C" void __cdecl NativeJoystickDumpK1()
     char line[2048];
     const int written = std::snprintf(
         line, sizeof line,
-        "reg=%d createFail=%d count=%ld init=%lu buf=%lu rec=%lu mov=%lu ovr=%lu "
+        "reg=%d createFail=%d count=%ld init=%lu buf=%lu/%lu rec=%lu mov=%lu ovr=%lu "
         "raw=(%ld,%ld) poll=(%ld,%ld) add=[%d %d %d %d %d %d] "
         "byclass=[%ld %ld %ld %ld %ld %ld] "
         // ev7/ev8 are the engine's own analog axes. ud/lr and vel are the
@@ -8059,7 +8104,7 @@ extern "C" void __cdecl NativeJoystickDumpK1()
         "rx=%ld ry=%ld camrun=%lu camwr=%lu camdz=%lu camapp=%ld camcls=%lu camown=%lu "
         "nav=%lu/%lu hud=%lu/%lu/%lu/%08lX/%d pad=%lu prm=%lu dsc=%lu gui=%lu tab=%lu tabin=%d mve=%lu/%lu/%lu move=%d->%d dir=%d rum=%lu/%lu/%08lX raw=%08lX/%08lX slot=%d rmp=%lu fle=%lu drp=%lu psw=%lu cue=%lu/%lu/%lu mnu=%lu hrel=%lu gly=%d/%lu frm=%lu/%lu dt=%ld/%ld tex=%ld/%ld/%ld/%ld tid=%ld/%ld dev=%08lX cur=%d/%lu/%lu\r\n",
         g_stick.registered ? 1 : 0, g_stick.createFailed ? 1 : 0, liveCount,
-        g_stick.initCalls, g_stick.bufferCalls, g_stick.recordsEmitted,
+        g_stick.initCalls, g_stick.bufferCalls, g_stick.otherDeviceCalls, g_stick.recordsEmitted,
         g_stick.movementCalls, g_stick.overrideFrames,
         static_cast<long>(g_stick.lastRawX), static_cast<long>(g_stick.lastRawY),
         static_cast<long>(g_stick.lastPollX), static_cast<long>(g_stick.lastPollY),

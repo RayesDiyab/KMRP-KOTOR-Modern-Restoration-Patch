@@ -157,19 +157,30 @@ the other is the second way this subsystem gets half-fixed.
 
 ## 4. The scale rule
 
-`max(1, height / 720)` — the same `ScaleForHeight` the fonts, list rows and
-message popup use. 1.00× at 720p, 1.50× at 1080p, **2.00× at 1440p**, 3.00× at
-2160p.
+Since 2026-12-06: **`(height // 2) / 256`**, the map's height over the game's 256, so
+every marker keeps the game's share of the map's height, at the maintainer's request
+("the same map to arrow and points ratio as vanilla"). 1.40625× at 720p, 2.109375× at
+1080p, **2.8125× at 1440p**, 4.21875× at 2160p, below 1 under 512 lines (the map is then
+smaller than the game's too). Written in `K1EngineFields.h` (`KmrpMapMarkerScale`), with
+copies in `testing/reference/ResolutionPatch.cs` (`MarkerScaleForHeight`) and the Mac's
+`area_map.cpp` (`MarkerScale`). The map's width is not part of it: the picture is half
+the screen's width wide and stays stretched on screens wider than 16:9 (section 8).
 
-| resolution | note sel | note unsel | party | arrow | offsets |
-| --- | --- | --- | --- | --- | --- |
-| *vanilla* | 20 | 14 | 16 | 32 | −10 / −7 / −8 / −16 |
-| 800×600 | 20 | 14 | 16 | 32 | unchanged (factor 1.0) |
-| 1920×1080 | 30 | 21 | 24 | 48 | −15 / −10 / −12 / −24 |
-| 3440×1440 | 40 | 28 | 32 | 64 | −20 / −14 / −16 / −32 |
-| 3840×2160 | 60 | 42 | 48 | 96 | −30 / −21 / −24 / −48 |
-| 7680×4320 | 120 | 84 | 96 | 192 | −60 / −42 / −48 / −96 |
-| 15360×8640 | 159 | 111 | 127 | 254 | clamped, see below |
+| resolution | factor | note sel | note unsel | party | arrow | offsets |
+| --- | --- | --- | --- | --- | --- | --- |
+| *vanilla* | 1 | 20 | 14 | 16 | 32 | −10 / −7 / −8 / −16 |
+| 640×480 | 0.9375 | 19 | 13 | 15 | 30 | −9 / −7 / −8 / −15 |
+| 800×600 | 1.171875 | 23 | 16 | 19 | 38 | −12 / −8 / −9 / −19 |
+| 1280×720 | 1.40625 | 28 | 20 | 22 | 45 | −14 / −10 / −11 / −22 |
+| 1920×1080 | 2.109375 | 42 | 30 | 34 | 68 | −21 / −15 / −17 / −34 |
+| 3440×1440 | 2.8125 | 56 | 39 | 45 | 90 | −28 / −20 / −22 / −45 |
+| 3840×2160 | 4.21875 | 84 | 59 | 68 | 135 | −42 / −30 / −34 / −68 |
+| 7680×4320 | 7.9375 | 159 | 111 | 127 | 254 | clamped from 4064 lines, see below |
+
+Until 2026-12-06 the rule was `max(1, height / 720)`, the same `ScaleForHeight` the
+fonts, list rows and message popup use: 2.00× at 1440p (notes 40 and 28, party 32, arrow
+64), the game's own sizes at 720p and below. Against the map, which is half the screen's
+height tall, that is 0.71 of the game's share at every height above 720.
 
 **A rejected alternative, recorded so it is not retried.** The first attempt
 scaled by the marker overlay's own factor, `overlayWidth / 440` = `screenWidth /
@@ -179,6 +190,11 @@ defensible arithmetic and it **play-tested too large**: 3.36× at 3440×1440 giv
 67 px notes and a 107 px arrow. The map is read at a glance, not studied, so the
 font rule wins. The proportional rule is not wrong, it is answering a question
 nobody asked.
+
+*2026-12-06:* the question was asked. The rule now in force follows the map's height,
+not its width: the width is stretched on wide screens, so the width rule gave markers
+larger than the game's share of the map's height (3.36× against 2.8125× at 3440×1440).
+If the new sizes play too large as well, that is the record to compare with.
 
 ## 5. Where a marker goes: the coordinate chain
 
@@ -482,6 +498,28 @@ gold v10 — which is not worth a section for one resolution nobody has.
 so the rectangle sits half a pixel off centre. Unavoidable with integer
 rectangles, and it disappears again at even sizes.
 
+**Measured in game, 2026-12-06** (the KPM edition's test game, the Ebon Hawk, the Map
+screen, pixels counted in screenshots):
+
+| | 3440x1440 (21:9) | 1280x720 (16:9) |
+| --- | --- | --- |
+| the map's drawn height, over the screen's height | 0.469 | 0.469 |
+| the map's drawn width, over the screen's height | 0.640 | 0.476 |
+| the selected note's ring (yellow pixels) | 34 px | 18 px |
+| the ring over the map's height | 0.050 | 0.053 |
+
+So the markers keep their share of the map's height at both sizes (the 1 px is the
+ring's rounding). **The map's picture does not keep its shape:** its width follows the
+screen's width and its height the screen's height (the canvas `round(W//2 x 512/440)` by
+`H//2`, [`area-map-surface.md`](area-map-surface.md) section 2), so its width over its
+height is the screen's aspect ratio. The ratio of the two widths above is 1.343, the
+ratio of the two screens' aspects (2.389 over 1.778). The map's own picture is 440 by 256
+(1.72), so on a 21:9 screen it is drawn about 1.39 times as wide as its shape, on 16:9
+1.03 times, and on 4:3 0.78 times. The markers stay square. The map's shape was kept
+so by the maintainer on 2026-12-06 ("no one complained"); the markers were then moved to
+the game's share of the map's height (section 4), 0.0703 for the selected note (20 of 256)
+where the table above has 0.050.
+
 ## 9. What is deliberately not changed
 
 * **The textures themselves.** `mm_barrow`, `lbl_mapcircle` and `whitetarget` are
@@ -505,7 +543,7 @@ rectangles, and it disappears again at even sizes.
 Then read the fourteen FILE offsets above. The check that catches the mistakes
 this subsystem invites is not "did the size change" but:
 
-1. every size equals `round(vanilla × max(1, height/720))`, clamped at 7.9375;
+1. every size equals `round(vanilla × (height // 2) / 256)`, clamped at 7.9375;
 2. **every offset equals `−size/2`** for its own marker;
 3. both note paths moved, not just the selected one;
 4. both control extents moved, not just `mm_barrow`'s.

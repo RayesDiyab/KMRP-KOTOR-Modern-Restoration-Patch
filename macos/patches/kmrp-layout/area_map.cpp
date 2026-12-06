@@ -12,7 +12,8 @@
                                                Draw and HandleMouseInput with UseGuiFileLayouts)
 
   and rescales every marker position from the 440x256 space to the overlay, and scales the
-  markers by min(s, 127/16) (the centring offsets are signed bytes). On the Mac:
+  markers by min((H // 2) / 256, 127/16), the game's share of the map (the centring offsets
+  are signed bytes; s = max(1, H / 720) until 2026-12-06). On the Mac:
 
   1. The map screen's constructor (0x1002b3930) sizes the canvas image from {0, 0, 512, 256} at
      0x100571390 and the marker overlay from {0, 0, 440, 256} at 0x1005713a0 (__TEXT,__const),
@@ -115,11 +116,11 @@ extern "C" void KMRP_GrantedRowText(void* text, int32_t* rect);
 namespace kmrp {
 namespace {
 
-// ResolutionPatch.MarkerScaleForHeight: the height rule, capped so the largest centring
-// offset (the arrow's -16) still fits a signed byte.
+// ResolutionPatch.MarkerScaleForHeight: the map's height over the game's 256 (since
+// 2026-12-06; Windows' K1EngineFields.h, KmrpMapMarkerScale), capped so the largest
+// centring offset (the arrow's -16) still fits a signed byte.
 float MarkerScale(int height) {
-    float scale = static_cast<float>(height) / 720.0f;
-    if (scale < 1.0f) scale = 1.0f;
+    float scale = static_cast<float>(height / 2) / 256.0f;
     const float cap = 127.0f / 16.0f;
     return scale > cap ? cap : scale;
 }

@@ -23,6 +23,7 @@ constexpr std::uintptr_t K1_LOAD_TEXTURE_REF      = 0x00423A60;   // AurTextureG
 constexpr std::uintptr_t K1_GET_PARTY_TABLE       = 0x004AEE70;   // CServerExoApp, ret 0
 constexpr std::uintptr_t K1_EXOSTRING_CTOR        = 0x005E5A90;   // CExoString::CExoString(const char*)
 constexpr std::uintptr_t K1_EXOSTRING_DTOR        = 0x005E5C20;   // CExoString::~CExoString
+constexpr std::uintptr_t K1_EXOSTRING_ASSIGN      = 0x005E5C50;   // CExoString::operator=(const CExoString&), ret 4
 constexpr std::uintptr_t K1_GET_PLAYER_CREATURE   = 0x005ED540;   // CClientExoApp::GetPlayerCreature
 constexpr std::uintptr_t K1_GET_IN_GAME_GUI       = 0x005ED690;   // CClientExoApp::GetInGameGui
 constexpr std::uintptr_t K1_GET_GUI_STRING        = 0x005EDEB0;   // CClientExoApp::GetGUIString(CExoString*, strref)

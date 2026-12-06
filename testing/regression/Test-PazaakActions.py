@@ -15,7 +15,8 @@ def main():
     names = ['PazaakFocusedHandCardK1', 'PazaakPlayFocusedCardK1', 'PazaakActionFlashK1',
              'PazaakMouseOnlyDrawK1', 'PazaakFlipFocusedCardK1', 'SetPazaakActionEnabledK1',
              'PazaakHandSlotK1', 'RememberPazaakHandSlotK1', 'EnsurePazaakHandFocusK1',
-             'NavigatePazaakHandK1', 'PazaakHandActionEnabledK1']
+             'NavigatePazaakHandK1', 'PazaakHandActionEnabledK1',
+             'PressPazaakButtonK1', 'PazaakEndTurnK1', 'PazaakStandK1']
     functions = []
     for name in names:
         match = re.search(r'^(?:void\*|void|int|bool)(?: __fastcall)? ' + name + r'\([^;]*?\)\n\{', source, re.M)

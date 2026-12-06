@@ -19,11 +19,26 @@ inline int KmrpRoundEven(double value)
         (fraction == .5 && std::fmod(lower, 2.) != 0.) ? 1 : 0));
 }
 
+// The area map's markers at the game's share of the map's height (since 2026-12-06, the
+// maintainer: "the same map to arrow and points ratio as vanilla"). The game draws its map
+// 256 px tall with markers of 20, 14, 16 and 32 px; KMRP draws it half the screen's height
+// tall (and half its width wide, stretched sideways on screens wider than 16:9, kept so at
+// the maintainer's word the same day), so the factor is (H // 2) / 256. Until 2026-12-06 it
+// was max(1, H/720), 0.71 of the game's share at every height. Capped so the largest
+// centring offset (the arrow's, 16 times it) stays a signed byte. Copies of this rule:
+// testing/reference/ResolutionPatch.cs (MarkerScaleForHeight),
+// macos/patches/kmrp-layout/area_map.cpp (MarkerScale).
+inline float KmrpMapMarkerScale(int height)
+{
+    const float scale = static_cast<float>(height / 2) / 256.f;
+    return scale > 127.f / 16.f ? 127.f / 16.f : scale;
+}
+
 inline std::array<std::uint8_t, 4> KmrpEngineFieldValue(std::uint32_t va, std::uint32_t size, std::uint32_t kind,
     int base, int width, int height, int iconPercent)
 {
     const float scale = height > 720 ? static_cast<float>(height) / 720.f : 1.f;
-    const float marker = scale > 127.f / 16.f ? 127.f / 16.f : scale;
+    const float marker = KmrpMapMarkerScale(height);
     int value = 0;
     std::array<std::uint8_t, 4> result{};
     switch (kind) {
