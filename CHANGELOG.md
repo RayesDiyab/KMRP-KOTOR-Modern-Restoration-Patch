@@ -222,6 +222,16 @@ update check in any case.
 
 ### Fixed
 
+- **Mines can be chosen in combat on the Xbox-style HUD (issue 113).** The third place
+  shows the target's grenades while it offers any and the character's mines otherwise, so in a
+  fight the mines could not be reached. The mines are now joined to the end of the grenade
+  list, as the medical items and the other items are joined (`KmrpXboxHudListsK1`,
+  `K1XboxHud.cpp`). The Xbox manual's fourth icon is "for offensive items like grenades", and
+  mines are offensive items. A joined mine keeps its own routine and object, and the game's
+  target menu (`UseAction`, `0x00689610`) calls the chosen entry's routine on that object with
+  the character, so it is laid as from the personal row. **Tested:** the controller module
+  builds. **Not yet seen in game:** in a fight with grenades and mines, the third place lists
+  the grenades and then the mines, and a mine is laid.
 - **The PC HUD's queued combat actions are in the game's order again (issue 125).** The next
   action stood furthest from the current one and the last nearest. In KMRP's 3440x1440 HUD,
   `mipc210x7.gui`, `LBL_QUEUE1` was at 1616 and `LBL_QUEUE3` at 1680; the game's own

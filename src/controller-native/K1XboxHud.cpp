@@ -209,7 +209,8 @@ constexpr int kLarge[3][2] = {{64, 64}, {32, 32}, {14, 56}};
 //            character's skills at the end; with no target, the skills alone, in the
 //            third personal list, which the medical items' join below leaves free
 //   place 2  the target's Force powers (offensive)
-//   place 3  the target's grenades while it offers any, the character's mines otherwise
+//   place 3  the target's grenades while it offers any, with the character's mines
+//            joined to their end (since 2026-12-06, issue 113); the mines alone otherwise
 //   place 4  the character's own Force powers (defensive: Heal, Burst of Speed)
 //   place 5  the medical items (the second personal list) with the other usable items
 //            (the third) joined to its end: the Xbox has one place for defensive items
@@ -2585,6 +2586,16 @@ extern "C" void __cdecl KmrpXboxHudListsK1(void* menu)
     void* skills = Part(hud, kHudPersonalLists + 2 * 0xC);     // the other usable items, until joined
     JoinList(medical, skills);
     EmptyList(skills);
+    // The character's mines at the end of the target's grenades, while the target offers
+    // any (issue 113). The two share the third place (kPlace), which shows the grenades
+    // then, so the mines could not be chosen in a fight. The Xbox manual's fourth icon is
+    // "for offensive items like grenades", and mines are those too. A joined mine keeps its
+    // routine and object, so the target menu's UseAction (0x00689610), which calls the
+    // chosen entry's routine on the entry's object with the character, lays it as the
+    // personal row does (Stealth in the feats' list relies on the same).
+    void* grenades = Part(menu, kMenuActionLists + kSharedTarget * 0xC);
+    if (ListCount(grenades) > 0)
+        JoinList(grenades, Part(hud, kHudPersonalLists + (kSharedPersonal - kTargetSlots) * 0xC));
     void* party = reinterpret_cast<void*(__thiscall*)(void*)>(kGetParty)(client);
     void* creature = party ? reinterpret_cast<void*(__thiscall*)(void*)>(kGetPlayerCharacter)(party) : nullptr;
     if (!StealthCapable(creature)) return;

@@ -150,6 +150,7 @@ features** (Icon Size, HUD Size, Text Size, issue 92 and others): this document 
 | 149 | SDL loaded all or none (audit F-14) |
 | 150 | The old HD font deleted; every style's size from a table |
 | 151 | The PC HUD's combat queue in the game's order (issue 125) |
+| 152 | Mines joined to the grenades on the Xbox-style HUD (issue 113) |
 
 Items 46 and 47 are in the 1.5.1 group below (46: the controller events log; 47: a Linux
 pad's own key, Windows and Wine only).
@@ -1996,6 +1997,17 @@ one. The two left edges are swapped in place (QUEUE1 1680, QUEUE2 1648, QUEUE3 1
 Windows' `K1PcHudLayout.inc` is generated again from it. **What the Mac needs:** the Mac's
 sets come from the same file through `prepare_universal_resources.py`, so a rebuild of its sets
 brings it. **How to check:** queue three actions; the next one stands beside the current one.
+
+
+## 152. Mines joined to the grenades on the Xbox-style HUD (issue 113) (Windows 2026-12-06)
+
+The Xbox-style HUD's third place showed the target's grenades while it offered any and the
+character's mines otherwise, so mines could not be chosen in a fight. Windows'
+`KmrpXboxHudListsK1` (`K1XboxHud.cpp`) now joins the mines (the fourth personal list) to the
+end of the target's grenade list while it has entries, with `JoinList`, as the medical items
+are joined. **What the Mac needs:** the same join where the Mac's Xbox HUD builds its lists, if
+it shares the place. **How to check:** in a fight with grenades and mines, the third place lists
+both and a mine is laid.
 
 
 ## Windows-only changes from 1.5 to 1.6 (nothing for the Mac)
