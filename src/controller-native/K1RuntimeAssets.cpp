@@ -1524,6 +1524,11 @@ bool LinkArtwork()
     return true;
 }
 
+// The HUD files the game never loads: tools/build_native_assets.py UNLOADED_HUD, the
+// same seven; Test-NativeAssetsBank.py stops if the two lists differ.
+const wchar_t* const kUnloadedHud[] = {L"mi8x6.gui", L"mipc8x6.gui", L"mipc10x7.gui", L"mipc12x9.gui",
+                                       L"mipc16x12.gui", L"mipc212x9.gui", L"mipc216x12.gui"};
+
 // The set for a size: the listed size's own, or the nearest by height, then by shape
 // (the installer's rule).
 const Group* SetFor(int width, int height, bool& exact)
@@ -1651,6 +1656,10 @@ bool BuildSet(int width, int height, std::wstring& directory)
         // out. Before, each size's set carried its own copy, which the run-time file covered.
         for (int i = 0; i < KmrpLiveLayoutCount(); ++i)
             DeleteFileW((work + L"\\" + Wide(KmrpLiveLayoutName(i))).c_str());
+        // The HUD files the game never loads with KMRP installed: its selector reaches only
+        // mipc210x7 and mipc28x6 (tools/build_native_assets.py, UNLOADED_HUD, says why). The
+        // pack's index names none since 2026-12-05; the helper's are taken out here.
+        for (const wchar_t* name : kUnloadedHud) DeleteFileW((work + L"\\" + name).c_str());
         lap(2);
         // The icons the bank already supplies are not the helpers' to make. Beside the
         // folder, not in it: the game must not see it as a resource.

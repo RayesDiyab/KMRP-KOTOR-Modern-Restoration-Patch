@@ -92,10 +92,11 @@ def main() -> int:
     for size, archive in archives.items():
         with zipfile.ZipFile(archive) as z:
             # A set names none of Live Adaptive Layout's screens (since 2026-10-30): the
-            # module lays them out at run time and takes the helper's out of the set.
+            # module lays them out at run time and takes the helper's out of the set. Nor,
+            # since 2026-12-05, the seven HUD files the game never loads (UNLOADED_HUD).
             expected = {name: hashlib.sha256(z.read(name)).digest() for name in z.namelist()
                         if name not in builder.FONT_FILES
-                        and not (size != "0x0" and name.lower() in builder.LIVE_LAYOUTS)}
+                        and not (size != "0x0" and name.lower() in builder.LIVE_LAYOUTS | builder.UNLOADED_HUD)}
         entries = dict(groups.get(size, {}))
         if size == "0x0":
             entries.pop("kmrp-sdl3.dll", None)
@@ -116,6 +117,13 @@ def main() -> int:
             wrong.append(size)
     check(not wrong and set(archives) == set(groups),
           "every group names exactly its archive's files with their SHA-256" + (f": {wrong[:6]}" if wrong else ""))
+    # The module deletes the blend helper's copies of the same seven HUD files: its list
+    # (K1RuntimeAssets.cpp, kUnloadedHud) must be the builder's.
+    source = (ROOT / "src/controller-native/K1RuntimeAssets.cpp").read_text(encoding="utf-8")
+    block = re.search(r"kUnloadedHud\[\] = \{([^}]*)\}", source)
+    in_module = {name.lower() for name in re.findall(r'L"([^"]+)"', block[1])} if block else set()
+    check(in_module == builder.UNLOADED_HUD and len(in_module) == 7,
+          f"the module deletes the same {len(in_module)} unloaded HUD files the pack leaves out")
 
     # 2. What is stored and what is not.
     missing_common = [n for n, key in groups["0x0"].items() if key not in objects]
@@ -147,12 +155,19 @@ def main() -> int:
     # out became the layouts alone, about four in five of the sets' files. More than 60%
     # until 2026-11-16, when lbl_mileftbot.tga, one of each set's files and nearly always
     # left out, became a common file: 422 of 726 (58%) measured after, which with the 66
-    # copies (62 of them left out) was 484 of 792 (61%) before. Since then "most" is more
-    # than half.
-    all_files = sum(len(e) for s, e in groups.items() if s != '0x0')
-    check(total > all_files * 0.5, f"the pack leaves out most of the sets' files ({total:,} of "
-                         f"{sum(len(e) for s, e in groups.items() if s != '0x0'):,}; {len(whole)} sets are stored whole: "
-                         f"{', '.join(sorted(whole)) or 'none'})")
+    # copies (62 of them left out) was 484 of 792 (61%) before. More than half until
+    # 2026-12-05, when the seven HUD files the game never loads (UNLOADED_HUD), nearly
+    # always left out, left the sets: a set now holds four files, and two of them,
+    # kmrplayout.gui and kmrp_prompts.txt, are KMRP's own and always stored. So the
+    # share is asked of the two HUD layouts the helper can make: measured 2026-12-06,
+    # each left out in 45 of the 66 sets (90 of 264 files in all). "Most" is more than
+    # half of the sets, for each.
+    sets = [s for s in groups if s != '0x0']
+    hud_left_out = {name: sum(name in left_out[s] for s in sets) for name in ("mipc28x6.gui", "mipc210x7.gui")}
+    check(all(count > len(sets) * 0.5 for count in hud_left_out.values()),
+          f"the pack leaves out each HUD layout in most sets ({hud_left_out}, of {len(sets)}; "
+          f"{total:,} files left out in all; {len(whole)} sets are stored whole: "
+          f"{', '.join(sorted(whole)) or 'none'})")
 
     # 3. Every stored file is what its key says, as the module reads it.
     if sys.platform == "win32":

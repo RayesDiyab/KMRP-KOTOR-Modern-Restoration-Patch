@@ -316,15 +316,15 @@ in the game folder itself, which mods do not ship in `Override`.
 | `mainmenu8x6.gui` | laid out for the screen; the buttons put on the art's bars | laid out from the mod's file; the bar step is skipped | Merged, bar step skipped |
 | `map.gui` | laid out for the screen | laid out from the mod's file | Merged |
 | `messages.gui` | laid out for the screen | laid out from the mod's file | Merged |
-| `mi8x6.gui` | KMRP's HUD file; the module places it at run time, with the combat cues; never loaded with KMRP | the mod's file is used; the combat cues are added to it | Merged |
-| `mipc10x7.gui` | KMRP's HUD file; the module places it at run time, with the combat cues; never loaded with KMRP | the mod's file is used; the combat cues are added to it | Merged |
-| `mipc12x9.gui` | KMRP's HUD file; the module places it at run time, with the combat cues; never loaded with KMRP | the mod's file is used; the combat cues are added to it | Merged |
-| `mipc16x12.gui` | KMRP's HUD file; the module places it at run time, with the combat cues; never loaded with KMRP | the mod's file is used; the combat cues are added to it | Merged |
+| `mi8x6.gui` | KMRP's HUD file; the module places it at run time, with the combat cues; never loaded with KMRP, so not in the art pack since 2026-12-05 | the mod's file is used; the combat cues are added to it | Merged |
+| `mipc10x7.gui` | KMRP's HUD file; the module places it at run time, with the combat cues; never loaded with KMRP, so not in the art pack since 2026-12-05 | the mod's file is used; the combat cues are added to it | Merged |
+| `mipc12x9.gui` | KMRP's HUD file; the module places it at run time, with the combat cues; never loaded with KMRP, so not in the art pack since 2026-12-05 | the mod's file is used; the combat cues are added to it | Merged |
+| `mipc16x12.gui` | KMRP's HUD file; the module places it at run time, with the combat cues; never loaded with KMRP, so not in the art pack since 2026-12-05 | the mod's file is used; the combat cues are added to it | Merged |
 | `mipc210x7.gui` | KMRP's HUD file; the module places it at run time, with the combat cues | the mod's file is used; the combat cues are added to it | Merged |
-| `mipc212x9.gui` | KMRP's HUD file; the module places it at run time, with the combat cues; never loaded with KMRP | the mod's file is used; the combat cues are added to it | Merged |
-| `mipc216x12.gui` | KMRP's HUD file; the module places it at run time, with the combat cues; never loaded with KMRP | the mod's file is used; the combat cues are added to it | Merged |
+| `mipc212x9.gui` | KMRP's HUD file; the module places it at run time, with the combat cues; never loaded with KMRP, so not in the art pack since 2026-12-05 | the mod's file is used; the combat cues are added to it | Merged |
+| `mipc216x12.gui` | KMRP's HUD file; the module places it at run time, with the combat cues; never loaded with KMRP, so not in the art pack since 2026-12-05 | the mod's file is used; the combat cues are added to it | Merged |
 | `mipc28x6.gui` | KMRP's HUD file; the module places it at run time, with the combat cues | the mod's file is used; the combat cues are added to it | Merged |
-| `mipc8x6.gui` | KMRP's HUD file; the module places it at run time, with the combat cues; never loaded with KMRP | the mod's file is used; the combat cues are added to it | Merged |
+| `mipc8x6.gui` | KMRP's HUD file; the module places it at run time, with the combat cues; never loaded with KMRP, so not in the art pack since 2026-12-05 | the mod's file is used; the combat cues are added to it | Merged |
 | `name.gui` | laid out for the screen | laid out from the mod's file | Merged |
 | `ntscpat.gui` | laid out for the screen | laid out from the mod's file | Merged |
 | `optautopause.gui` | laid out for the screen | laid out from the mod's file | Merged |

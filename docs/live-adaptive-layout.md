@@ -142,15 +142,15 @@ pending separately; section 6 records verification limits.
 | `mainmenu8x6.gui` | Yes | Shared rules (a kept-shape control's centre carried by gold); then `AdaptMainMenuK1` puts the buttons on the bars of their art, from this result. |
 | `map.gui` | Yes | Gold at 3440x1440 only (`GOLD_GEOMETRY_EXCLUDED`); `LBL_Map` from the screen's size (`map_control_box`). |
 | `messages.gui` | Yes | Shared runtime layout rules. |
-| `mi8x6.gui` | Not loaded | The Xbox game's HUD; the PC game never loads it (the HUD's constructor, 0x0068C4D5, picks only `mipc*`). The Xbox-style HUD's table is built from it (`tools/build_xbox_hud.py`). |
-| `mipc10x7.gui` | Not loaded | Never loaded with KMRP: its HUD selector loads only `mipc210x7` and `mipc28x6` (binary inventory 5.4). A mod's copy is still given the combat cues. |
-| `mipc12x9.gui` | Not loaded | Never loaded with KMRP: its HUD selector loads only `mipc210x7` and `mipc28x6` (binary inventory 5.4). A mod's copy is still given the combat cues. |
-| `mipc16x12.gui` | Not loaded | Never loaded with KMRP: its HUD selector loads only `mipc210x7` and `mipc28x6` (binary inventory 5.4). A mod's copy is still given the combat cues. |
+| `mi8x6.gui` | Not loaded | The Xbox game's HUD; the PC game never loads it (the HUD's constructor, 0x0068C4D5, picks only `mipc*`). The Xbox-style HUD's table is built from it (`tools/build_xbox_hud.py`). Not in the art pack since 2026-12-05 (`UNLOADED_HUD`). |
+| `mipc10x7.gui` | Not loaded | Never loaded with KMRP: its HUD selector loads only `mipc210x7` and `mipc28x6` (binary inventory 5.4). A mod's copy is still given the combat cues. Not in the art pack since 2026-12-05 (`UNLOADED_HUD`). |
+| `mipc12x9.gui` | Not loaded | Never loaded with KMRP: its HUD selector loads only `mipc210x7` and `mipc28x6` (binary inventory 5.4). A mod's copy is still given the combat cues. Not in the art pack since 2026-12-05 (`UNLOADED_HUD`). |
+| `mipc16x12.gui` | Not loaded | Never loaded with KMRP: its HUD selector loads only `mipc210x7` and `mipc28x6` (binary inventory 5.4). A mod's copy is still given the combat cues. Not in the art pack since 2026-12-05 (`UNLOADED_HUD`). |
 | `mipc210x7.gui` | HUD table | Loaded (`mipc210x7` at 3440 wide, `mipc28x6` elsewhere: KMRP's selector, binary inventory 5.4) and placed at run time by the HUD's own table (`K1PcHud.cpp`, since 2026-10-18), the combat cues included since 2026-10-30; a mod's copy is given the cues (`KmrpHudCues`). |
-| `mipc212x9.gui` | Not loaded | Never loaded with KMRP: its HUD selector loads only `mipc210x7` and `mipc28x6` (binary inventory 5.4). A mod's copy is still given the combat cues. |
-| `mipc216x12.gui` | Not loaded | Never loaded with KMRP: its HUD selector loads only `mipc210x7` and `mipc28x6` (binary inventory 5.4). A mod's copy is still given the combat cues. |
+| `mipc212x9.gui` | Not loaded | Never loaded with KMRP: its HUD selector loads only `mipc210x7` and `mipc28x6` (binary inventory 5.4). A mod's copy is still given the combat cues. Not in the art pack since 2026-12-05 (`UNLOADED_HUD`). |
+| `mipc216x12.gui` | Not loaded | Never loaded with KMRP: its HUD selector loads only `mipc210x7` and `mipc28x6` (binary inventory 5.4). A mod's copy is still given the combat cues. Not in the art pack since 2026-12-05 (`UNLOADED_HUD`). |
 | `mipc28x6.gui` | HUD table | Loaded (`mipc210x7` at 3440 wide, `mipc28x6` elsewhere: KMRP's selector, binary inventory 5.4) and placed at run time by the HUD's own table (`K1PcHud.cpp`, since 2026-10-18), the combat cues included since 2026-10-30; a mod's copy is given the cues (`KmrpHudCues`). |
-| `mipc8x6.gui` | Not loaded | Never loaded with KMRP: its HUD selector loads only `mipc210x7` and `mipc28x6` (binary inventory 5.4). A mod's copy is still given the combat cues. |
+| `mipc8x6.gui` | Not loaded | Never loaded with KMRP: its HUD selector loads only `mipc210x7` and `mipc28x6` (binary inventory 5.4). A mod's copy is still given the combat cues. Not in the art pack since 2026-12-05 (`UNLOADED_HUD`). |
 | `name.gui` | Yes | Shared runtime layout rules. |
 | `ntscpat.gui` | Yes | Shared runtime layout rules. |
 | `optautopause.gui` | Yes | Shared runtime layout rules. |
@@ -819,9 +819,17 @@ controller patch changes only the three with the R3 cue, the same cue under the 
   the set has them.
 - *Done 2026-10-30:* the sets no longer keep copies of the screens laid out here; the art
   pack's index names none of the 73 (section 3, "The sets hold none of these"). Measured on
-  the build of 2026-12-05: each size's group in `kmrp-assets.pack` names 11 files, the nine
+  the build of 2026-12-05: each size's group in `kmrp-assets.pack` named 11 files, the nine
   HUD files (`mi8x6`, `mipc*`), `kmrplayout.gui` and `kmrp_prompts.txt`, and no other
   `.gui`.
+- *Done 2026-12-05:* the seven HUD files the game never loads (`mi8x6`, `mipc8x6`,
+  `mipc10x7`, `mipc12x9`, `mipc16x12`, `mipc212x9`, `mipc216x12`; `UNLOADED_HUD` in
+  `tools/build_native_assets.py`, `kUnloadedHud` in `K1RuntimeAssets.cpp`) left the art
+  pack, and the module deletes the blend helper's copies of them. Measured on the build of
+  2026-12-06 (`tools/kmrp_pack.py`, `read_pack`): each of the 66 sizes' groups names four
+  files, `mipc28x6.gui`, `mipc210x7.gui`, `kmrplayout.gui` and `kmrp_prompts.txt`. The two
+  HUD files are left to the helper in 45 of the 66 sizes each. The sets in the layout pool
+  still hold all nine HUD files, for the Mac and for `Test-GuiAudit`.
 - The Mac does not call `KmrpLiveLayout` yet ([handoff item 102](macos-handoff-1.5-to-1.6.md)).
 - No byte of the executable.
 

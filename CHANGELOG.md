@@ -157,6 +157,31 @@ update check in any case.
     each minidump's exception stream against it. The module builds with it. **Not yet
     seen in a game crash.**
 
+### Changed
+
+- **The art pack no longer carries the seven HUD files the game never loads.** Each
+  resolution's index in `kmrp-assets.pack` now names four files: `mipc28x6.gui`,
+  `mipc210x7.gui`, KMRP's Controller Layout screen and the prompt list. Until now it also
+  named `mi8x6`, `mipc8x6`, `mipc10x7`, `mipc12x9`, `mipc16x12`, `mipc212x9` and
+  `mipc216x12`.
+  - **Why:** KMRP's HUD selector (constructor at `0x0068C4E2`) loads only `mipc210x7`
+    (at 3440 wide) and `mipc28x6` (everywhere else). The other names are absent from
+    `swkotor.exe` or reached only through comparisons KMRP zeroes, so those files were
+    never read.
+  - **How:** `UNLOADED_HUD` in `tools/build_native_assets.py` leaves them out of the pack
+    (pack version 10, so the pack is rebuilt). `kUnloadedHud` in `K1RuntimeAssets.cpp`
+    deletes the blend helper's copies of them when a size's set is made. A mod's own copy in
+    Override is handled as before.
+  - **Docs:** the README, `live-adaptive-layout.md`, `features-technical.md`,
+    `universal-resolution-math.md` and `mod-file-inventory.md` were brought up to date. The
+    same pass corrected every Windows document and comment that still said KMRP ships GUI
+    files: since 2026-10-30, Live Adaptive Layout lays out the menus at run time from the
+    game's or a mod's own file.
+  - **Tested:** `Test-NativeAssetsBank` checks that the module's list matches the builder's,
+    and that each loaded HUD file is left to the helper in most sizes (45 of 66 each, on the
+    build of 2026-12-06). The built pack was read back: 66 sizes, four files each. **Not yet
+    seen in game.**
+
 ### Fixed
 
 - **Fixes from the December 2026 code audit** (`docs/audit-2026-12-findings.md`, F-01 to

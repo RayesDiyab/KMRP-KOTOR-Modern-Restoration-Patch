@@ -22,7 +22,8 @@ connected display reports, and a size with no built set gets one blended from th
 sets around it. Since 2026-10-30 the sets hold no menu screen's layout: the module lays
 those 73 screens out at run time from the game's own file or a mod's
 ([Live Adaptive Layout](live-adaptive-layout.md)), and a set keeps only the HUD's files and
-KMRP's Controller Layout screen. `--apply` still writes the executable described below, as an
+KMRP's Controller Layout screen. Since 2026-12-05 the module's art pack carries only the two
+HUD files the game loads (`mipc28x6.gui`, `mipc210x7.gui`). `--apply` still writes the executable described below, as an
 offline reference; "selected" and "chosen" below mean the size given to `--apply`
 or the size the game runs at. The paragraph that follows is the standalone
 installer's, kept as written.

@@ -642,7 +642,9 @@ executable stays unchanged.
 of distinct files, compressed, with an index per resolution, and unpacks what the
 size in use needs. Since 2026-10-30 a resolution's index names only the HUD's layout
 files, KMRP's Controller Layout screen and one text file; the 73 menu screens of Live
-Adaptive Layout are in no index, because the module lays them out itself. The bank
+Adaptive Layout are in no index, because the module lays them out itself. Since
+2026-12-05 the HUD's files there are only the two the game loads (`mipc28x6.gui` and
+`mipc210x7.gui`), so each index names four files. The bank
 also leaves out every file the module can write itself, exactly, from its blend
 table, and checks each file it writes against the size's index. The installer carries the module once, inside
 `KMRP.kpatch`, and the controller patch beside it, and is about 140 MB.

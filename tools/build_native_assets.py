@@ -27,6 +27,9 @@ time (the 73 screens of macos/tools/kmrp-livelayout-table.h, LIVE_LAYOUTS below)
 module lays each out from the game's own file or a mod's, and deletes what the helper
 writes of them from the set. The build's gui-*.zip still hold them, for
 testing/regression/Test-LiveLayout.py and for the Mac, whose installer copies sets.
+Since 2026-12-05 it also leaves out the seven HUD files the game never loads
+(UNLOADED_HUD below), so a size's index names only mipc210x7.gui, mipc28x6.gui,
+kmrplayout.gui and kmrp_prompts.txt.
 
 Measured on the build of 2026-10-05: 248,545,368 bytes with every object (30,848
 objects), 128,804,860 bytes like this (3,758 objects; 56,349 of the sets' 62,898
@@ -66,12 +69,13 @@ ROOT = Path(__file__).resolve().parents[1]
 # The art pack (tools/kmrp_pack.py), which the installer writes beside the module.
 PACK = 'kmrp-assets.pack'
 # build_native_runtime.cmd makes the pack again when this differs from the
-# font-style-assets.version it wrote: 9 the old HD font's atlases left out, its TXI
+# font-style-assets.version it wrote: 10 the seven HUD files the game never loads left
+# out (UNLOADED_HUD, 2026-12-05), 9 the old HD font's atlases left out, its TXI
 # files kept as the size reference (2026-10-31), 8 the sets without Live Adaptive Layout's screens
 # (2026-10-30), 7 HD Original's atlases drawn from the KMRP Original HD
 # fonts (fonts/otf, 2026-10-22), 6 the round o in HD Original's body and light fonts
 # (2026-10-21), 5 the pack (2026-10-19), 4 the last bank.
-ASSETS_VERSION = 9
+ASSETS_VERSION = 10
 # What the bank, KNAST002, used until 2026-10-19 (still the controller patch's,
 # tools/build_controller_assets.py): the Windows Compression API's XPRESS with Huffman.
 MAGIC = b'KNAST002'
@@ -99,6 +103,19 @@ def live_layouts(table: Path = LIVE_TABLE) -> frozenset:
 
 
 LIVE_LAYOUTS = live_layouts()
+
+# HUD layouts the Windows game never loads with KMRP installed, left out of every set
+# (2026-12-05). The HUD's constructor picks its file by screen width (0x0068C4E2 to
+# 0x0068C53A): mipc210x7 when the width is 0x400, which KMRP's engine recipe makes 3440
+# at every size (0x0068C4E3 is not a per-size field), mipc212x9 or mipc212x10 when it is
+# 0x500 and mipc216x12 when it is 0x640, both zeroed by the recipe (0x0068C4F4), and
+# mipc28x6 otherwise. The other five names are not in swkotor.exe at all (mi8x6 is the
+# Xbox game's; tools/build_xbox_hud.py reads none of these files). The module deletes the
+# blend helper's copies too (K1RuntimeAssets.cpp, kUnloadedHud, which
+# Test-NativeAssetsBank.py holds to this list). The Mac's sets keep them: its widescreen
+# patch loads mipc212x9.
+UNLOADED_HUD = frozenset({'mi8x6.gui', 'mipc8x6.gui', 'mipc10x7.gui', 'mipc12x9.gui',
+                          'mipc16x12.gui', 'mipc212x9.gui', 'mipc216x12.gui'})
 
 
 # The size the HD styles are baked at, and the one the runtime's text sizes are reckoned
@@ -274,7 +291,7 @@ def build(resources, out, helper=None, every_object=False):
             for name in source.namelist():
                 # Fonts have one shared source per style, below. Live sizing
                 # changes native font metrics, never rasterizes another atlas.
-                if name in FONT_FILES or (number and name.lower() in LIVE_LAYOUTS):
+                if name in FONT_FILES or (number and name.lower() in LIVE_LAYOUTS | UNLOADED_HUD):
                     continue
                 data = source.read(name)
                 digest = hashlib.sha256(data).digest()
