@@ -2501,7 +2501,6 @@ constexpr std::uintptr_t kIsStealthCapable = 0x00610AC0;   // CSWCCreature::IsSt
 constexpr std::uintptr_t kPartyMenuStealth = 0x0060F4B0;   // CSWCCreature::PartyMenuStealth(int, int)
 constexpr std::uintptr_t kActionsAllocate = 0x004F7920;    // CExoArrayList<CSWGuiInterfaceAction>::Allocate(int)
 constexpr std::uintptr_t kActionClear = 0x0063C000;        // CSWGuiInterfaceAction::Clear(), thiscall, plain ret
-constexpr std::uintptr_t kStringAssign = 0x005E5C50;       // CExoString::operator=(const CExoString&)
 constexpr std::ptrdiff_t kObjectId = 0x04;                 // a client object's id
 constexpr std::ptrdiff_t kEntryRoutine = 0x0C;             // and three words of a member pointer's adjustment
 constexpr std::ptrdiff_t kEntryObject = 0x1C;
@@ -2571,7 +2570,7 @@ void JoinList(void* to, void* from)
     char* entry = GrowList(to, taking);
     for (int k = 0; entry && k < taking; ++k, entry += kEntrySize) {
         const char* copied = source + take[k] * kEntrySize;
-        reinterpret_cast<String*(__thiscall*)(void*, const String*)>(kStringAssign)(entry, reinterpret_cast<const String*>(copied));
+        reinterpret_cast<String*(__thiscall*)(void*, const String*)>(K1_EXOSTRING_ASSIGN)(entry, reinterpret_cast<const String*>(copied));
         std::memcpy(entry + kEntryId, copied + kEntryId, kEntrySize - kEntryId);
     }
 }
@@ -2592,7 +2591,7 @@ void AddStealth(void* list, void* creature, void* client)
     if (!entry) return;
     String name;
     reinterpret_cast<String*(__thiscall*)(void*, String*, int)>(K1_GET_GUI_STRING)(client, &name, kStealthName);
-    reinterpret_cast<String*(__thiscall*)(void*, const String*)>(kStringAssign)(entry, &name);
+    reinterpret_cast<String*(__thiscall*)(void*, const String*)>(K1_EXOSTRING_ASSIGN)(entry, &name);
     reinterpret_cast<void(__thiscall*)(String*)>(K1_EXOSTRING_DTOR)(&name);
     At<int>(entry, kEntryId) = kStealthId;
     void (__fastcall* const routine)(void*, void*, int, void*) = StealthChosen;
