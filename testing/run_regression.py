@@ -127,6 +127,7 @@ TESTS = {
     "Test-EngineAddresses": ("quick", py("Test-EngineAddresses"), [], ""),
     "Test-HandPrototypes": ("quick", py("Test-HandPrototypes"), [], ""),
     "Test-FontInfo": ("quick", py("Test-FontInfo"), [], ""),
+    "Test-CodePage": ("quick", py("Test-CodePage"), [], ""),
     "Test-PadCarry": ("quick", py("Test-PadCarry"), [], ""),
     "Test-ActionSlotEvent": ("quick", py("Test-ActionSlotEvent"), [], ""),
     "Test-GameArtFailure": ("quick", py("Test-GameArtFailure"), [], ""),

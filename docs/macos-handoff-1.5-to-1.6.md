@@ -153,6 +153,7 @@ features** (Icon Size, HUD Size, Text Size, issue 92 and others): this document 
 | 152 | Mines joined to the grenades on the Xbox-style HUD (issue 113) |
 | 153 | A badge dimmed while its button is disabled (issue 110) |
 | 154 | X confirms the party selection (issue 111) |
+| 155 | KMRP Original HD in every translation's letters (issue 122) |
 | 156 | The Xbox HUD's name bar no longer names slot -1 (crash audit C-01) |
 
 Items 46 and 47 are in the 1.5.1 group below (46: the controller events log; 47: a Linux
@@ -2057,8 +2058,14 @@ style in a two-byte code page.
   `dialog.tlk` with it once; `CachedFont` takes the atlas prefix and the TXI prefix apart (the
   cached pair named by the TXI's); `LinkFonts` picks the prefix as Windows'
   `StyleTxiPrefix` does and leaves names out of a fresh view where it returns none.
-- The larger atlases cost memory when the cache is first made (a 2048 RGBA atlas is 16 MB
-  before fitting); the fitted copies are as before.
+- The larger atlases cost memory twice. When the cache is made, a 2048 RGBA atlas is 16 MB
+  before fitting (4 MB at 1024). And the fitted copies grow with them: fitting scales the
+  atlas's own width by the drawn size over the bake size, so the seven atlases that went from
+  1024 to 2048 fit to twice the width and four times the pixels they did. At 100% text that
+  is 16 MB each instead of 4 MB on a 2160-line screen and 4 MB instead of 1 MB at 1080
+  lines: about 84 MB more for the seven at 2160 lines and 21 MB at 1080, if all seven are
+  loaded. *Corrected 2026-12-06:* this said "the fitted copies are as before"; measured
+  from `FitAtlas` (`K1RuntimeAssets.cpp`), not in game. Windows has the same cost.
 
 **How to check:** `testing/regression/code_page_harness.cpp` is plain C++17 and reads
 `dialog.tlk` files the way the module does; `Test-CodePage.py` builds it with MSVC only, so on

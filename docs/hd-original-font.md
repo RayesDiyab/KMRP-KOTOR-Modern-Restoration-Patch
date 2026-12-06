@@ -22,7 +22,8 @@ and dialogfont10x10's underscore a bar where its cell cut it to a sliver (per fo
 Since 2026-12-06 the fonts are version 1.1, with the letters of every code page a KOTOR
 edition uses (issue 122). Their Windows-1252 letters are unchanged, so the atlases drawn
 from them are too: `build_hd_original_atlases.py --check` reads 0.01% to 0.04%, as with
-1.0.
+1.0. The one change is three widths in Dialogue, and so in fnt_d16x16 and fnt_d10x10b:
+`]`, `‹` and `‘` are as wide as `[`, `›` and `’` (section 3, the first rule).
 
 **Every code page (issue 122, 2026-12-06).** Each atlas keeps its Windows-1252 cells where
 they were. The letters any other code page needs, and the atlas lacks, get cells in rows
