@@ -25,6 +25,15 @@ touches one of those, it names it.
 by `git`, or by `grep` and `wc` over the tracked files. **Nothing was built, run, or tried in
 the game.** Wherever a finding needs a build or the game to confirm it, that is said.
 
+**State on 2026-12-06.** Every change this document called "uncommitted" on 2026-12-05 was
+committed on 2026-12-06 in `bb285a9` ("Fixes from the December 2026 code audit (F-01 to
+F-17)"), together with this document, and none of it is pushed yet. The labels below were
+updated on 2026-12-06 to name that commit; nothing else about any finding changed. Checked
+by `git show --stat bb285a9`, which lists each file the fixes name, and by reading the
+current source: the later commits `48bafb0` and `8f03248` touch `K1RuntimeAssets.cpp` and
+`run_regression.py`, but the background sweep (F-01), the 64-bit size checks in `FitAtlas`
+and `UnfilterTga` (F-16) and the three new runner rows (F-17) are all still there.
+
 **Status values:** **Open** (confirmed, not fixed) · **In progress** · **Fixed** (the commit
 and the test named) · **Kept** (left as it is on purpose, with the reason) · **Disproven**.
 
@@ -32,21 +41,21 @@ and the test named) · **Kept** (left as it is on purpose, with the reason) · *
 
 | # | ID | Title | Sev | Status |
 | --- | --- | --- | --- | --- |
-| 1 | F-17 | `run_regression.py` stops at once on HEAD: Test-CrashRecord has no row | P2 | Fixed (uncommitted) |
-| 2 | F-06 | Native build: no warning level, no `/analyze`, no PDB | P3 | PDB fixed (uncommitted); warning report pending |
-| 3 | F-02 | Steam path checks where paused threads are, not where they will return | P3 | Fixed (uncommitted, not seen in game) |
-| 4 | F-13 | Crash-handler chaining can skip the handler from before KMRP | P4 | Fixed (uncommitted) |
+| 1 | F-17 | `run_regression.py` stops at once on HEAD: Test-CrashRecord has no row | P2 | Fixed (`bb285a9`) |
+| 2 | F-06 | Native build: no warning level, no `/analyze`, no PDB | P3 | PDB fixed (`bb285a9`); warning report pending |
+| 3 | F-02 | Steam path checks where paused threads are, not where they will return | P3 | Fixed (`bb285a9`, not seen in game) |
+| 4 | F-13 | Crash-handler chaining can skip the handler from before KMRP | P4 | Fixed (`bb285a9`) |
 | 5 | F-03 | KPM keeps hooks it already wrote when a later one fails partway | P3 | Narrowed; rollback proposed (KPM fork) |
-| 6 | F-01 | Heavy work in `kmrp.dll`'s `DllMain` under the loader lock | P2 | Partly fixed (uncommitted, not seen in game) |
-| 7 | F-16 | Pack TGA filter: 32-bit size overflow before the bounds check | P4 | Fixed (uncommitted) |
-| 8 | F-07 | CI compiles no C, C++ or C# and runs no test | P3 | Fixed (uncommitted, CI job not yet run) |
+| 6 | F-01 | Heavy work in `kmrp.dll`'s `DllMain` under the loader lock | P2 | Partly fixed (`bb285a9`, not seen in game) |
+| 7 | F-16 | Pack TGA filter: 32-bit size overflow before the bounds check | P4 | Fixed (`bb285a9`) |
+| 8 | F-07 | CI compiles no C, C++ or C# and runs no test | P3 | Fixed (`bb285a9`, CI job not yet run) |
 | 9 | F-05 | Offscreen frame: two copies and three GL queries a frame, cost unmeasured | P3 | Open: needs PresentMon in the game |
-| 10 | F-12 | 64 KB stack arrays in a function called every frame | P4 | Fixed (uncommitted) |
-| 11 | F-14 | SDL partial load leaves stale function pointers | P4 | Fixed (uncommitted) |
-| 12 | F-09 | controller-native README: obsolete `vendor/` text and module hash history | P3 | Fixed (uncommitted) |
+| 10 | F-12 | 64 KB stack arrays in a function called every frame | P4 | Fixed (`bb285a9`) |
+| 11 | F-14 | SDL partial load leaves stale function pointers | P4 | Fixed (`bb285a9`) |
+| 12 | F-09 | controller-native README: obsolete `vendor/` text and module hash history | P3 | Fixed (`bb285a9`) |
 | 13 | F-08 | 17 one-off patch builders in `tools/` used by nothing but docs | P3 | Kept: part of the 1.6 cleanup plan; one is live |
 | 14 | F-15 | A scan of the printed Xbox manual is tracked in the repository | P4 | Open (decision) |
-| 15 | F-04 | In-place geometry edits, then guessing whose value it is | P2 | Tests added (uncommitted); shared record proposed |
+| 15 | F-04 | In-place geometry edits, then guessing whose value it is | P2 | Tests added (`bb285a9`); shared record proposed |
 | 16 | F-11 | Windows and Mac copies of platform-neutral logic | P3 | Deferred to after the Mac handoff (rechecked) |
 | 17 | F-10 | Oversized files and functions | P3 | Kept for now (1.6 audit S-1, S-3 to S-5) |
 
@@ -75,7 +84,7 @@ it needs before choosing `quick`). Then run the full and settings groups on HEAD
 [`AGENTS.md`](../AGENTS.md) and the settings rule require.
 **Verify.** `python testing/run_regression.py --group quick` starts and writes a summary.
 
-**Status: Fixed (uncommitted, 2026-12-05).** Rechecked first: `unlisted()` returned
+**Status: Fixed (2026-12-05; committed in `bb285a9`).** Rechecked first: `unlisted()` returned
 `Test-CrashRecord` and a second test, `Test-LinuxDisplay` (added in `58b0fcb`), so the runner
 stopped on both. Test-CrashRecord now has a `quick` row (it compiles its harness with the same
 `cl` as the other harness tests). Test-LinuxDisplay has a `full` row that needs the AppImage
@@ -105,7 +114,7 @@ once. Run `/analyze` once, as a report.
 **Risk.** The linker options change the DLL's layout, so the full suite runs again.
 **Verify.** A test crash from `crash_record_harness.cpp` opens in WinDbg with function names.
 
-**Status: PDB part fixed (uncommitted, 2026-12-05); the warning and `/analyze` report is
+**Status: PDB part fixed (2026-12-05; committed in `bb285a9`); the warning and `/analyze` report is
 still to do.** Rechecked: still no `/Z*` or `/DEBUG` in either build. Both module builds now
 compile every source with `/Z7` and link with `/DEBUG /OPT:REF /OPT:ICF /PDBALTPATH:%%_PDB%%`
 (the doubled `%` because it is a batch file). `/OPT:REF /OPT:ICF` are what the linker did
@@ -136,7 +145,7 @@ does in `K1NativeJoystick.cpp`, under SEH) and treat any value strictly inside a
 No heap use while paused, as now.
 **Verify.** A harness thread parked in a callee of a run; the applier retries instead of writing.
 
-**Status: Fixed (uncommitted, 2026-12-05), not yet seen in a Steam game.** Rechecked: real.
+**Status: Fixed (2026-12-05; committed in `bb285a9`), not yet seen in a Steam game.** Rechecked: real.
 `Suspend` now also takes the runs being applied and, for each paused thread, scans its stack
 from `Esp` to the top of the committed region (`ReturnsIntoRun`, under SEH, no heap). A value
 counts as a return into a run only if it is strictly inside the run, the bytes just before it
@@ -172,7 +181,7 @@ filter from before KMRP is never called.
 again on the recording thread.
 **Verify.** A chain of three filters in `crash_record_harness.cpp`; all three run once.
 
-**Status: Fixed (uncommitted, 2026-12-05).** Rechecked: real, and wider than written. Besides
+**Status: Fixed (2026-12-05; committed in `bb285a9`).** Rechecked: real, and wider than written. Besides
 the re-entry returning at once, `g_previous` held only the newest replacer, so a second module
 that replaced KMRP's (B, then C) would have lost B as well. Now `g_replaced` keeps every
 replaced filter (the one from before KMRP and each one `KmrpKeepCrashRecord` took first place
@@ -222,7 +231,7 @@ from `ApplyPatches` alone, without reading `InitializePatcher`. The independent 
 found it also said the 0.7.1 release lacks the early check; that is wrong too: 0.7.1 has it
 at the same place. Severity lowered from P2 to P3.
 
-**Status: narrowed (uncommitted, 2026-12-05); the rollback is a proposal for the KPM fork.**
+**Status: narrowed (2026-12-05; committed in `bb285a9`); the rollback is a proposal for the KPM fork.**
 Rechecked in the fork's `ApplyPatch`: each detour loads its DLL, finds its export and checks
 its bytes one at a time, so a failure leaves the earlier hooks written. In KMRP's table the
 map-filling hooks come before the ones that empty them (`KmrpPanelLayoutStartK1` and
@@ -268,7 +277,7 @@ to the first frame or a worker. Cap the retry loop's total time.
 **Verify.** Application Verifier (Locks) on the CD and Steam games; start with the Steam
 overlay, RivaTuner and ReShade loaded.
 
-**Status: partly fixed (uncommitted, 2026-12-05), not seen in game.** Rechecked: real. The
+**Status: partly fixed (2026-12-05; committed in `bb285a9`), not seen in game.** Rechecked: real. The
 deletion is the unbounded part: `Initialize` (reached from `DllMain` through
 `InitializeEngine` and `KmrpRuntimeAssetsCovers`) removed a whole earlier build's cache and the
 old `%TEMP%\KMR*.tmp` folders on the first start after an update. Both now run on a thread of
@@ -309,7 +318,7 @@ the buffer. `Unfilter` runs before the object's SHA-256 is compared
 *Added 2026-12-05* from the independent review. The audit had said the pack parser "checks
 every size it reads"; this is the exception.
 
-**Status: Fixed (uncommitted, 2026-12-05).** Rechecked: still there. A header of 65535 x 65535
+**Status: Fixed (2026-12-05; committed in `bb285a9`).** Rechecked: still there. A header of 65535 x 65535
 does not wrap to a small value (it wraps to about 4.29 x 10^9), but 32768 x 32768 x 4 is
 exactly 2^32 and wraps to 0, which passes the old check on a 20-byte file. A search of every
 `width * height` and TGA header read in `src/` and `macos/` found **a second copy**:
@@ -348,7 +357,7 @@ Test-DriverCompatImports reads only committed files and can run in CI as it is.
 group of the tests that need only the source, and a Windows job that runs it.
 **Verify.** The job runs green on a clean runner and fails when a harness test is broken on purpose.
 
-**Status: fixed (uncommitted, 2026-12-05); the CI job has not run yet (nothing is pushed).**
+**Status: fixed (2026-12-05; committed in `bb285a9`); the CI job has not run yet (`bb285a9` is not pushed).**
 The fixed path was in more places than the table above: both module builds,
 `tools/toolchain_identity.cmd`, `src/kpm-runtime/build.cmd`, four test `.cmd` files
 (`Test-AssetPack`, `Test-WindowsKeyboardNavigation`, `Test-Xpress`,
@@ -417,7 +426,7 @@ on the game's main thread.
 **Fix.** Move the work after the early returns into a helper that holds the arrays.
 **Verify.** The preload harness passes; `dumpbin /disasm` shows no large `__chkstk` in the frame function.
 
-**Status: Fixed (uncommitted, 2026-12-05).** Rechecked: real. A new `CorePath` helper holds the
+**Status: Fixed (2026-12-05; committed in `bb285a9`).** Rechecked: real. A new `CorePath` helper holds the
 32,768-character path on the heap and replaces all four arrays (`classPath`, `live`,
 `CoreAssets`'s and, the same way, `GameDirectory`'s, which runs for every queued texture).
 Behaviour is the same: an empty path when KMRP's module or the file is not there, as the
@@ -438,7 +447,7 @@ functions, not per frame. The `dumpbin` check is still to do, after the build.
 A missing export frees the library but leaves the pointers resolved before it set.
 **Fix.** Clear them all before returning.
 
-**Status: Fixed (uncommitted, 2026-12-05).** Rechecked: still unreachable, as written; every
+**Status: Fixed (2026-12-05; committed in `bb285a9`).** Rechecked: still unreachable, as written; every
 call is behind `sdlReady` (lines 418-423, 562), which stays false, and `attempted` stops a
 second load. Now every function is looked up, and on any miss all the pointers are cleared
 before the library is freed. The XInput loader just above already cleared both of its
@@ -459,7 +468,7 @@ existence; it describes a layout and a module that are gone.
 **Fix.** Say where the vendor files are now, move the hash history to `docs/history/`, and say
 how `K1KpmApplier.cpp` is built.
 
-**Status: Fixed (uncommitted, 2026-12-05).** Rechecked: as written, and one more stale
+**Status: Fixed (2026-12-05; committed in `bb285a9`).** Rechecked: as written, and one more stale
 reference: `testing/controller/select_controller_path.py`, which the history paragraph named,
 is gone. The paragraph moved word for word to
 [`docs/history/controller-module-hashes.md`](history/controller-module-hashes.md), marked as a
@@ -546,7 +555,7 @@ for each transform in the existing harnesses.
 **Verify.** Those tests; in the game, the equipment, inventory and abilities screens cycled
 20 times at Text Size 100%.
 
-**Status: tests for all three transforms (one added, uncommitted, 2026-12-05); the shared
+**Status: tests for all three transforms (one added 2026-12-05; committed in `bb285a9`); the shared
 record is proposed, not built.** Rechecked which transforms write into the game's extents and
 whether each has an "applied again changes nothing" test. Two already did:
 `NativeTextRowsHarness.cpp` refills the equipment list six times and checks the row height
