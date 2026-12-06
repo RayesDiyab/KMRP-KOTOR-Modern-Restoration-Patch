@@ -1,38 +1,40 @@
 #!/usr/bin/env python3
-"""Regenerate lbl_mileftbot.tga, the HUD top-right button-row background art.
+"""Draw lbl_mileftbot.tga, the boxes behind the HUD's eight top-right buttons.
 
-The stock texture (1024x128) draws 8 black boxes meant to sit behind the 8
-top-right HUD buttons (BTN_EQU/INV/CHAR/ABI/MSG/JOU/MAP/OPT), but its boxes
-are drawn at proportions that do not match the buttons' actual layout:
+LBL_MENUBG stretches this 1024x128 texture over its whole extent, and the texture
+draws one black box under each of the eight buttons (BTN_EQU/INV/CHAR/ABI/MSG/JOU/
+MAP/OPT). The boxes are only right where they follow the buttons as the screen
+shows them.
 
-    stock texture:  85px boxes, 43-46px gaps, 16px end margins  (box:gap ~1.9:1)
-    actual buttons: 64px boxes, 11px gaps,     4px end margins  (box:gap ~5.8:1)
+Since 2026-10-18 the module places the mouse and keyboard HUD itself at every size
+(K1PcHud.cpp), from a table of KMRP's HUD at 3440x1440 (K1PcHudLayout.inc, which
+tools/build_pc_hud.py writes from SOURCE below). The button row is scaled by the
+screen's height about its corner, and the HUD Size page scales it about the same
+corner, so LBL_MENUBG and the buttons keep SOURCE's proportions at every size:
+eight 64 px buttons 75 px apart, 4 px in from each end of a 597 px strip. One
+texture drawn from SOURCE is therefore right everywhere, and the build ships it
+once with the common files.
 
-Because the texture is stretched to fill LBL_MENUBG's extent, no amount of
-resizing LBL_MENUBG can make those boxes line up under the buttons -- the
-gaps are proportionally far too wide. This is baked into the art asset and is
-present at every resolution, including the hand-tuned 3440x1440 gold build.
+Until 2026-11-16 the build drew one per resolution from that resolution's own
+mipc28x6.gui, which the placing above no longer follows. Every 4:3 set's buttons
+overlap there by 1 to 3 px (as in the game's own 800x600 file), so those sets drew
+one solid bar, which showed between the placed buttons (measured at 1600x1200: 97.6%
+of the texture opaque, alpha 0 only in the two end margins). The widescreen sets
+drew boxes narrower than the placed buttons (about 8% at 1920x1080).
 
-The proportions are NOT the same at every resolution, so one shared texture
-cannot serve them all: the upstream GUI files scale button width and pitch
-slightly differently per resolution relative to LBL_MENUBG's span (gold
-3440x1440 has button/span = 0.1072, 1920x1080 has 0.0988 -- an ~8.5%
-difference, which leaves the drawn boxes visibly wider than the buttons and
-drifting out of step across the row). This therefore derives the box
-positions from a specific .gui file's own button geometry, using each
-button's exact position rather than an averaged pitch, so the result is
-correct for that resolution by construction. The build pipeline generates one
-per resolution and ships it in that resolution's GUI resource archive.
+Output: a 1024x128 RGBA TGA (image type 2, descriptor 0x08) with a TGA 2.0 footer,
+pure black boxes (0,0,0,255), fully transparent gaps (0,0,0,0), a 1 px antialiased
+edge on each box side (alpha 236), full texture height.
 
-Output matches the stock asset's format exactly: 1024x128 RGBA TGA, pure
-black boxes (0,0,0,255), fully transparent gaps (0,0,0,0), with a 1px
-antialiased edge on each box side (alpha ~236), full texture height.
+    python tools/build_menubg_texture.py            writes OUTPUT
+    python tools/build_menubg_texture.py --check    fails if OUTPUT is not current
 """
 
 from __future__ import annotations
 
 import argparse
 import struct
+import sys
 from pathlib import Path
 
 from pykotor.resource.formats.gff import read_gff
@@ -40,14 +42,18 @@ from pykotor.resource.formats.gff import read_gff
 from fix_hud_menubg import BUTTON_TAGS
 
 
+ROOT = Path(__file__).resolve().parents[1]
+# The HUD the run-time table is read from (build_pc_hud.SOURCE).
+SOURCE = ROOT / "assets" / "override-3440x1440" / "mipc210x7.gui"
+OUTPUT = ROOT / "assets" / "override-3440x1440" / "lbl_mileftbot.tga"
+
 TEXTURE_SIZE = (1024, 128)
 EDGE_ALPHA = 236
 
-# The stock asset is an uncompressed 32-bit TGA (image type 2, descriptor 0x08)
-# with a TGA 2.0 footer. Written directly rather than via an imaging library so
-# the build has no third-party image dependency. Pixels are BGRA, but every
-# pixel here is pure black with a varying alpha, so channel order is moot; the
-# boxes span the full texture height, so row order is moot as well.
+# Written directly rather than via an imaging library so the build has no
+# third-party image dependency. Pixels are BGRA, but every pixel here is pure
+# black with a varying alpha, so channel order is moot; the boxes span the full
+# texture height, so row order is moot as well.
 TGA_FOOTER = b"\x00" * 8 + b"TRUEVISION-XFILE." + b"\x00"
 
 
@@ -77,6 +83,9 @@ def geometry_from_gui(path: Path) -> tuple[int, list[tuple[int, int]]]:
     boxes = sorted((left - origin, left - origin + width) for left, width in buttons)
     if boxes[0][0] < 0 or boxes[-1][1] > span:
         raise ValueError(f"{path}: buttons fall outside LBL_MENUBG (run fix_hud_menubg first)")
+    for (_, right), (left, _) in zip(boxes, boxes[1:]):
+        if left <= right:
+            raise ValueError(f"{path}: buttons touch or overlap, so the boxes would be one bar")
     return span, boxes
 
 
@@ -111,24 +120,27 @@ def build_tga(span: int, boxes: list[tuple[int, int]]) -> bytes:
     return header + bytes(row) * height + TGA_FOOTER
 
 
-def build_texture_for_gui(gui_path: Path, output: Path) -> None:
-    span, boxes = geometry_from_gui(gui_path)
-    output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_bytes(build_tga(span, boxes))
+def expected_texture() -> bytes:
+    """The texture as SOURCE's buttons draw it."""
+    return build_tga(*geometry_from_gui(SOURCE))
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("gui", type=Path, help="mipc*.gui file whose button geometry drives the texture")
-    parser.add_argument("output", type=Path)
+    parser.add_argument("--check", action="store_true", help=f"fail if {OUTPUT.name} is not drawn from {SOURCE.name}")
     args = parser.parse_args()
 
-    span, boxes = geometry_from_gui(args.gui)
-    build_texture_for_gui(args.gui, args.output)
-    print(f"Wrote {args.output} ({TEXTURE_SIZE[0]}x{TEXTURE_SIZE[1]} RGBA)")
-    print(f"  LBL_MENUBG span {span}, {len(boxes)} boxes, button/span {(boxes[0][1]-boxes[0][0])/span:.5f}")
+    made = expected_texture()
+    if args.check:
+        current = OUTPUT.is_file() and OUTPUT.read_bytes() == made
+        print(f"{OUTPUT.name}: {'current' if current else 'NOT drawn from ' + SOURCE.name}")
+        return 0 if current else 1
+    OUTPUT.write_bytes(made)
+    span, boxes = geometry_from_gui(SOURCE)
+    print(f"Wrote {OUTPUT} ({TEXTURE_SIZE[0]}x{TEXTURE_SIZE[1]} RGBA) from {SOURCE.name}: "
+          f"LBL_MENUBG span {span}, boxes {boxes}")
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(main())

@@ -30,7 +30,7 @@ from build_controller_layout import (DIALOG_BADGE_TAG, add_confirm_badge,
                                      add_entry as add_controller_layout_entry,
                                      build_art as build_controller_layout_art,
                                      build_gui as build_controller_layout_gui)
-from build_menubg_texture import build_texture_for_gui
+import build_menubg_texture
 from analyze_resolution_guis import geometry as resolution_geometry
 from derive_resolution_gui_set import DERIVED_GUI_SETS, derive_gui_set, derive_resolution
 from build_scaled_fonts import export_font_txis, export_fonts, scale_txi
@@ -1513,23 +1513,9 @@ def build_resolution(job) -> str:
             raise ValueError(
                 f"{resolution}: the combat cues did not reach {loaded_hud}")
 
-        # Generate this resolution's button-row background art from the
-        # mipc*.gui file the engine will actually load at this
-        # resolution. The in-executable variant selector compares the
-        # live screen width against a single hardcoded 3440, so only
-        # 3440x1440 loads mipc210x7.gui; every other resolution falls
-        # through to vanilla's default, mipc28x6.gui. Deriving the
-        # texture from that exact file keeps the 8 drawn boxes aligned
-        # with the 8 real buttons at every resolution.
-        active_mipc = "mipc210x7.gui" if resolution == "3440x1440" else "mipc28x6.gui"
-        source_mipc = next(
-            (path for path in packaged_files if path.name.lower() == active_mipc), None
-        )
-        if source_mipc is None:
-            raise ValueError(f"{resolution}: {active_mipc} is missing from the packaged GUI files")
-        menubg_texture = temp_dir / MENUBG_TEXTURE_NAME
-        build_texture_for_gui(source_mipc, menubg_texture)
-        packaged_files.append(menubg_texture)
+        # lbl_mileftbot.tga, the boxes behind the HUD's top-right buttons, is one
+        # file for every size since 2026-11-16 and ships with the common files
+        # (build_menubg_texture.py says why).
 
         # Font sizing rides on the atlases' TXI metrics rather than on a
         # runtime patch, so each resolution ships its own metric files.
@@ -1733,12 +1719,15 @@ def main() -> int:
     tga_files = list(args.gold_override.glob("*.tga"))
     if len(tga_files) != 239:
         raise ValueError(f"Expected 239 shared TGA assets, found {len(tga_files)}")
-    # lbl_mileftbot.tga (the top-right button-row background art) is generated
-    # per resolution below and shipped in each resolution's GUI archive instead
-    # of here: its 8 pre-drawn boxes have to match that resolution's own button
-    # width/pitch relative to LBL_MENUBG's span, which differs per resolution.
-    # It must appear in exactly one archive -- OverrideOperations.Install rejects
-    # the same relative path carrying different content across the two archives.
+    # lbl_mileftbot.tga, the boxes behind the HUD's top-right buttons, is shared:
+    # the module places those buttons from the 3440x1440 HUD at every size
+    # (K1PcHud.cpp), so the boxes drawn from that HUD fit every size. Until
+    # 2026-11-16 each resolution's archive had its own, drawn from that set's
+    # mipc28x6.gui, which the placed buttons no longer follow. A stale copy here
+    # would ship, so the build stops unless it is drawn from the current HUD.
+    if (args.gold_override / MENUBG_TEXTURE_NAME).read_bytes() != build_menubg_texture.expected_texture():
+        raise ValueError(f"{MENUBG_TEXTURE_NAME} is not drawn from {build_menubg_texture.SOURCE.name}: "
+                         "run tools/build_menubg_texture.py")
     # The hex icon frames behind list-row item icons are a TILED fill sized to the
     # row's icon box. That box is now scaled per resolution (RowSizeGroups in
     # KmrpPatcher.cs), so 56px art tiles 2x2 at 1440p and draws four
@@ -1749,18 +1738,13 @@ def main() -> int:
     # this build exported them from the game and every release shipped them.
     frame_tga_names = {f"{name}.tga" for name in FRAME_RESREFS}
     common_tga_files = [path for path in tga_files
-                        if path.name.lower() != MENUBG_TEXTURE_NAME
-                        and path.name.lower() not in frame_tga_names]
-    menubg_count = sum(1 for path in tga_files if path.name.lower() == MENUBG_TEXTURE_NAME)
-    if menubg_count != 1:
-        raise ValueError(f"Expected exactly one {MENUBG_TEXTURE_NAME} among the shared TGA assets, "
-                         f"found {menubg_count}")
+                        if path.name.lower() not in frame_tga_names]
     excluded_frames = sorted(path.name.lower() for path in tga_files
                              if path.name.lower() in frame_tga_names)
-    if len(common_tga_files) != len(tga_files) - 1 - len(excluded_frames):
+    if len(common_tga_files) != len(tga_files) - len(excluded_frames):
         raise ValueError("Shared TGA exclusion did not remove the expected files")
     print(f"Shared TGAs: {len(common_tga_files)} "
-          f"(per-resolution instead: {MENUBG_TEXTURE_NAME}, {', '.join(excluded_frames)})")
+          f"(made at install instead: {', '.join(excluded_frames)})")
     # The HD font atlases are byte-identical at every resolution -- only their TXI
     # metrics differ -- so they ship once here rather than being duplicated into all
     # 49 per-resolution archives.

@@ -55,8 +55,10 @@ details still belong in `docs/` or `reverse-engineering/`.
   `map.gui`, and `mipc*.gui`. Evidence: `tools/prepare_universal_resources.py`.
 - At resolutions other than 3440×1440, the engine falls through to
   `mipc28x6.gui`; only 3440×1440 selects `mipc210x7.gui` through the current
-  hardcoded selector. Per-resolution menu-background generation depends on that
-  behavior. Reverify if the selector is ever generalized.
+  hardcoded selector. The module places that HUD's buttons from the 3440×1440
+  HUD at every size (`K1PcHud.cpp`), so since 2026-11-16 the menu background
+  (`lbl_mileftbot.tga`) is one file drawn from that HUD, not one per resolution.
+  Reverify if the selector is ever generalized.
 
 ## Post-release observations recorded 2026-09-05
 

@@ -47,10 +47,8 @@ extent in its .gui, the glyph, the backing and the controls whose least height s
 The installers draw each badge again for the blended button, with the same integer
 arithmetic as the build (version 6 below), so a set rebuilt from the table reproduces the
 build's badges byte for byte (testing/regression/Test-GuiBlendHelper.py).
-The same holds for lbl_mileftbot.tga, the HUD's button-row boxes, which the build draws per
-set from that set's mipc28x6.gui (build_menubg_texture.py) and which the nearest set's would
-draw out of step with the blended buttons: the table carries where LBL_MENUBG and the eight
-buttons sit, and the installers draw it from the blended HUD.
+Until version 7 the table also carried where LBL_MENUBG and the HUD's eight buttons sit, and
+the helpers drew lbl_mileftbot.tga, the boxes behind those buttons, from the blended HUD.
 
 Version 3 on the macos branch (2026-09-30) added a third made file: the lists made as tall
 as whole rows (scale_listbox_padding.py, fit_list_to_rows: the Container, the granted popup,
@@ -80,8 +78,14 @@ the size its badge needs from assets/controller-glyphs/glyphs.json, by the integ
 tools/controller_glyphs.py sets out, which the installers follow step for step; the
 Lanczos resample of Xelu's PNGs, the masked paste and Pillow's alpha_composite are gone.
 
+Version 7 (2026-11-16): no HUD section. lbl_mileftbot.tga is one file for every size, shipped
+with the common files (build_menubg_texture.py): the module places the HUD's buttons from the
+3440x1440 HUD at every size (K1PcHud.cpp, since 2026-10-18), not where a set's mipc28x6.gui
+puts them, so boxes drawn from a set's or a blend's HUD were out of step with them, and in
+every 4:3 set one solid bar.
+
 Format (little-endian):
-    "KGBL" u32 version=6
+    "KGBL" u32 version=7
     u32 families; per family: f64 aspect
     u32 anchors;  per anchor: u32 width, u32 height, u32 family
     u32 fits;     per fit: u16 name length, name (the .gui), u16 length, resref (the
@@ -118,10 +122,6 @@ Format (little-endian):
                   (4 bytes, zero without one), u32 n, n x u32 HEIGHT offsets in the same
                   .gui whose least sizes the badge (none: its own height), u32 the normal
                   border's fill inset, u32 the focused border's
-    u32 huds;     per HUD texture (one): u16 length, the .gui, u16 length, the texture,
-                  u32 width, u32 height, u32 edge alpha (build_menubg_texture.py), u32
-                  LBL_MENUBG's LEFT offset, u32 its WIDTH offset, u32 n, n x (u32 LEFT,
-                  u32 WIDTH offsets) of the buttons, in the file's order
     u32 files;    per file: u16 name length, name bytes, u32 template size, template,
                   u32 slots; per slot: u32 offset, u32 type (GFF field type);
                   then anchors x slots u32 values (the raw field data dwords)
@@ -141,16 +141,10 @@ import prepare_universal_resources as pur  # noqa: E402
 import build_controller_prompt_textures as prompts  # noqa: E402
 import controller_glyphs  # noqa: E402
 import build_controller_layout as layout  # noqa: E402
-import build_menubg_texture as menubg  # noqa: E402
-from fix_hud_menubg import BUTTON_TAGS  # noqa: E402
 import scale_listbox_padding as slp  # noqa: E402
 
 LAYOUT_SCREEN = "kmrplayout.gui"
-# The HUD every size but 3440x1440 loads, whose buttons lbl_mileftbot.tga's boxes follow
-# (prepare_universal_resources.py); a blended size is never 3440x1440.
-HUD_SCREEN = "mipc28x6.gui"
-
-VERSION = 6
+VERSION = 7
 # Field types whose value sits inline in the entry's data dword (GFF V3.2).
 INLINE_TYPES = {0: "BYTE", 1: "CHAR", 2: "WORD", 3: "SHORT", 4: "DWORD", 5: "INT", 8: "FLOAT"}
 FAMILY_ORDER = ["4:3", "16:10", "16:9", "21:9", "32:9"]
@@ -384,31 +378,6 @@ def badge_section(templates: dict[str, bytes], manifest: bytes, sets: list[dict[
     return out + struct.pack("<I", len(records)) + b"".join(records)
 
 
-def hud_section(templates: dict[str, bytes]) -> bytes:
-    """Where build_menubg_texture.geometry_from_gui reads LBL_MENUBG and the eight buttons."""
-    gff = Gff(templates[HUD_SCREEN])
-    backdrop, buttons = None, []
-    for index in gff.list(gff.fields(0)["CONTROLS"]):
-        control = gff.fields(index)
-        tag = gff.string(control["TAG"])
-        extent = gff.fields(gff.dword(control["EXTENT"]))
-        if tag in BUTTON_TAGS:
-            buttons.append((extent["LEFT"] + 8, extent["WIDTH"] + 8))
-        elif tag == "LBL_MENUBG":
-            backdrop = (extent["LEFT"] + 8, extent["WIDTH"] + 8)
-    if backdrop is None or len(buttons) != len(BUTTON_TAGS):
-        raise SystemExit(f"{HUD_SCREEN}: LBL_MENUBG and the {len(BUTTON_TAGS)} buttons were not found")
-    if menubg.TGA_FOOTER != prompts.TGA_FOOTER:
-        raise SystemExit("build_menubg_texture.py and build_controller_prompt_textures.py end their TGAs "
-                         "differently; the table carries one footer")
-    out = struct.pack("<I", 1) + text(HUD_SCREEN) + text(pur.MENUBG_TEXTURE_NAME)
-    out += struct.pack("<III", *menubg.TEXTURE_SIZE, menubg.EDGE_ALPHA)
-    out += struct.pack("<II", *backdrop) + struct.pack("<I", len(buttons))
-    for button in buttons:
-        out += struct.pack("<II", *button)
-    return out
-
-
 def row_fit(template: bytes, tag: str, popup: bool) -> dict:
     """The data-dword offsets scale_listbox_padding.fit_list_to_rows reads and changes for
     list `tag`, in this file's layout: the list's HEIGHT and its border's DIMENSION, the
@@ -557,7 +526,6 @@ def main() -> int:
         raise SystemExit("some sets carry controller badges and some do not")
     out += badge_section(templates, manifest, [{gui: z.read(gui) for gui in badged} for z in archives],
                          textures=with_art.pop())
-    out += hud_section(templates)
     out += struct.pack("<I", len(names))
 
     total_slots = 0

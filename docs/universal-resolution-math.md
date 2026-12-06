@@ -474,7 +474,9 @@ packaging until that day:
 
 - The 236 shared TGA assets are stored once in the standalone patcher; three
   more, `lbl_mileftbot`, `lbl_hex_3` and `lbl_hex_6`, are built per resolution
-  (build of 2026-09-24). Since 2026-09-29 the four hex frames, like the tutorial
+  (build of 2026-09-24). Since 2026-11-16 `lbl_mileftbot` is one shared file again,
+  drawn from the 3440x1440 HUD that the module places the buttons from at every size
+  (`tools/build_menubg_texture.py`). Since 2026-09-29 the four hex frames, like the tutorial
   popup's icons and `tutorial.2da`, are made at install from the player's own game
   (`src/patcher/GameArtGenerator.cs`) instead of shipping.
 - Each supported resolution has its own GUI archive in the build,

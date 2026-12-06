@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Compile and run the HUD Size page's rules (K1HudOptionsPolicy.h) and the mouse and keyboard
-HUD's placing (K1PcHudLayout.h); check that its table is what tools/build_pc_hud.py writes.
+HUD's placing (K1PcHudLayout.h); check that its table is what tools/build_pc_hud.py writes and
+that lbl_mileftbot.tga is drawn from the same HUD (tools/build_menubg_texture.py).
 No game required; needs pykotor (run with plain `python`)."""
 from pathlib import Path
 import re
@@ -12,6 +13,10 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def main():
     subprocess.run([sys.executable, str(ROOT / 'tools/build_pc_hud.py'), '--check'], cwd=ROOT, check=True)
+    # The boxes behind the menu buttons, drawn from the same HUD as the table, so they sit
+    # under the buttons as the table places them at every size (build_menubg_texture.py).
+    subprocess.run([sys.executable, str(ROOT / 'tools/build_menubg_texture.py'), '--check'],
+                   cwd=ROOT / 'tools', check=True)
     out = ROOT / 'build/hud-options-check'
     out.mkdir(parents=True, exist_ok=True)
     vc = re.search(r'^set VC=(.+)$', (ROOT / 'src/controller-native/build_native_runtime.cmd').read_text(), re.M)[1].strip()

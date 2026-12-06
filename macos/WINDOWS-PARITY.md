@@ -134,7 +134,9 @@ be round on the button it was made for, and `lbl_mileftbot.tga` draws a box unde
 HUD's eight top-right buttons. From the nearest set a badge came out up to 1.86 times as wide
 as tall (3440x1400, whose nearest set by height is 1856x1392). The helper now draws both from
 the blended files, with the build's arithmetic (Pillow's Lanczos for the badges), and the
-Windows installer does the same byte for byte. Only the fonts still come from the nearest set.
+Windows installer does the same byte for byte. (Since `gui-blend.bin` version 7, 2026-11-16, the helper no longer draws
+`lbl_mileftbot.tga`: it is one shared file, because the module places the HUD's buttons
+from the 3440x1440 HUD at every size; `tools/build_menubg_texture.py`.) Only the fonts still come from the nearest set.
 
 ## The table
 

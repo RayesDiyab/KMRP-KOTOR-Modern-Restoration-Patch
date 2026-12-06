@@ -42,10 +42,10 @@ namespace Kmrp
     /// issue 68), so a set the blend resolves to itself comes out with the build's badges
     /// byte for byte; the manifest is rewritten with the blended button sizes (and the widening
     /// and row fits), which is what the installer's re-centring for the player's
-    /// dialog.tlk then reads. So is
-    /// lbl_mileftbot.tga, the HUD's button-row boxes, which build_menubg_texture.py
-    /// draws from each set's mipc28x6.gui and which the nearest set's drew out of step
-    /// with the blended buttons (DrawHud).
+    /// dialog.tlk then reads. Until table version 7 (2026-11-16) it also drew
+    /// lbl_mileftbot.tga, the boxes behind the HUD's buttons, from the blended HUD; that is
+    /// one shared file now, because the module places those buttons from the 3440x1440 HUD
+    /// at every size (tools/build_menubg_texture.py).
     ///
     /// Table version 4: the row fits and the badges both came as version 3 on
     /// 2026-09-30, on the macos branch and on master, in two formats; the merge of the
@@ -177,18 +177,6 @@ namespace Kmrp
         private readonly List<Glyph> glyphs = new List<Glyph>();
         private readonly List<Prompt> prompts = new List<Prompt>();
 
-        /// <summary>build_menubg_texture.py's lbl_mileftbot.tga: where LBL_MENUBG and the
-        /// eight buttons sit in the HUD the size loads.</summary>
-        private sealed class Hud
-        {
-            internal string Gui, Texture;
-            internal int Width, Height, EdgeAlpha;
-            internal uint BackdropLeft, BackdropWidth;
-            internal uint[] Left, ButtonWidth;
-        }
-
-        private readonly List<Hud> huds = new List<Hud>();
-
         private readonly double[] aspects;
         private readonly List<Anchor> anchors = new List<Anchor>();
         private readonly List<Fit> fits = new List<Fit>();
@@ -235,8 +223,8 @@ namespace Kmrp
                 using (GZipStream unzip = new GZipStream(new MemoryStream(table), CompressionMode.Decompress))
                     table = ReadAll(unzip);
             Reader r = new Reader(table);
-            if (r.Ascii(4) != "KGBL" || r.U32() != 6)
-                throw new InvalidDataException("Not a version 6 blend table.");
+            if (r.Ascii(4) != "KGBL" || r.U32() != 7)
+                throw new InvalidDataException("Not a version 7 blend table.");
             uint familyCount = r.U32();
             if (familyCount == 0 || familyCount > 16)
                 throw new InvalidDataException("The blend table has a bad family count.");
@@ -396,31 +384,6 @@ namespace Kmrp
                 prompt.InsetFocus = (int)insetFocus;
                 blend.prompts.Add(prompt);
             }
-            uint hudCount = r.U32();
-            if (hudCount > 1)
-                throw new InvalidDataException("The blend table has a bad HUD count.");
-            for (uint i = 0; i < hudCount; i++)
-            {
-                Hud hud = new Hud { Gui = r.Text(256), Texture = r.Text(64) };
-                hud.Width = (int)r.U32();
-                hud.Height = (int)r.U32();
-                hud.EdgeAlpha = (int)r.U32();
-                hud.BackdropLeft = r.U32();
-                hud.BackdropWidth = r.U32();
-                uint count = r.U32();
-                if (count > 16 || hud.Width <= 0 || hud.Width > 4096 || hud.Height <= 0 || hud.Height > 4096 ||
-                    hud.EdgeAlpha > 255 || hud.Texture.IndexOf('/') >= 0 || hud.Texture.IndexOf('\\') >= 0)
-                    throw new InvalidDataException("The blend table has a bad HUD record.");
-                hud.Left = new uint[count];
-                hud.ButtonWidth = new uint[count];
-                for (int k = 0; k < count; k++)
-                {
-                    hud.Left[k] = r.U32();
-                    hud.ButtonWidth[k] = r.U32();
-                }
-                blend.huds.Add(hud);
-            }
-
             uint fileCount = r.U32();
             for (uint i = 0; i < fileCount; i++)
             {
@@ -615,17 +578,6 @@ namespace Kmrp
             }
             result.Add(new KeyValuePair<string, byte[]>(ControllerPromptGenerator.ManifestName,
                 RewriteManifest(promptManifest, sizes, widened, fitted)));
-            foreach (Hud hud in huds)
-            {
-                byte[] gui;
-                bool bad = !byName.TryGetValue(hud.Gui, out gui) ||
-                    hud.BackdropLeft + 4 > gui.Length || hud.BackdropWidth + 4 > gui.Length;
-                for (int k = 0; !bad && k < hud.Left.Length; k++)
-                    bad |= hud.Left[k] + 4 > gui.Length || hud.ButtonWidth[k] + 4 > gui.Length;
-                if (bad)
-                    throw new InvalidDataException(hud.Texture + ": its HUD is outside " + hud.Gui + ".");
-                result.Add(new KeyValuePair<string, byte[]>(hud.Texture, DrawHud(hud, gui)));
-            }
             return result;
         }
 
@@ -1300,46 +1252,6 @@ namespace Kmrp
                     tga[to + 3] = sheet[from + 3];
                 }
             Buffer.BlockCopy(footer, 0, tga, 18 + tw * th * 4, footer.Length);
-            return tga;
-        }
-
-        /// <summary>build_menubg_texture.py's build_tga, from geometry_from_gui's boxes in
-        /// the blended HUD: one alpha row, each box opaque black with a 1 px edge at the
-        /// edge alpha, every row alike.</summary>
-        private byte[] DrawHud(Hud hud, byte[] gui)
-        {
-            int origin = GetI32(gui, hud.BackdropLeft), span = GetI32(gui, hud.BackdropWidth);
-            List<int[]> boxes = new List<int[]>();
-            for (int k = 0; k < hud.Left.Length; k++)
-            {
-                int left = GetI32(gui, hud.Left[k]) - origin;
-                boxes.Add(new[] { left, left + GetI32(gui, hud.ButtonWidth[k]) });
-            }
-            boxes.Sort(delegate(int[] x, int[] y) { return x[0] != y[0] ? x[0].CompareTo(y[0]) : x[1].CompareTo(y[1]); });
-            if (span <= 0 || boxes.Count == 0 || boxes[0][0] < 0 || boxes[boxes.Count - 1][1] > span)
-                throw new InvalidDataException(hud.Gui + ": its buttons fall outside LBL_MENUBG.");
-            int w = hud.Width, h = hud.Height;
-            double scale = (double)w / span;
-            byte[] alpha = new byte[w];
-            foreach (int[] box in boxes)
-            {
-                int start = Math.Max(0, (int)Math.Round(box[0] * scale));
-                int end = Math.Min(w, (int)Math.Round(box[1] * scale));
-                for (int x = start; x < end; x++)
-                    alpha[x] = (byte)(x == start || x == end - 1 ? hud.EdgeAlpha : 255);
-            }
-            byte[] tga = new byte[18 + w * h * 4 + footer.Length];
-            tga[2] = 2;
-            tga[12] = (byte)w;
-            tga[13] = (byte)(w >> 8);
-            tga[14] = (byte)h;
-            tga[15] = (byte)(h >> 8);
-            tga[16] = 32;
-            tga[17] = 0x08;
-            for (int y = 0; y < h; y++)
-                for (int x = 0; x < w; x++)
-                    tga[18 + (y * w + x) * 4 + 3] = alpha[x];
-            Buffer.BlockCopy(footer, 0, tga, 18 + w * h * 4, footer.Length);
             return tga;
         }
 

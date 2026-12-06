@@ -1919,6 +1919,23 @@ None of the Mac's custom-character screens has been seen in 1.6: the 1.6 playtes
 4. If it does not crash, ask the reporter for the crash report, macOS version, Mac model and
    mod list. Ask the maintainer before posting anything on the issue.
 
+## 148. One `lbl_mileftbot.tga` for every size; blend table version 7 (Windows 2026-11-16)
+
+At 4:3 sizes the boxes behind the HUD's eight top-right buttons were one solid black bar that
+showed between the buttons. The build drew the texture per size from that size's
+`mipc28x6.gui`, but since item 59 the module places those buttons from the 3440x1440 HUD, and
+in every 4:3 file the buttons overlap. It is now one file, drawn from
+`assets/override-3440x1440/mipc210x7.gui` (`tools/build_menubg_texture.py`), in the common
+files. `gui-blend.bin` is version 7 with no HUD section, and `kmrp-guiblend.c` no longer draws
+it.
+
+**For the Mac:** the helper change is in the shared `macos/tools/kmrp-guiblend.c`, and the
+table and the common files come from the same build, so a Mac package built from this commit
+has it. The Mac places the PC HUD from the same table (`macos/patches/kmrp-assets/pc_hud.cpp`
+includes `K1PcHudLayout.h`), so the boxes fit it there too. **How to check:** at a
+4:3 size such as 1600x1200, the eight buttons stand on separate boxes with the game showing
+between them, and at 50% and 100% HUD Size the boxes stay under the buttons.
+
 ## Windows-only changes from 1.5 to 1.6 (nothing for the Mac)
 
 | Change | Commit | Why not the Mac |

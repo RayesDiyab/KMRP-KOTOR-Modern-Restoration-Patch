@@ -65,10 +65,10 @@ def check(condition: bool, text: str) -> None:
 
 
 def helper_made(name: str) -> bool:
-    """A file of the kinds the blend helper writes: layouts, badges, the prompt
-    manifest and the HUD box."""
+    """A file of the kinds the blend helper writes: layouts, badges and the prompt
+    manifest."""
     return name.endswith(".gui") or (name.startswith(("kmr", "kmf")) and name.endswith(".tga")) \
-        or name in ("kmrp_prompts.txt", "lbl_mileftbot.tga")
+        or name == "kmrp_prompts.txt"
 
 
 def main() -> int:
@@ -140,13 +140,17 @@ def main() -> int:
         bad += [f"{size} lacks {n}" for n in builder.HELPER_INPUTS
                 if n not in builder.FONT_FILES and (n not in entries or entries[n] not in objects)]
     total = sum(len(v) for v in left_out.values())
-    check(not bad, f"{total:,} files are left to the module, every one a layout, a badge, the manifest or the HUD box; "
+    check(not bad, f"{total:,} files are left to the module, every one a layout, a badge or the manifest; "
                    f"the helper's non-font inputs are stored, and fonts have shared sources" + (f": {bad[:6]}" if bad else ""))
     # Most, as a share: more than 40,000 until 2026-10-27, when the sets stopped carrying
     # the controller's badges (Windows' controller patch draws its own) and the files left
-    # out became the layouts alone, about four in five of the sets' files.
+    # out became the layouts alone, about four in five of the sets' files. More than 60%
+    # until 2026-11-16, when lbl_mileftbot.tga, one of each set's files and nearly always
+    # left out, became a common file: 422 of 726 (58%) measured after, which with the 66
+    # copies (62 of them left out) was 484 of 792 (61%) before. Since then "most" is more
+    # than half.
     all_files = sum(len(e) for s, e in groups.items() if s != '0x0')
-    check(total > all_files * 0.6, f"the pack leaves out most of the sets' files ({total:,} of "
+    check(total > all_files * 0.5, f"the pack leaves out most of the sets' files ({total:,} of "
                          f"{sum(len(e) for s, e in groups.items() if s != '0x0'):,}; {len(whole)} sets are stored whole: "
                          f"{', '.join(sorted(whole)) or 'none'})")
 

@@ -12,14 +12,15 @@ fonts of the nearest set it installs. This:
    scale_listbox_padding.fit_list_to_rows, makes the Controller Layout screen with the
    build's own generator (build_controller_layout.build_gui) from the blended Gameplay
    panel, and draws every controller badge with the build's own build_prompt_tga for its
-   blended button and the HUD's button-row boxes with build_menubg_texture's for the
-   blended HUD (table version 4, 2026-09-30), so this is also the check that the helper's
-   copies of that rule and those generators match them. Since table version 5
+   blended button (table version 4, 2026-09-30), so this is also the check that the helper's
+   copies of that rule and those generators match them. (Until table version 7, 2026-11-16,
+   it drew the HUD's button-row boxes too; lbl_mileftbot.tga is one shared file now.) Since
+   table version 5
    (2026-10-05) each badge is drawn for the area its button's border fills, with a second
    texture for the focused border where the two differ;
 3. rebuilds every anchor of the table from the table, with its own fonts, and requires the
-   build's set byte for byte: its menus, its 552 badges, its prompt manifest and its
-   lbl_mileftbot.tga;
+   build's set byte for byte: its menus, its 552 badges and its prompt manifest, and that it
+   writes nothing else;
 4. derives every macOS-group resolution (built by the full pipeline, and not anchors of the
    table, so these are held-out cases), with the set's own fonts, and compares every varying
    field with the built set;
@@ -63,9 +64,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 import prepare_universal_resources as pur  # noqa: E402
 import build_controller_prompt_textures as prompts  # noqa: E402
 import build_controller_layout as layout  # noqa: E402
-import build_menubg_texture as menubg  # noqa: E402
 import scale_listbox_padding as slp  # noqa: E402
-from build_gui_blend_table import HUD_SCREEN, LAYOUT_SCREEN  # noqa: E402
+from build_gui_blend_table import LAYOUT_SCREEN  # noqa: E402
 
 sys.path.insert(0, str(ROOT / "testing" / "regression"))
 import native_helpers  # noqa: E402
@@ -86,7 +86,7 @@ def read_text(d: bytes, p: int) -> tuple[str, int]:
 
 def read_table(path: Path):
     d = path.read_bytes()
-    assert d[:4] == b"KGBL" and struct.unpack_from("<I", d, 4)[0] == 6
+    assert d[:4] == b"KGBL" and struct.unpack_from("<I", d, 4)[0] == 7
     p = 8
     nf = struct.unpack_from("<I", d, p)[0]; p += 4
     aspects = list(struct.unpack_from(f"<{nf}d", d, p)); p += 8 * nf
@@ -166,16 +166,6 @@ def read_table(path: Path):
                            # 2026-10-27, its controller patch drawing its own)
                            drawn=bool(glyph_sizes),
                            shape=glyph_sizes[glyph][0] / glyph_sizes[glyph][1] if glyph_sizes else 1.0))
-    # The HUD's button-row boxes: read for the texture's name; the Python side draws it with
-    # build_menubg_texture.
-    huds = []
-    nhuds = struct.unpack_from("<I", d, p)[0]; p += 4
-    for _ in range(nhuds):
-        gui, p = read_text(d, p)
-        texture, p = read_text(d, p)
-        p += 4 * 5
-        p += 4 + 8 * struct.unpack_from("<I", d, p)[0]
-        huds.append((gui, texture))
     nfiles = struct.unpack_from("<I", d, p)[0]; p += 4
     files = []
     for _ in range(nfiles):
@@ -188,7 +178,7 @@ def read_table(path: Path):
         values = [list(struct.unpack_from(f"<{s}i", d, p + 4 * s * a)) for a in range(na)]
         p += 4 * s * na
         files.append((name, template, offsets, values))
-    return aspects, anchors, fits, layouts, files, badges, huds
+    return aspects, anchors, fits, layouts, files, badges
 
 
 def family_at_height(anchors, family, aspect, height):
@@ -307,8 +297,8 @@ def python_badges(badges, out: dict[str, bytes], manifest: bytes, widened: dict[
 def python_derive(table, width, height, set_dir: Path, scratch: Path) -> dict[str, bytes]:
     """What the helper should write: the blend, the lists fitted to whole rows by the
     build's own rule, the Container's fit, the Controller Layout screen made by the build's
-    own generator from the blended Gameplay panel, the badges and the HUD's boxes."""
-    aspects, anchors, fits, layouts, files, badges, huds = table
+    own generator from the blended Gameplay panel and the badges."""
+    aspects, anchors, fits, layouts, files, badges = table
     terms = terms_for(aspects, anchors, width, height)
     out = {}
     widened, fitted = {}, {}
@@ -339,12 +329,6 @@ def python_derive(table, width, height, set_dir: Path, scratch: Path) -> dict[st
         out[name] = made.read_bytes()
     out.update(python_badges(badges, out, (set_dir / prompts.PROMPT_MANIFEST_NAME).read_bytes(), widened,
                              fitted))
-    for gui, texture in huds:
-        assert gui == HUD_SCREEN, gui
-        source, made = scratch / gui, scratch / texture
-        source.write_bytes(out[gui])
-        menubg.build_texture_for_gui(source, made)
-        out[texture] = made.read_bytes()
     return out
 
 
@@ -444,12 +428,12 @@ def main() -> int:
                 differ += [f"{res} {f.name}" for f in out.iterdir() if f.read_bytes() != z.read(f.name)]
                 drawn = [b for b in table[5] if b["drawn"]]
                 focus_badges = sum(1 for b in drawn if b["insets"][0] != b["insets"][1])
-                if len(list(out.iterdir())) != len(table[4]) + len(drawn) + focus_badges + 1 + len(table[6]):
+                if len(list(out.iterdir())) != len(table[4]) + len(drawn) + focus_badges + 1:
                     differ.append(f"{res}: {len(list(out.iterdir()))} files written")
         ok = not differ
         failed |= not ok
         print(f"{'ok  ' if ok else 'FAIL'} every anchor rebuilt from the table is the build's set, byte "
-              f"for byte, menus, badges, manifest and HUD boxes ({len(anchors)} sets"
+              f"for byte, menus, badges and manifest ({len(anchors)} sets"
               f"{': ' + ', '.join(differ[:6]) if differ else ''})")
 
         # 4. Held-out accuracy against the sets the full pipeline built, with their own fonts.

@@ -829,7 +829,9 @@ stretched on blended buttons of another shape, up to 1.86 times as wide as tall 
 (version 4 since the merge with the macos branch's row fits, the same day) the helper
 draws every badge again for its blended button, with the build's own arithmetic, and the HUD's
 button-row boxes (`lbl_mileftbot.tga`) from the blended HUD; a set the blend resolves to itself
-comes out with the build's files byte for byte. Written and tested on Windows first
+comes out with the build's files byte for byte. (Since `gui-blend.bin` version 7, 2026-11-16, the helper no longer draws
+`lbl_mileftbot.tga`: it is one shared file, because the module places the HUD's buttons
+from the 3440x1440 HUD at every size; `tools/build_menubg_texture.py`.) Written and tested on Windows first
 ([`docs/macos-changes-from-windows.md`](../docs/macos-changes-from-windows.md), items 1 to 3);
 on the Mac the module's blended set for 1800x1169 was compared with the helper's, file for
 file, on 2026-10-04 (`Test-MacAssets.py`, section 2).

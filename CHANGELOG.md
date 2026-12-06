@@ -159,6 +159,36 @@ update check in any case.
 
 ### Fixed
 
+- **A solid black bar behind the HUD's top-right buttons at 4:3 sizes.** `lbl_mileftbot.tga`
+  draws a box behind each of the eight menu buttons (Equipment to Options), with gaps
+  between them. At every 4:3 size it drew one solid bar instead, which showed black between
+  the buttons.
+  - **Cause:** the build drew this texture for each size from that size's own HUD file,
+    `mipc28x6.gui`. Since 2026-10-18 the module places the buttons itself, from the
+    3440x1440 HUD scaled to the screen (`K1PcHud.cpp`, with HUD Size), and no longer where
+    that file puts them. In every 4:3 file the buttons overlap by 1 to 3 px, as in the
+    game's own 800x600 file, so the boxes joined into one bar. At 1600x1200 the texture was
+    97.6% opaque, with alpha 0 only in its two end margins, while the placed buttons are
+    53 px wide with 9 px gaps. At widescreen sizes the boxes had gaps but were too narrow:
+    about 8% at 1920x1080.
+  - **Fix:** one texture for every size, drawn from the same 3440x1440 HUD the module's
+    table comes from (`assets/override-3440x1440/mipc210x7.gui`): eight 64 px boxes 75 px
+    apart on a 597 px strip. It ships once with the common files. The build stops if the
+    committed copy is not drawn from that HUD, and `Test-HudOptions.py` checks it with
+    `tools/build_menubg_texture.py --check`. The copy committed until now dated from the
+    first commit and did not match that HUD either.
+  - **Also:** `gui-blend.bin` is version 7. It no longer carries the HUD's buttons, and the
+    blend helper (`macos/tools/kmrp-guiblend.c`, which the module and the Mac use) and the
+    installer's `GuiBlend.cs` no longer draw this texture for a size.
+  - **Tested:** the full build passes (10:50). Its `override-common.zip` holds the new
+    texture, byte for byte the one drawn from the HUD, and none of the 66 size archives has
+    its own. The texture is transparent in 146 of its 1024 columns, where 1600x1200's was in
+    16. `Test-HudOptions.py`, `Test-GuiBlendHelper.py` (helper against the Python blend at 24
+    sizes, 45 anchors rebuilt byte for byte, `GuiBlend.cs` against the helper at 369 sizes)
+    and `Test-NativeAssetsBank.py` pass. That last test's share of set files left to the
+    helper is now "more than half" instead of "more than 60%": the shared texture took 62
+    left-out files from the sets, 61% before and 58% after. **Not yet seen in game.**
+
 - **Linux AppImage on a Steam Deck: "This display reports no resolution KMRP can use"
   (issue 102).** The Deck's panel is a portrait 800x1280 that SteamOS turns to 1280x800; the
   kernel's mode list, and xrandr's on X11, name only 800x1280, so that was the one size

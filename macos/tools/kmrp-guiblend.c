@@ -37,9 +37,10 @@
  * rules of tools/controller_glyphs.py (table version 6, issue 68), with the label widths of
  * SETDIR's manifest, so a set the blend resolves to itself comes out with the build's badges
  * byte for byte. It also writes that manifest with the blended button
- * sizes, the Container's widening and the row fits, and lbl_mileftbot.tga, the HUD's
- * button-row boxes, which build_menubg_texture.py draws from each set's mipc28x6.gui and which
- * the nearest set's drew out of step with the blended buttons, from the blended HUD.
+ * sizes, the Container's widening and the row fits. Until table version 7 (2026-11-16) it
+ * also drew lbl_mileftbot.tga, the boxes behind the HUD's buttons, from the blended HUD; that
+ * is one shared file now, because the modules place those buttons from the 3440x1440 HUD at
+ * every size (tools/build_menubg_texture.py).
  *
  * The row fits and the badges both came as table version 3 on 2026-09-30, on two branches, in
  * two formats; the merge of the two the same day is version 4, which carries both.
@@ -165,12 +166,6 @@ typedef struct {
 } Badges;
 /* A blended file, kept until the badges are drawn from its buttons. */
 typedef struct { char name[256]; uint8_t *data; uint32_t size; } Output;
-/* build_menubg_texture.py's lbl_mileftbot.tga: the HUD's button-row boxes, drawn from where
- * LBL_MENUBG and the eight buttons sit in the HUD the size loads. */
-typedef struct {
-    char gui[256], texture[64];
-    uint32_t width, height, edge_alpha, backdrop_left, backdrop_width, count, left[16], button_width[16];
-} Hud;
 
 static uint8_t *table;
 static size_t table_size, pos;
@@ -549,51 +544,6 @@ static uint8_t *read_file(const char *path, size_t *size) {
     return data;
 }
 
-typedef struct { int32_t left, right; } Box;
-
-static int box_order(const void *a, const void *b) {
-    const Box *x = a, *y = b;
-    if (x->left != y->left) return x->left < y->left ? -1 : 1;
-    return x->right < y->right ? -1 : x->right > y->right;
-}
-
-/* build_menubg_texture.py's build_tga, from geometry_from_gui's boxes in the blended HUD:
- * one alpha row, each box opaque black with a 1 px edge at the edge alpha, every row alike. */
-static uint8_t *draw_hud(const Hud *m, const uint8_t *gui, const uint8_t *footer, uint16_t footer_len,
-                         size_t *size) {
-    int32_t origin = get_i32(gui, m->backdrop_left), span = get_i32(gui, m->backdrop_width);
-    Box boxes[16];
-    for (uint32_t i = 0; i < m->count; i++) {
-        boxes[i].left = get_i32(gui, m->left[i]) - origin;
-        boxes[i].right = boxes[i].left + get_i32(gui, m->button_width[i]);
-    }
-    qsort(boxes, m->count, sizeof boxes[0], box_order);
-    if (span <= 0 || m->count == 0 || boxes[0].left < 0 || boxes[m->count - 1].right > span) {
-        fprintf(stderr, "kmrp-guiblend: %s: buttons fall outside LBL_MENUBG\n", m->gui);
-        return NULL;
-    }
-    const int w = (int)m->width, h = (int)m->height;
-    double scale = (double)w / span;
-    uint8_t *alpha = calloc((size_t)w, 1);
-    for (uint32_t i = 0; i < m->count; i++) {
-        int start = (int)rint(boxes[i].left * scale), end = (int)rint(boxes[i].right * scale);
-        if (start < 0) start = 0;
-        if (end > w) end = w;
-        for (int x = start; x < end; x++) alpha[x] = (uint8_t)(x == start || x == end - 1 ? m->edge_alpha : 255);
-    }
-    *size = 18 + (size_t)w * h * 4 + footer_len;
-    uint8_t *tga = calloc(1, *size);
-    tga[2] = 2;
-    tga[12] = (uint8_t)w; tga[13] = (uint8_t)(w >> 8);
-    tga[14] = (uint8_t)h; tga[15] = (uint8_t)(h >> 8);
-    tga[16] = 32; tga[17] = 0x08;
-    for (int y = 0; y < h; y++)
-        for (int x = 0; x < w; x++) tga[18 + ((size_t)y * w + x) * 4 + 3] = alpha[x];
-    memcpy(tga + 18 + (size_t)w * h * 4, footer, footer_len);
-    free(alpha);
-    return tga;
-}
-
 static int write_file(const char *path, const uint8_t *data, size_t size) {
     FILE *o = kmrp_fopen(path, "wb");
     if (!o || fwrite(data, 1, size, o) != size || fclose(o) != 0) {
@@ -767,8 +717,8 @@ int main(int argc, char **argv) {
     fclose(f);
 
     char magic[4];
-    if (!take(magic, 4) || memcmp(magic, "KGBL", 4) != 0 || take_u32() != 6) {
-        fprintf(stderr, "kmrp-guiblend: not a version 6 blend table\n");
+    if (!take(magic, 4) || memcmp(magic, "KGBL", 4) != 0 || take_u32() != 7) {
+        fprintf(stderr, "kmrp-guiblend: not a version 7 blend table\n");
         return 1;
     }
     uint32_t family_count = take_u32();
@@ -916,31 +866,6 @@ int main(int argc, char **argv) {
         if (pr->inset_normal > 4096 || pr->inset_focus > 4096) {
             fprintf(stderr, "kmrp-guiblend: bad prompt record\n");
             return 1;
-        }
-    }
-    uint32_t hud_count = take_u32();
-    if (hud_count > 1) { fprintf(stderr, "kmrp-guiblend: bad HUD count\n"); return 1; }
-    static Hud huds[1];
-    for (uint32_t i = 0; i < hud_count; i++) {
-        Hud *m = &huds[i];
-        if (!take_text(m->gui, sizeof m->gui) || !take_text(m->texture, sizeof m->texture)) {
-            fprintf(stderr, "kmrp-guiblend: bad HUD record\n");
-            return 1;
-        }
-        m->width = take_u32();
-        m->height = take_u32();
-        m->edge_alpha = take_u32();
-        m->backdrop_left = take_u32();
-        m->backdrop_width = take_u32();
-        m->count = take_u32();
-        if (m->count > 16 || m->width == 0 || m->width > 4096 || m->height == 0 || m->height > 4096 ||
-            m->edge_alpha > 255 || strchr(m->texture, '/') || strchr(m->texture, '\\')) {
-            fprintf(stderr, "kmrp-guiblend: bad HUD record\n");
-            return 1;
-        }
-        for (uint32_t k = 0; k < m->count; k++) {
-            m->left[k] = take_u32();
-            m->button_width[k] = take_u32();
         }
     }
 
@@ -1132,21 +1057,6 @@ int main(int argc, char **argv) {
     if (!rewritten) return 1;
     snprintf(path, sizeof path, "%s/kmrp_prompts.txt", outdir);
     if (!write_file(path, rewritten, rewritten_size)) return 1;
-    for (uint32_t i = 0; i < hud_count; i++) {
-        const Output *gui = NULL;
-        for (uint32_t k = 0; k < file_count; k++)
-            if (strcmp(outputs[k].name, huds[i].gui) == 0) gui = &outputs[k];
-        int bad = !gui || huds[i].backdrop_left + 4 > gui->size || huds[i].backdrop_width + 4 > gui->size;
-        for (uint32_t k = 0; !bad && k < huds[i].count; k++)
-            bad |= huds[i].left[k] + 4 > gui->size || huds[i].button_width[k] + 4 > gui->size;
-        if (bad) { fprintf(stderr, "kmrp-guiblend: %s: its HUD is outside %s\n", huds[i].texture, huds[i].gui); return 1; }
-        size_t hud_size;
-        uint8_t *tga = draw_hud(&huds[i], gui->data, badges.footer, badges.footer_len, &hud_size);
-        if (!tga) return 1;
-        snprintf(path, sizeof path, "%s/%s", outdir, huds[i].texture);
-        if (!write_file(path, tga, hud_size)) return 1;
-        free(tga);
-    }
     for (uint32_t fi = 0; fi < file_count; fi++) {
 #ifdef KMRP_NO_CONTROLLER
         if (strcmp(outputs[fi].name, "kmrplayout.gui") == 0) { free(outputs[fi].data); continue; }
