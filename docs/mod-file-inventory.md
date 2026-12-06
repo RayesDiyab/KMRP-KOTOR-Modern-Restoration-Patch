@@ -111,7 +111,7 @@ stand; one the mod's table has twice is left alone.
 | | Its job | Who decides it |
 | --- | --- | --- |
 | the name (`label`) | tells KMRP which vanilla row a row of the mod's is, so KMRP's change goes to the right one | used only while merging |
-| the number (its place) | how the game and every script find the row while playing: `ShowTutorialWindow(nWindow)` takes the row's number (`ExecuteCommandShowTutorialWindow`, `vm_commands_late.cpp` in `swkotor1-reconstruction`), and the game keeps its tutorial flags by number (`CClientExoApp`, `client_exo_app_r5.cpp`) | the mod's file, always |
+| the number (its place) | how the game and every script find the row while playing: `ShowTutorialWindow(nWindow)` takes the row's number (`ExecuteCommandShowTutorialWindow`, read from the game's code), and the game keeps its tutorial flags by number (`CClientExoApp`) | the mod's file, always |
 
 So the merged table is the mod's table: its rows in its order at its numbers, its row
 labels, its columns in its order, its format (a text table stays text, its `DEFAULT:` line

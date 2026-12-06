@@ -2575,7 +2575,7 @@ void ReportSamples(double from, double to)
 // pictures were mipmapped on the CPU by gluBuild2DMipmaps because AurSGIMipmapAvailable
 // (0x0045F910) returned 0: it needs GL_SGIS_generate_mipmap's bit in the game's extension
 // mask and refuses whenever GL_ATI_fragment_shader's is there too. Read from the game's
-// own variables (glcaps.h: mask 0x007BB85C, the two extensions' bits at 0x0078E4CC and
+// own variables (mask 0x007BB85C, the two extensions' bits at 0x0078E4CC and
 // 0x0078E4D0, the cached answer 0x0078E538) and the driver's own extension string.
 void LogMipmapCapsOnce()
 {

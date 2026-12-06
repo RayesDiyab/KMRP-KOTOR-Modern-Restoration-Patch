@@ -68,7 +68,7 @@ constexpr std::uintptr_t K1_QUICK_CHARGEN_PANEL_VTABLE             = 0x00759668;
 // Variables.
 constexpr std::uintptr_t K1_SCREEN_WIDTH        = 0x0078D1D4;
 constexpr std::uintptr_t K1_SCREEN_HEIGHT       = 0x0078D1D8;
-constexpr std::uintptr_t K1_GL_SGIS_MIPMAP_BIT  = 0x0078E4CC;   // glcaps.h: the extension's bits in the mask,
+constexpr std::uintptr_t K1_GL_SGIS_MIPMAP_BIT  = 0x0078E4CC;   // the extension's bits in the mask,
 constexpr std::uintptr_t K1_GL_ATI_MIPMAP_BIT   = 0x0078E4D0;   // two words each
 constexpr std::uintptr_t K1_GL_MIPMAP_ANSWER    = 0x0078E538;   // the engine's cached answer
 constexpr std::uintptr_t K1_GL_EXTENSION_MASK   = 0x007BB85C;

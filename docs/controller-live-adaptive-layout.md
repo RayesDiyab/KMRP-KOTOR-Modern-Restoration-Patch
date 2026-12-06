@@ -685,7 +685,7 @@ and restores its slot after the native handler. Mouse input, another panel on to
 (including tutorial/quit dialogs), and nonzero native hand mode prevent the focus
 repair. Returning to controller input or from a modal restores the remembered slot.
 
-The matching `sw_gui_pazaak_game.cpp` shows why slot navigation is separate:
+The game's Pazaak code shows why slot navigation is separate:
 `ReconnectSidedeckButtons` (VA 0x0067DA30) links occupied cards, and
 `SetHandEnabled` (VA 0x0067DBB0) selects End Turn on leaving native hand mode.
 Focus uses `CSWGuiPanel::SetActiveControl` (VA 0x0040A630), which sends the old
