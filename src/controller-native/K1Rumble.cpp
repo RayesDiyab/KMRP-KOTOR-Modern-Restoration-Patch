@@ -1267,12 +1267,22 @@ void KmrpRumbleTickK1(void* owner, float dt, float engineHeavy, float engineLigh
     const bool muted = frozen || RumblePaused() || InputClassK1() == K1_CLASS_PCGUI;
     if (muted != g_wasMuted) Log(muted ? "muted" : "unmuted");
     g_wasMuted = muted;
-    PollHealth(creature, !muted);
-    if (Enhanced()) {
-        UpdateSabers(creature);
-        UpdatePersistent(creature);
+    // No engine call on the character while the engine's own update stands still. The
+    // creature is GetPlayerCreature's (0x005F1420), a pointer cached by object id only,
+    // and those frames are the load screens and fades in which the objects behind it
+    // are torn down and made again; the engine touches no player object in them
+    // (docs/crash-audit-2026-12.md, C-08). Health is taken afresh afterwards, so a
+    // change across a load is no hit.
+    if (frozen) {
+        g_health.valid = false;
     } else {
-        StopStates("mode is not Enhanced");
+        PollHealth(creature, !muted);
+        if (Enhanced()) {
+            UpdateSabers(creature);
+            UpdatePersistent(creature);
+        } else {
+            StopStates("mode is not Enhanced");
+        }
     }
     Mix(heavy, light);                       // also retires finished layers while muted
     LogOutput(heavy, light, dt, muted);

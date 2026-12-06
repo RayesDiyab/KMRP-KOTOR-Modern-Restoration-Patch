@@ -222,6 +222,34 @@ update check in any case.
 
 ### Fixed
 
+- **A crash with the Xbox-style HUD while the pad is on a target's actions.** A player's game
+  crashed five times on 2026-11-26 at `0x00685840` (`CSWGuiMainInterfaceAction::IsActive`).
+  To keep the target's name in the name bar, the HUD set the target menu's named slot
+  (+0x1AEB) to -1 and called `SetTarget` (`0x00685CB0`). That routine reads the slot's
+  buttons before it checks that the slot is not negative, so it read memory before the menu,
+  and that player's PC had nothing mapped there. The HUD now names the focused slot and sets
+  that slot's list count to 0 for the one call. This is in 1.6.0 and 1.6.1 (since `1e10257`,
+  2026-10-05); the workaround there is `[Hud] Style=PC` in `KMRP\controller.ini`. The Mac copy
+  is changed the same way, not built there (handoff item 156).
+- **Eight more crash risks of the same kind, found by reading all the native code
+  ([`docs/crash-audit-2026-12.md`](docs/crash-audit-2026-12.md)).** None has been seen in a
+  crash; each was traced in the source and the engine.
+  - The D-pad on the Abilities screen with an empty Powers or Feats list: the game's list
+    routine (`0x006CDD80`) never checks for empty, so the press is now spent.
+  - The pad's state block is made in the same input call that announces the pad, not a frame
+    later.
+  - The background thread no longer remakes a size's folder that the game is already reading.
+  - Out of memory while making a size or a font is logged and refused, no longer an exception
+    through the game.
+  - A badge is no longer filed into a screen that loading a save has destroyed.
+  - After a resolution change, the font reload can no longer free the glyph data that the
+    game's fonts still use.
+  - Rumble makes no engine call on the character during load screens and fades.
+  - The controller patch's first unpack is locked against the movie thread.
+
+  **Tested:** both modules compile, and the 39 quick tests pass (the engine's delete is now
+  named once, in `K1EngineAddresses.h`, as `Test-EngineAddresses` asks). **Not yet seen in
+  game.**
 - **X confirms the party selection, as on the Xbox (issue 111).** A adds or removes the
   focused member and X presses OK from any focus. Until now OK was A, and only while OK held
   the focus. The panel is a new `K1_OK_BUTTONS` row (`BTN_DONE`, `+0x28B0`), and its badge is

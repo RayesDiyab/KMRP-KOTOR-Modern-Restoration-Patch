@@ -75,20 +75,52 @@ void Prepare(int width, int height)
 // one is a queue of textures just created, empty by the time a switch happens,
 // which is why the first version of this reloaded nothing. The name the load
 // takes is the string at +0x98, as 0x0042358B passes it.
+//
+// The load frees the object in two cases: no .txi found (0x00422B80, destroy at
+// 0x00420610, free at 0x006FA390, +0x38 = 0) and a .txi with no glyph coordinates
+// (0x00422C19). Every CAurFont of that name still points at it, so the next text
+// drawn would read freed glyph arrays: a font whose .txi was found at the old size
+// and not at the new one, or a TPC font whose TXI is embedded (the lookup is for a
+// loose .txi). So the load is given a fresh object (with +0x38 null it makes one,
+// 0x00422B2C, as at creation) and the fonts' own object is kept aside. A load that
+// gave glyphs swaps its contents into the fonts' object, which every font then
+// reads; the fresh object, now holding the old arrays, is freed as the engine frees
+// it. A load that freed its object, or skipped the file (0x00422B21), leaves the
+// fonts' object as it was: the old size's metrics, drawn small or large, never a
+// freed read (docs/crash-audit-2026-12.md, C-07). CAurFontInfo is 0x30 bytes with no
+// vtable: floats, then the two glyph arrays at +0x18 and +0x24.
 void ReloadFontMetrics()
 {
     void** const textures = *reinterpret_cast<void***>(K1_TEXTURE_LIST);
     const int count = *reinterpret_cast<const int*>(K1_TEXTURE_COUNT);
     if (!textures || count <= 0 || count > 0x100000) return;
-    int reloaded = 0;
+    constexpr std::size_t kFontInfo = 0x38, kFontInfoSize = 0x30;
+    int reloaded = 0, kept = 0;
     for (int i = 0; i < count; ++i) {
         void* const texture = textures[i];
-        if (!texture || !*reinterpret_cast<void**>(static_cast<char*>(texture) + 0x38)) continue;
+        if (!texture) continue;
+        void** const slot = reinterpret_cast<void**>(static_cast<char*>(texture) + kFontInfo);
+        void* const fonts = *slot;
+        if (!fonts) continue;
+        *slot = nullptr;
         reinterpret_cast<void(__thiscall*)(void*, const char*)>(0x00422AF0)(
             texture, static_cast<const char*>(texture) + 0x98);
+        void* const fresh = *slot;
+        *slot = fonts;
+        if (!fresh) {
+            ++kept;
+            continue;
+        }
+        unsigned char held[kFontInfoSize];
+        std::memcpy(held, fonts, kFontInfoSize);
+        std::memcpy(fonts, fresh, kFontInfoSize);
+        std::memcpy(fresh, held, kFontInfoSize);
+        reinterpret_cast<void(__thiscall*)(void*)>(0x00420610)(fresh);   // ~CAurFontInfo
+        reinterpret_cast<void(__cdecl*)(void*)>(K1_OPERATOR_DELETE)(fresh);
         ++reloaded;
     }
     Log("font-metrics", reloaded, count);
+    if (kept) Log("font-metrics-kept", kept, count);
     // LoadTXI's common-return hook finalizes each Override font before returning.
 }
 }

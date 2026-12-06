@@ -153,6 +153,7 @@ features** (Icon Size, HUD Size, Text Size, issue 92 and others): this document 
 | 152 | Mines joined to the grenades on the Xbox-style HUD (issue 113) |
 | 153 | A badge dimmed while its button is disabled (issue 110) |
 | 154 | X confirms the party selection (issue 111) |
+| 156 | The Xbox HUD's name bar no longer names slot -1 (crash audit C-01) |
 
 Items 46 and 47 are in the 1.5.1 group below (46: the controller events log; 47: a Linux
 pad's own key, Windows and Wine only).
@@ -2031,6 +2032,22 @@ the Mac's OK list and, in `macos/patches/kmrp-controller/prompts.cpp`, `{0x3400,
 "kmrpx_ptyok", Variant::None, ...}` (BTN_DONE); the badge comes from
 `build_controller_prompt_textures.py`. **How to check:** party select with a pad: A adds or
 removes, X confirms from any focus, B backs out.
+
+## 156. The Xbox HUD's name bar no longer names slot -1 (Windows 2026-12-06, crash audit C-01)
+
+A Windows player's game crashed five times reading the target action menu's slot -1:
+`CSWGuiTargetActionMenu::SetTarget` reads `m_aActions[slot].IsActive()` before it checks the
+slot is not negative, and the Xbox HUD set the slot to -1 for that call to keep the target's
+name in the name bar ([`crash-audit-2026-12.md`](crash-audit-2026-12.md), C-01). Windows now
+names the focused slot and sets that slot's list count to 0 for the one call, then puts both
+back. **The Mac copy had the same code** (`macos/patches/kmrp-controller/xbox_hud.cpp`, the
+`if (seen)` block in `Frame`) and was changed the same way from Windows, with the Mac's
+`kListStride` (0x10) and `kListCount` (+8); **it was not built or tried on the Mac.**
+**What the Mac needs:** build it, and confirm in the Mac executable that `UpdateNameLabel`
+(`0x100230cb4`) reads no action list, as `0x00685CB0` does not on Windows. **How to check:**
+with a pad and the Xbox HUD, target an enemy and move the focus along its action slots: the
+name bar keeps the target's name, and nothing crashes. The rest of the crash audit is
+Windows code only; `macos/patches/` was not reviewed for the same kinds of bug.
 
 
 ## Windows-only changes from 1.5 to 1.6 (nothing for the Mac)

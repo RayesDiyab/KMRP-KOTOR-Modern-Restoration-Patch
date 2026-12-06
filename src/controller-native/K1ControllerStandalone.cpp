@@ -124,8 +124,21 @@ bool MakeCache()
     return true;
 }
 
+// One thread at a time: besides the game's thread (resource lookups, SDL, the GUI
+// preload), the movie-frame hook asks for the folder from the engine's movie worker
+// thread (0x00405B30, which runs PlayLoop 0x00404C80), during the startup movies.
+// Two first unpacks at once wrote `files` and `cache` together, and the second's
+// CREATE_NEW failed and marked the bank failed (docs/crash-audit-2026-12.md, C-09).
+SRWLOCK unpackLock = SRWLOCK_INIT;
+
+struct UnpackLocked {
+    UnpackLocked() { AcquireSRWLockExclusive(&unpackLock); }
+    ~UnpackLocked() { ReleaseSRWLockExclusive(&unpackLock); }
+};
+
 bool Unpack()
 {
+    UnpackLocked lock;
     if (unpacked) return true;
     // Asked every frame (KmrpRuntimeAssetDirectory): a failure is remembered, as trying again
     // decoded and hashed a file each frame on a full disk (audit THR-2).

@@ -58,7 +58,6 @@ namespace {
 constexpr std::uintptr_t K1_CREATE_NEW_EVENT   = 0x005E0E20;  // CExoInputInternal
 constexpr std::uintptr_t K1_ADD_EVENT          = 0x005E0FA0;  // CExoInputInternal
 constexpr std::uintptr_t K1_POLL_INPUT         = 0x005E23C0;  // PollInput_2
-constexpr std::uintptr_t K1_OPERATOR_DELETE    = 0x006FA390;
 // The CRT free, distinct from operator delete above. Named `_free` in the
 // symbol archive, and the same address KPM's grass patch documents as the one
 // that guards NULL explicitly.
@@ -1984,6 +1983,12 @@ void FeedNativeCameraK1(void* clientInternal)
 extern "C" void __cdecl NativeJoystickInitK1(void* exoInputInternal)
 {
     EnsureNativeJoystickK1(exoInputInternal);
+    // The pad's raw state block in the same call that raised the device count: the
+    // poll later in this GetEvents can read device 2's state through GetLastState
+    // (0x005E399B, no null check), and the GUI frame that otherwise allocates it runs
+    // after. A new input object (after a movie) met in free look read a null block
+    // for one frame (docs/crash-audit-2026-12.md, C-03).
+    EnsurePadStateK1();
     // Dumped from here as well as from the movement hook: GetEvents runs in
     // menus too, so registration and record counts can be inspected without
     // first loading a save.
@@ -6869,6 +6874,38 @@ bool NavigateGalaxyMapK1(void* panel, int dx, int dy)
     return true;
 }
 
+// The Abilities screen (0x006AE5F0) in its Powers or Feats view hands every
+// direction to CSWGuiAbilityList::HandleInputEvent (0x006CDD80) for the list at
+// +0x3F78 (Powers, view 1) or +0x3F88 (Feats, view 2); the view is CGuiInGame's
+// m_nAbilityMode, +0xBC0. That routine never tests the list's count: up on an
+// empty list makes the page count - 1 = -1 and reads element[-1], and every
+// direction ends reading element[page]. Only the pad sends these events to this
+// panel, and the engine's own X handler refuses an empty Powers view but nothing
+// refuses an empty list after a party member change (docs/crash-audit-2026-12.md,
+// C-02). True when the chart the direction would go to is empty.
+constexpr std::uintptr_t K1_ABILITIES_DISPATCHER = 0x006AE5F0;
+constexpr std::size_t K1_IN_GAME_ABILITY_VIEW = 0xBC0;   // CGuiInGame::m_nAbilityMode
+constexpr std::size_t K1_ABILITIES_POWER_CHART = 0x3F78; // CSWGuiAbilityList, count at +4
+constexpr std::size_t K1_ABILITIES_FEAT_CHART = 0x3F88;
+
+bool AbilityChartEmptyK1(void* panel)
+{
+    void* const internal = ClientInternalK1();
+    void* const guiInGame = internal ? *FieldAt<void*>(internal, K1_INTERNAL_GUI_IN_GAME) : nullptr;
+    if (!IsReadableK1(guiInGame, K1_IN_GAME_ABILITY_VIEW + 1)) {
+        return false;
+    }
+    const std::uint8_t view = *FieldAt<std::uint8_t>(guiInGame, K1_IN_GAME_ABILITY_VIEW);
+    if (view != 1 && view != 2) {
+        return false;                       // the skills view: no chart takes the press
+    }
+    const std::size_t chart = view == 1 ? K1_ABILITIES_POWER_CHART : K1_ABILITIES_FEAT_CHART;
+    if (!IsReadableK1(panel, chart + 8)) {
+        return true;
+    }
+    return *FieldAt<void*>(panel, chart) == nullptr || *FieldAt<int>(panel, chart + 4) <= 0;
+}
+
 bool NavigateFocusK1(int dx, int dy)
 {
     void* const top = TopPanelK1();
@@ -6948,6 +6985,9 @@ bool NavigateFocusK1(int dx, int dy)
     // was being focused to do.
     if (tabBar != nullptr && PanelNavigatesItselfK1(panel, nullptr, true)) {
         const std::uintptr_t screenDispatcher = DispatcherOfK1(panel);
+        if (screenDispatcher == K1_ABILITIES_DISPATCHER && AbilityChartEmptyK1(panel)) {
+            return true;                    // nothing to move through; the press is spent
+        }
         if (screenDispatcher != 0) {
             reinterpret_cast<HandleControlInputFn>(screenDispatcher)(
                 panel, DirectionEventK1(dx, dy), 1);

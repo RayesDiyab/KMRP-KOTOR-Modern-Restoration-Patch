@@ -1757,11 +1757,20 @@ void Frame(void* hud) {
                 if (At<int>(list + i * kEntrySize, kEntryId) == chosen) entry = list + i * kEntrySize;
             SetDescription(hud, entry);      // an entry begins with its name, a CExoString
         }
+        // The name bar keeps the target's name: the engine shows it when the named
+        // slot's list is empty. The named slot is the focused one, never -1: the
+        // engine reads that slot's buttons before it tests for a negative slot, and
+        // slot -1 lies before the menu (the Windows crash of 2026-11-26, crash
+        // audit C-01). Its count is 0 for this one call and put back after.
         if (seen) {
             char& named = At<char>(menu, kMenuNamedSlot);
+            int& shown = At<int>(menu, kMenuActionLists + focused * kListStride + kListCount);
             const char was = named;
-            named = -1;
+            const int entries = shown;
+            named = static_cast<char>(focused);
+            shown = 0;
             UpdateNameLabel(menu, seen);
+            shown = entries;
             named = was;
         }
     } else if (focused < 0) {

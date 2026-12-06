@@ -3709,6 +3709,14 @@ void SyncK1BadgeOverlays(void* panel)
 // A panel's end (K1NativeJoystick.cpp, ForgetGuiCuesK1): its badge labels are ours.
 void ForgetK1BadgeOverlays(void* panel)
 {
+    // The panel painted last is set only by the next paint, and what runs before it in
+    // a frame (the layout entry's prompt, Pazaak and class select fills) files a new
+    // badge label into it and reads its buttons: a panel destroyed between frames, by
+    // loading a save, could be written after its end. Not seen in play; found by
+    // reading (docs/crash-audit-2026-12.md, C-06).
+    if (g_k1BadgePaintPanel == panel) {
+        g_k1BadgePaintPanel = nullptr;
+    }
     for (K1BadgeOverlay& entry : g_k1BadgeOverlays) {
         if (!entry.label || entry.panel != panel) {
             continue;

@@ -2129,11 +2129,24 @@ extern "C" void __cdecl KmrpXboxHudK1(void* hud)
                     if (At<int>(list + i * kEntrySize, kEntryId) == chosen) entry = list + i * kEntrySize;
                 describe(hud, entry);      // an entry begins with its name, a CExoString
             }
+            // The name bar keeps the target's name: UpdateNameLabel shows it when the
+            // named slot's list is empty. The named slot is the focused one (0 to 2
+            // here), never -1. The engine calls m_aActions[slot].IsActive() before it
+            // tests for a negative slot (0x00685CB0), so slot -1 read 0x18C to 0x6D8
+            // bytes before the menu and crashed a player whose page there was not
+            // committed: 0x00685840 reading [ecx+0x208], five times on 2026-11-26
+            // (docs/crash-audit-2026-12.md, C-01). The count is 0 for this one call
+            // and put back after; UpdateNameLabel and the SetNameLabel it calls read
+            // no list.
             if (seen) {
                 char& named = At<char>(menu, kMenuNamedSlot);
+                int& shown = At<int>(menu, kMenuActionLists + focused * 0xC + 4);
                 const char was = named;
-                named = -1;
+                const int entries = shown;
+                named = static_cast<char>(focused);
+                shown = 0;
                 reinterpret_cast<void(__thiscall*)(void*, void*)>(kUpdateNameLabel)(menu, seen);
+                shown = entries;
                 named = was;
             }
         } else if (focused < 0) {

@@ -25,6 +25,7 @@ constexpr std::uintptr_t K1_GET_PLAYER_CREATURE   = 0x005ED540;   // CClientExoA
 constexpr std::uintptr_t K1_GET_IN_GAME_GUI       = 0x005ED690;   // CClientExoApp::GetInGameGui
 constexpr std::uintptr_t K1_GET_GUI_STRING        = 0x005EDEB0;   // CClientExoApp::GetGUIString(CExoString*, strref)
 constexpr std::uintptr_t K1_GET_SERVER_CREATURE   = 0x0060FB20;   // CSWCCreature::GetServerCreature
+constexpr std::uintptr_t K1_OPERATOR_DELETE       = 0x006FA390;   // the engine's operator delete
 constexpr std::uintptr_t K1_OPERATOR_NEW          = 0x006FA7E6;
 
 // Immediates in the game's code, which KMRP's Icon Size slider rewrites.

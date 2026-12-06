@@ -95,6 +95,12 @@ std::wstring setView;     // the newest size's folder as the game is shown it (K
 std::wstring rosterView;  // root\roster-<pid>-<n>: the party roster adapted for it, when there is one
 int generation = 0;
 int currentWidth = 0, currentHeight = 0;
+// The sizes whose set this run has made for the game, under buildLock. Prebuild leaves
+// them alone: a set not sealed (an art helper failed) is remade from scratch, and Build
+// first empties the folder, which the game lists once and reads while that thread works
+// (docs/crash-audit-2026-12.md, C-04). The game's own thread remakes it when it returns
+// to the size, with nothing reading meanwhile.
+std::vector<std::pair<int, int>> givenSizes;
 bool registered = false;  // the common files and the fonts given to the game
 // The blend helper and the game-art helpers keep their state in globals, so one size is
 // made at a time, by the game's thread or the one that makes sizes ahead (Prebuild).
@@ -1757,9 +1763,27 @@ bool LinkSet(const std::wstring& set, std::wstring& view)
 
 const std::wstring& KmrpRuntimeAssetDirectory() { return cache; }
 
+// A size or a font that cannot be allocated, in a 32-bit game short of address space,
+// throws std::bad_alloc (the module is built with /EHsc). Out of a hook it would pass
+// through the engine's frames and end the game, so each entry the game's thread calls
+// that reads the pack or fits a font answers "not done" instead, as the installer's
+// KmrpRuntimeAssetsPrepare does (audit THR-3; docs/crash-audit-2026-12.md, C-05).
+template<class Work>
+bool Unthrown(const char* what, Work work)
+{
+    try {
+        return work();
+    } catch (const std::exception& e) {
+        char line[240];
+        sprintf_s(line, "[KMRP] %s failed: %.180s", what, e.what());
+        KmrpRuntimeLog(line);
+        return false;
+    }
+}
+
 bool KmrpRuntimeApplyTextPreferencesK1()
 {
-    return ApplyTextPreferences();
+    return Unthrown("applying the text options", [] { return ApplyTextPreferences(); });
 }
 
 std::uint64_t KmrpRuntimeOverrideFontSetK1()
@@ -1881,14 +1905,24 @@ DWORD WINAPI Prebuild(void*)
     SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
     const ULONGLONG started = GetTickCount64();
     std::string sizes;
-    for (const auto& size : DisplaySizes()) {
-        std::wstring set;
-        {
-            Locked lock;
-            if (!BuildSet(size.first, size.second, set)) continue;
+    // An exception out of this thread ends the game, so a size that cannot be allocated
+    // is skipped (C-05).
+    try {
+        for (const auto& size : DisplaySizes()) {
+            try {
+                std::wstring set;
+                {
+                    Locked lock;
+                    if (std::find(givenSizes.begin(), givenSizes.end(), size) != givenSizes.end()) continue;
+                    if (!BuildSet(size.first, size.second, set)) continue;
+                }
+                PrefitFonts(size.second);
+                sizes += (sizes.empty() ? "" : ", ") + std::to_string(size.first) + "x" + std::to_string(size.second);
+            } catch (const std::exception&) {
+                ForgetUnpacked();
+            }
         }
-        PrefitFonts(size.second);
-        sizes += (sizes.empty() ? "" : ", ") + std::to_string(size.first) + "x" + std::to_string(size.second);
+    } catch (const std::exception&) {
     }
     ForgetUnpacked();
     if (KmrpDebugLogs()) {
@@ -1951,7 +1985,17 @@ int KmrpRuntimeAssetsPrepare(int share, int shares, KmrpPrepareStep step, void* 
     return made;
 }
 
+namespace {
+bool Dimensions(int width, int height);
+}
+
 bool KmrpRuntimeAssetsDimensions(int width, int height)
+{
+    return Unthrown("preparing a size's interface files", [=] { return Dimensions(width, height); });
+}
+
+namespace {
+bool Dimensions(int width, int height)
 {
     if (width == currentWidth && height == currentHeight) return true;
     if (!Initialize() || !KmrpRuntimeAssetsCovers(width, height)) return false;
@@ -1979,6 +2023,10 @@ bool KmrpRuntimeAssetsDimensions(int width, int height)
             KmrpRuntimeLog(line);
             return false;
         }
+        // In use from here, before the lock is let go: Prebuild must not empty it
+        // between now and the game being given it.
+        if (std::find(givenSizes.begin(), givenSizes.end(), std::make_pair(width, height)) == givenSizes.end())
+            givenSizes.emplace_back(width, height);
         lap(1);
     }
     // 2. The fonts at the sizes in use for this height.
@@ -2067,6 +2115,7 @@ bool KmrpRuntimeAssetsDimensions(int width, int height)
         if (HANDLE thread = CreateThread(nullptr, 0, Prebuild, nullptr, 0, nullptr)) CloseHandle(thread);
     }
     return true;
+}
 }
 
 const std::wstring& KmrpRuntimeLayoutDirectory() { return setView; }
