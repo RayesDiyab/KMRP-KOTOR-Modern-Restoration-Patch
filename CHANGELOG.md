@@ -147,6 +147,46 @@ update check in any case.
     from 1024 to 2048 a side to hold them. Each code page has its own TXI, the same atlas's
     256 places pointed at its letters (`assets/hd-original-fonts/cpNNNN`), carried in the pack
     as `kmrf50` to `kmrf57` (pack version 12).
+  - **Memory:** a game uses one code page, so before an atlas is fitted to the drawn size
+    the module packs the cells that code page's TXI uses into a smaller square atlas
+    (`K1AtlasCompact.h`, called from `CachedFont`): the least square, a multiple of 4
+    pixels a side, that holds the cells in rows with the builder's 4-pixel gap. Every span
+    is the old one times the old side over the new, and `texturewidth` is the fitted
+    atlas's width over 100 times the new side over the old, rounded up. At the bake size the
+    17 atlases take 110 to 115 MB by code page (112 MB in Windows-1252), where unpacked they
+    take 320 MB; KMRP 1.6.0 (Windows-1252 alone) took 236 MB. Unpacked, the seven grown
+    atlases' fitted copies were four times the pixels of 1.6.0's: about 84 MB more at 100%
+    text on a 2160-line screen. In the test game at 3440x1440 the cache's 175 fitted fonts
+    take 62 MB, against 169 MB unpacked.
+    - **Why a square:** the engine takes `texturewidth` for the atlas's height too. Its
+      text Draw (0x0045A850) steps from one line to the next by the line's first
+      character's v span times `texturewidth` (0x0045AA88 to 0x0045AAA8). A first version
+      packed into oblong atlases. In game (3440x1440), on the Options screen, the box on the
+      right that lists the highlighted button's entries (`LB_DESC`; for Gameplay, Combat
+      Difficulty to Key Mapping) drew its eight lines 16 px apart instead of 32, each half
+      over the next: its font, fnt_d16x16b, had been packed half as wide as tall, which
+      halved `texturewidth` and so the step. Seen and fixed the same day; the full account
+      is in [in-game text options](docs/ingame-text-options.md), "Correction: the Options
+      description's lines overlapped".
+    - **Widths and line steps:** the engine reads each coordinate into a float, so the
+      corners are written with nine decimals, chosen as the floats whose spans are the
+      least at or above the scaled old ones. Every width before truncation and every line
+      step moves by at most 0.00024 px. A truncated width differs only at a whole-pixel
+      tie: in Windows-1252, 5 glyph and size pairs across the 17 atlases at 105 sizes; 2 to
+      7 in the other code pages. Taking the nearest float instead left 64 in Windows-1252
+      (ç in dialogfont32x32 measured 24.000000 before and 23.999994 after, so one pixel
+      narrower). Power-of-two squares would keep every width to the bit but take 248 MB in
+      Windows-1252, more than 1.6.0, and were dropped.
+    - **Seen in game** (2026-12-06, the KPM test game at 3440x1440, Windows-1252), against
+      the same build without packing: on the main menu and the Options screen every text
+      line stands on the same rows and the letters match. Some centred captions (the
+      Gameplay button, the Options title, two main menu buttons) stand 1 px higher. This is
+      probably the caption centring, which reads the letters' ink from the atlas at texel
+      resolution; it was not measured. Other code pages and other screens are not yet seen
+      in game.
+    - `Test-AtlasCompact` (new, quick group) checks, for all 17 atlases in all six code
+      pages: a square a multiple of 4 a side, every cell's pixels, the gaps, the widths,
+      the line steps and the sizes.
   - **Which code page:** the module reads the game's `dialog.tlk` once a run
     (`K1CodePage.h`, reference `tools/kmrp_codepage.py`). Its language number settles
     French, German, Italian, Spanish (Windows-1252) and Polish (Windows-1250). Fan

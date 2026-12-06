@@ -46,6 +46,7 @@
 #include "KmrpOptions.h"
 #include "K1AssetPack.h"
 #include "K1CodePage.h"
+#include "K1AtlasCompact.h"
 #include "K1PartyRosterGui.h"
 #include "K1PartyRosterState.h"
 #include "K1ResourceFolder.h"
@@ -927,8 +928,21 @@ bool CachedFont(const char* atlasPrefix, const char* txiPrefix, unsigned i, floa
     const float own = FontHeightOf(txi);
     if (!(own > 0.001f) || !FontTxiAtHeight(txi, sized)) return false;
     if (fitted) {
-        int newWidth = 0;
-        if (!FitAtlas(tga, sized / own, newWidth) || !SetTxiField(txi, "texturewidth", newWidth / 100.0)) return false;
+        // Only the cells this code page uses, in a smaller square atlas where they fit one
+        // (K1AtlasCompact.h, 2026-12-06): `packed` pixels a side, and texturewidth the whole
+        // atlas's fitted width times packed / side, so every glyph is as wide and every line
+        // as far below the last as they were (to float rounding: K1AtlasCompact.h). Rounded
+        // up to the TXI's six decimals, as the spans are, so a whole-pixel width stays one;
+        // unpacked (packed == side) it is the width over 100 exactly, as before.
+        const float factor = sized / own;
+        const int side = tga.size() >= 18 ? (tga[12] | (tga[13] << 8)) : 0;
+        const long width = (std::max)(1L, std::lround(side * factor));   // FitAtlas's own sum
+        int packed = side, newWidth = 0;
+        if (!KmrpAtlasCompact::Compact(txi, tga, packed) || packed <= 0) packed = side;
+        if (side <= 0) return false;
+        const long long millionths = (static_cast<long long>(width) * packed * 10000 + side - 1) / side;
+        if (!FitAtlas(tga, factor, newWidth) ||
+            !SetTxiField(txi, "texturewidth", millionths / 1000000.0)) return false;
     }
     // Each under a working name, the atlas first: a TXI is never there without it.
     const std::wstring work = L".tmp" + Pid();

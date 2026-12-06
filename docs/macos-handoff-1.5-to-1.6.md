@@ -2058,18 +2058,28 @@ style in a two-byte code page.
   `dialog.tlk` with it once; `CachedFont` takes the atlas prefix and the TXI prefix apart (the
   cached pair named by the TXI's); `LinkFonts` picks the prefix as Windows'
   `StyleTxiPrefix` does and leaves names out of a fresh view where it returns none.
-- The larger atlases cost memory twice. When the cache is made, a 2048 RGBA atlas is 16 MB
-  before fitting (4 MB at 1024). And the fitted copies grow with them: fitting scales the
-  atlas's own width by the drawn size over the bake size, so the seven atlases that went from
-  1024 to 2048 fit to twice the width and four times the pixels they did. At 100% text that
-  is 16 MB each instead of 4 MB on a 2160-line screen and 4 MB instead of 1 MB at 1080
-  lines: about 84 MB more for the seven at 2160 lines and 21 MB at 1080, if all seven are
-  loaded. *Corrected 2026-12-06:* this said "the fitted copies are as before"; measured
-  from `FitAtlas` (`K1RuntimeAssets.cpp`), not in game. Windows has the same cost.
+- `macos/patches/kmrp-assets/fonts.cpp`, `CachedFont`: pack the atlas to the code page
+  before fitting it, as Windows does. Windows' `CachedFont` reads the atlas's side from the
+  TGA header, calls `KmrpAtlasCompact::Compact(txi, tga, packed)` (`K1AtlasCompact.h`, plain
+  C++17, no Windows code: include it as it is) on the decoded atlas and the code page's TXI,
+  fits the result with `FitAtlas` as before, and writes `texturewidth` as the unpacked
+  atlas's fitted width times `packed` over the side, rounded up to six decimals, in whole
+  numbers: `(width * packed * 10000 + side - 1) / side` millionths, `width` being
+  `lround(side * factor)`. `packed` is the new square's side, the old side where nothing
+  changed (the formula then gives `width / 100` exactly). Without packing the seven atlases
+  that grew to 2048 fit to four times the pixels they did: about 84 MB more at 100% text
+  on a 2160-line screen and 21 MB at 1080 (measured from `FitAtlas`, not in game). With it
+  the 17 atlases take 110 to 115 MB at the bake size by code page, where 1.6.0 took 236 MB.
+  *Corrected 2026-12-06:* this item first said "the fitted copies are as before", then gave
+  the 84 MB as a cost Windows shared; Windows now packs. A first packing into oblong
+  atlases overlapped list rows in game and was replaced the same day by squares: the
+  engine steps between lines by v span x `texturewidth`.
 
 **How to check:** `testing/regression/code_page_harness.cpp` is plain C++17 and reads
 `dialog.tlk` files the way the module does; `Test-CodePage.py` builds it with MSVC only, so on
-the Mac build it with clang and compare its answers with `tools/kmrp_codepage.py`. In play: English text unchanged; a Polish or Russian `dialog.tlk` shows its letters
+the Mac build it with clang and compare its answers with `tools/kmrp_codepage.py`.
+`testing/regression/atlas_compact_harness.cpp` does the same for the packing
+(`Test-AtlasCompact.py`): built with clang it must write the same files as on Windows. In play: English text unchanged, the Options list's rows one under another as in 1.6.0 (oblong packing laid them over each other); a Polish or Russian `dialog.tlk` shows its letters
 under HD Font, and the game's own fonts under Original Font.
 
 **Also (same day):** in `fnt_d16x16.txi` and `fnt_d10x10b.txi` the cells of `]`, `‹` and `‘`

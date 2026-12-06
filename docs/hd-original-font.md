@@ -37,6 +37,18 @@ atlas, its 256 places pointed at that code page's letters, a place that holds no
 the blank cell. The pack carries them as `kmrf50NN.txi` to `kmrf57NN.txi`
 (`tools/hd_font_sizes.py`, `CODE_PAGE_PREFIX`), and the module reads the one for the game's
 code page with the atlas `kmrfhoNN.tga` (`K1RuntimeAssets.cpp`, `StyleTxiPrefix`).
+Before fitting the atlas to the drawn size, the module packs the cells that TXI uses into
+a smaller square atlas (`K1AtlasCompact.h`): the least square, a multiple of 4 pixels a
+side, that holds them in rows with the same 4-pixel gap. Every span is the old one times
+the old side over the new, and `texturewidth` the fitted width over 100 times the new side
+over the old, so the glyph widths and the step from line to line stay (the engine scales
+both by `texturewidth`; to within 0.00024 px, a truncated width differing only at a
+whole-pixel tie). It must be a square: an oblong one changed the step between lines
+(`reverse-engineering/font-atlases.md`, format fact 2), and the first version's laid the
+Options description's lines over each other ([in-game text options](ingame-text-options.md),
+section 5, "Correction: the Options description's lines overlapped"). At the bake size the 17 atlases
+then take 110 to 115 MB by code page, 1.6.0's took 236 MB, and unpacked they would take
+320 MB (`testing/regression/Test-AtlasCompact.py`, 2026-12-06).
 
 The module learns the code page from the game's `dialog.tlk` (`K1CodePage.h`; the
 reference is `tools/kmrp_codepage.py`, whose notes give the rules). Where KMRP has no font

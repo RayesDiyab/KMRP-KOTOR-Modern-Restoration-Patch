@@ -118,7 +118,27 @@ ships is not known.
    atlas than the one shipped** — either stock coordinates against an HD atlas
    (see the packaging bug in fact 7) or a vertically mirrored atlas (fact 6).
    Do not "fix" a texturewidth/atlas-size mismatch by forcing them equal; that
-   just removes the scaling.
+   just removes the scaling. KMRP relies on this a second way since 2026-12-06:
+   a packed HD atlas (`K1AtlasCompact.h`) is a smaller square, its spans as
+   many times longer as its side is shorter and `texturewidth` as many times
+   smaller, so the image shrinks and the products stay. **`texturewidth` scales
+   the step between lines too**, not only widths: the text Draw (`0x0045A850`)
+   moves down from one line to the next by the line's first character's
+   `(upperleft.v - lowerright.v) * texturewidth`, times the string's scale and
+   100 (`0x0045AA88` to `0x0045AAA8`), never by the texture's height. So an
+   atlas whose height over its width differs from what `texturewidth` assumes
+   spaces its lines wrongly: an atlas packed half as wide as tall, with
+   `texturewidth` halved to keep the widths, laid the Options screen's
+   description lines (`LB_DESC`, fnt_d16x16b) 16 px apart instead of 32 at
+   3440x1440 (seen in game, 2026-12-06; the account is in
+   `docs/ingame-text-options.md`, "Correction: the Options description's lines
+   overlapped"). Keep u and v spans in the
+   same proportion to `texturewidth`. The engine reads each coordinate with
+   `sscanf("%f")` into a float (`0x00463570`), so a width or step is the
+   difference of two floats: written in six decimals, a coordinate is up to half
+   a millionth off, a thousandth of a pixel at a 2000-pixel fitted atlas; KMRP
+   writes packed corners with nine decimals.
+
 3. **Glyphs are NOT laid out on a uniform grid.** Most fonts use fixed square
    cells, but `fnt_galahad14` packs glyphs proportionally — 154 distinct `u`
    positions across only 8 `v` rows (19px apart, 17px boxes), no fixed column

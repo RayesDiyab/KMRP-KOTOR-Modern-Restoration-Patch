@@ -318,6 +318,19 @@ the area average of the 6x texels it covers, alpha only for white atlases) and s
 `texturewidth` to the fitted width, so the atlas is drawn one texel to one pixel at
 every text size. Original Font keeps its atlas; only its TXI dimensions change.
 
+**Since 2026-12-06 an HD atlas is packed before it is fitted** (`KmrpAtlasCompact::Compact`
+in [K1AtlasCompact.h](../src/controller-native/K1AtlasCompact.h), called from `CachedFont`).
+Since issue 122 an atlas holds the letters of six code pages and a game uses one, so the
+cells the game's TXI uses are copied into the least square, a multiple of 4 pixels a side,
+that holds them. Every coordinate span becomes the old one times the old side over the new,
+and `texturewidth` the fitted width over 100 times the new side over the old, rounded up to
+six decimals: so `texturewidth` no longer equals the fitted atlas's width over 100, while
+every width and every step between lines stays (to 0.00024 px). The packed atlas must be a
+square, because the engine scales the step between lines by `texturewidth` too; the first,
+oblong version laid the Options description's lines over each other (section 5,
+"Correction: the Options description's lines overlapped"). At the bake size the 17 atlases
+take 110 to 115 MB by code page instead of 320 MB (KMRP 1.6.0: 236 MB).
+
 A change of size on the page shows at once through the metrics alone, which stretches the atlas
 fitted to the size before, and is a fair preview. Fitting all eighteen takes over a second the
 first time at a size, so it is left to **Save** (below). Before 2026-11-01 nothing fitted them: HD
@@ -626,6 +639,64 @@ previous source and passes all 70 fixtures with the queued build. A non-font
 metadata fixture verifies it is excluded. The early-metric regression still
 passes all 9,504 original/translation cases. Corrected GPU upload in the running
 game remains pending its separate retest.
+
+### Correction: the Options description's lines overlapped (packed atlases, 2026-12-06)
+
+The first version of the atlas packing (section 3) passed every file test and still broke
+the game's text spacing. It was seen in the KPM test game
+(`build/party-roster-kpm-check/game`) at 3440x1440, Windows-1252, 100% text, with module
+SHA-256 `ce39123c56bca13fe2819feeb768a0301a31aadf4c48d87b02502516d582bb32`, never
+committed or released.
+
+**Where.** Main menu, Options: the box on the right (`LB_DESC` in `optionsmain.gui`, at
+1780,280, 1386 by 850 at this size), which lists what the highlighted button holds. For
+Gameplay that is eight lines: Combat Difficulty, Auto Level Up, Mouse Look, Autosave,
+Reverse Mini-Game Y Axis, Combat Movement, Mouse Settings, Key Mapping.
+
+**What.** The eight lines stood 16 px apart instead of 32, each laid half over the next.
+The letters were the same size and shape. The same build without packing (commit
+`741f372`, the same art pack, module `c3ec84953226bc55ae184e52fd5e6f9e41db517748930eb72b20fc1d9beee9b1`)
+showed them 32 px apart. Both screenshots were taken the same way after the font cache was
+emptied, so each build fitted its own fonts.
+
+**Which font.** `optionsmain.gui` names fnt_d16x16 for the box's rows, but the letters
+drawn are fnt_d16x16b's, the descriptions font: on screen, from the C of "Combat" to the o
+is 20 px against a 32 px line, 0.625; in the fitted TXIs the C's width over the line step
+is 0.632 in fnt_d16x16b and 0.684 in fnt_d16x16. Why the box draws fnt_d16x16b and not the
+font its file names was not looked into.
+
+**Why.** The engine's text Draw (`0x0045A850`) moves from one line to the next by the
+line's first character's `(upper left v - lower right v) x texturewidth`, times the
+string's scale and 100 (`0x0045AA88` to `0x0045AAA8`). It never takes the texture's height
+or `fontheight` for this, so it assumes an atlas as tall as `texturewidth` says it is wide.
+The first packing chose the smallest atlas whose sides were each the old side over a power
+of two, and so could be oblong. It made fnt_d16x16b half as wide as tall at every fitted
+size, halved `texturewidth` so the widths stayed, and left the v spans as they were, which
+halved the step: 32 to 16 px on screen. At the smallest size in KMRP's cache from that run,
+for example, 287 by 287 became 144 by 288, `texturewidth` 2.87 became 1.435, and the step
+15.98 became 7.99 (at scale 1), read from the fitted files. Of the 18 fonts, 8 went twice as
+wide as tall, which doubles the step (fnt_d16x16: 15.98 to 31.95), and 3 twice as tall,
+which halves it. Only the Options screen was looked at before the fix.
+
+**How the file tests missed it.** `Test-AtlasCompact.py` checked pixels, gaps and widths,
+because `reverse-engineering/font-atlases.md` (format fact 2) said the engine reads
+`texturewidth` only for widths. That was wrong, and fact 2 now records the step.
+
+**The fix.** The packed atlas is always a square (`K1AtlasCompact.h`), so every span,
+across or down, grows by the same factor that `texturewidth` shrinks by, and both the
+widths and the step stay. `Test-AtlasCompact.py` now checks every glyph's line step at
+every size besides its width (the most any moves: 0.00021 px). With the fixed module
+(SHA-256 `e14efb04a5fc63831fc1825356bda550c9083a611d56ead6cbbc96f876dc9035`), seen in the
+same test game the same day, the eight lines stand on the same rows as without packing
+(286 to 535, 32 px apart, none moved) and their letters' edges within 1 px; on the main
+menu the same. Some centred captions stand 1 px higher (the Gameplay button, the Options
+title, two main menu buttons); probably the caption centring, which reads the letters' ink
+from the atlas at texel resolution, but not measured. The squares also take less memory
+than the oblong version did, 110 to 115 MB at the bake size by code page against 136 MB,
+because their sides are any multiple of 4, not only the old side over a power of two.
+
+**Not checked.** Other screens and lists, other code pages, other text sizes and
+resolutions, the Mac.
 
 ### Three mutually exclusive native font choices
 
