@@ -108,6 +108,10 @@ def main() -> int:
                 for extension in ('.tga', '.txi'):
                     sources = [('kmrfog', original / f'kmrfog{index:02d}{extension}'),
                                ('kmrfho', builder.hd_original(name, extension))]
+                    if extension == '.txi':
+                        # HD Original's TXI for each other code page (issue 122, 2026-12-06).
+                        sources += [(prefix, builder.hd_original_code_page(name, encoding))
+                                    for encoding, prefix in builder.CODE_PAGE_PREFIX.items()]
                     for prefix, source in sources:
                         check(entries.pop(f'{prefix}{index:02d}{extension}', None) == hashlib.sha256(source.read_bytes()).digest(),
                               f"{prefix} font {name}{extension} has its source's hash")
@@ -123,6 +127,17 @@ def main() -> int:
     in_module = [float(v) for v in re.findall(r"[0-9.]+", table[1])] if table else []
     check(in_module == list(hd_font_sizes.FONT_SIZE_REFERENCE.values()),
           "the module's font size references are the build's")
+    # The module's code page TXI prefixes (K1RuntimeAssets.cpp, kCodePageFonts) are the
+    # build's (hd_font_sizes.CODE_PAGE_PREFIX), code page for code page (issue 122).
+    block = re.search(r"kCodePageFonts\[\] = \{(.*?)\};", (ROOT / "src/controller-native/K1RuntimeAssets.cpp").read_text(encoding="utf-8"), re.S)
+    in_module = {f"cp{page}": prefix for page, prefix in re.findall(r'\{\s*(\d+),\s*"(\w+)"\s*\}', block[1])} if block else {}
+    check(in_module == hd_font_sizes.CODE_PAGE_PREFIX, "the module's code page font prefixes are the build's")
+    # build_native_runtime.cmd makes the pack again by this number: its copy is the builder's
+    # (it was left at 11 when the builder went to 12, 2026-12-06).
+    script = (ROOT / "src/controller-native/build_native_runtime.cmd").read_text(encoding="utf-8")
+    copy = re.search(r'findstr /x "(\d+)" build\\native-runtime\\font-style-assets\.version', script)
+    check(bool(copy) and int(copy[1]) == builder.ASSETS_VERSION,
+          "build_native_runtime.cmd remakes the pack at the builder's ASSETS_VERSION")
     # The module deletes the blend helper's copies of the same seven HUD files: its list
     # (K1RuntimeAssets.cpp, kUnloadedHud) must be the builder's.
     source = (ROOT / "src/controller-native/K1RuntimeAssets.cpp").read_text(encoding="utf-8")

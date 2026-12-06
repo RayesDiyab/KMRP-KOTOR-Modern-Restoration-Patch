@@ -45,6 +45,7 @@
 #include "NativeAssets.generated.h"
 #include "KmrpOptions.h"
 #include "K1AssetPack.h"
+#include "K1CodePage.h"
 #include "K1PartyRosterGui.h"
 #include "K1PartyRosterState.h"
 #include "K1ResourceFolder.h"
@@ -820,17 +821,96 @@ bool FontSizes(unsigned i, int height, float& target, float& sized)
     return target > 0.0f;
 }
 
+std::wstring GameFolder();
+
+// The code page the game's text is in, read from its dialog.tlk once a run (K1CodePage.h;
+// issue 122, 2026-12-06): 1250, 1251, 1252, 1253, 1254 or 1257, or 0 for a two-byte one.
+// No dialog.tlk, or one that cannot be read, is Windows-1252, as before that day.
+int GameCodePage()
+{
+    static const int page = [] {
+        int found = 1252;
+        const std::wstring game = GameFolder();
+        const HANDLE file = game.empty() ? INVALID_HANDLE_VALUE
+                                         : CreateFileW((game + L"\\dialog.tlk").c_str(), GENERIC_READ,
+                                                       FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
+                                                       FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
+        if (file != INVALID_HANDLE_VALUE) {
+            std::vector<unsigned char> chunk(1u << 20);
+            DWORD got = 0;
+            unsigned textAt = 0;
+            if (ReadFile(file, chunk.data(), 20, &got, nullptr)) {
+                const int settled = KmrpCodePage::FromHeader(chunk.data(), got, textAt);
+                if (settled >= 0) {
+                    found = settled;
+                } else {
+                    KmrpCodePage::Reader reader;
+                    LARGE_INTEGER at;
+                    at.QuadPart = textAt;
+                    if (SetFilePointerEx(file, at, nullptr, FILE_BEGIN))
+                        while (ReadFile(file, chunk.data(), static_cast<DWORD>(chunk.size()), &got, nullptr) && got)
+                            reader.Feed(chunk.data(), got);
+                    found = reader.Result();
+                }
+            }
+            CloseHandle(file);
+        }
+        char line[200];
+        if (found)
+            sprintf_s(line, "[KMRP] the game's text is in Windows-%d", found);
+        else
+            sprintf_s(line, "[KMRP] the game's text is in a two-byte code page, which KMRP has no fonts for: "
+                            "the game shows its own");
+        KmrpRuntimeLog(line);
+        return found;
+    }();
+    return page;
+}
+
+// HD Original's TXI for each code page but Windows-1252: the same atlas, kmrfhoNN.tga, its
+// 256 places pointed at that code page's letters (tools/hd_font_sizes.py, CODE_PAGE_PREFIX,
+// which testing/regression/Test-NativeAssetsBank.py holds this to).
+constexpr struct CodePageFont {
+    int page;
+    const char* prefix;
+} kCodePageFonts[] = {
+    {1250, "kmrf50"}, {1251, "kmrf51"}, {1253, "kmrf53"}, {1254, "kmrf54"}, {1257, "kmrf57"},
+};
+
+// HD Original's TXI prefix for the game's code page, nullptr for one it has no letters for.
+const char* HdTxiPrefix()
+{
+    const int page = GameCodePage();
+    if (page == 1252) return "kmrfho";
+    for (const auto& font : kCodePageFonts)
+        if (font.page == page) return font.prefix;
+    return nullptr;
+}
+
+// The TXI a style's fonts are read with in this game, nullptr when KMRP has none of that
+// style for its code page: the game then shows its own fonts, the translation's. Original
+// Font is the English game's fonts redrawn (tools/build_original_fonts.py), which hold
+// Windows-1252 alone, so in any other code page the game's own fonts are the original ones.
+const char* StyleTxiPrefix(int style)
+{
+    if (style != KmrpTextOptions::Original) return HdTxiPrefix();
+    return GameCodePage() == 1252 ? "kmrfog" : nullptr;
+}
+
 // One font of a style at one size, in the cache's fonts\ (2026-10-19), made the first
 // time: the style's TXI set to the size and, for an HD style, its atlas fitted to it
 // (FitAtlas). Until then every start and every change of size made all eighteen again,
-// 1.0 to 1.3 s on the maintainer's PC. Called under the build lock.
-bool CachedFont(const char* prefix, unsigned i, float sized, bool fitted, std::wstring& txiPath, std::wstring& tgaPath)
+// 1.0 to 1.3 s on the maintainer's PC. The atlas is `atlasPrefix`'s and the TXI
+// `txiPrefix`'s, which names the cached pair: HD Original's atlas is one for every code
+// page, its TXI one each (issue 122). Called under the build lock.
+bool CachedFont(const char* atlasPrefix, const char* txiPrefix, unsigned i, float sized, bool fitted,
+                std::wstring& txiPath, std::wstring& tgaPath)
 {
     unsigned bits;
     std::memcpy(&bits, &sized, sizeof bits);
     wchar_t number[24];
     swprintf_s(number, L"%02u-%08X", i, bits);
-    const std::wstring base = root + L"\\fonts\\" + std::wstring(prefix, prefix + std::strlen(prefix)) + number;
+    const std::wstring base = root + L"\\fonts\\" + std::wstring(txiPrefix, txiPrefix + std::strlen(txiPrefix)) + number;
     txiPath = base + L".txi";
     tgaPath = base + L".tga";
     if (GetFileAttributesW(txiPath.c_str()) != INVALID_FILE_ATTRIBUTES &&
@@ -839,9 +919,9 @@ bool CachedFont(const char* prefix, unsigned i, float sized, bool fitted, std::w
     if (!common) return false;
     char source[32];
     std::vector<unsigned char> txi, tga;
-    sprintf_s(source, "%s%02u.txi", prefix, i);
+    sprintf_s(source, "%s%02u.txi", txiPrefix, i);
     const Entry* metrics = FindEntry(*common, source);
-    sprintf_s(source, "%s%02u.tga", prefix, i);
+    sprintf_s(source, "%s%02u.tga", atlasPrefix, i);
     const Entry* atlas = FindEntry(*common, source);
     if (!metrics || !atlas || !Decode(metrics->key, txi) || !Decode(atlas->key, tga)) return false;
     const float own = FontHeightOf(txi);
@@ -970,27 +1050,39 @@ bool fontListed[18] = {};
 // Override lacks. Original Font and HD Font show KMRP's own for every name, Override's or
 // not (a .tpc in Override still wins by its format). Until 2026-11-08 every font Override had
 // was left out, whatever the choice.
+//
+// The fonts are read with the TXI for the game's code page (StyleTxiPrefix; issue 122,
+// 2026-12-06). Where KMRP has no font of the style for it (Original Font in any code page
+// but Windows-1252, any style in a two-byte one) the style's names are left out as
+// Override's are, and the game shows its own fonts, the translation's. A style chosen
+// after the folder is given cannot take names out: HD Original stands in for Original Font
+// until the next start, and one that cannot is left as it was.
 bool ApplyTextPreferences()
 {
     ListOverrideFonts();
     const int style = KmrpTextFontStyleK1();
     const bool modded = style == KmrpTextOptions::Modded;
-    const bool fitted = style != KmrpTextOptions::Original;
-    const char* prefix = style == KmrpTextOptions::Original ? "kmrfog" : "kmrfho";
+    bool original = style == KmrpTextOptions::Original;
+    const char* txiPrefix = StyleTxiPrefix(style);
+    if (!txiPrefix && registered && (txiPrefix = HdTxiPrefix()) != nullptr) original = false;
+    const bool fitted = !original;
+    const char* atlasPrefix = original ? "kmrfog" : "kmrfho";
     const Group* common = CommonGroup();
     if (!common || fontsView.empty()) return false;
     // Every source there before anything changes.
-    for (unsigned i = 0; i < 18; ++i) {
-        char source[32];
-        for (const char* extension : {".tga", ".txi"}) {
-            sprintf_s(source, "%s%02u%s", prefix, i, extension);
+    for (unsigned i = 0; txiPrefix && i < 18; ++i) {
+        char tgaSource[32], txiSource[32];
+        sprintf_s(tgaSource, "%s%02u.tga", atlasPrefix, i);
+        sprintf_s(txiSource, "%s%02u.txi", txiPrefix, i);
+        for (const char* source : {tgaSource, txiSource}) {
             const Entry* entry = FindEntry(*common, source);
             if (!entry || !objects.count(entry->key)) return false;
         }
     }
     if (!IsDirectory(fontsView) && !CreateDirectoryW(fontsView.c_str(), nullptr)) return false;
     if (!registered)
-        for (unsigned i = 0; i < 18; ++i) fontListed[i] = !(modded && overrideAtStart[i] && !OverridePair(i));
+        for (unsigned i = 0; i < 18; ++i)
+            fontListed[i] = modded && overrideAtStart[i] ? OverridePair(i) : txiPrefix != nullptr;
     for (unsigned i = 0; i < 18; ++i) {
         float target, sized;
         if (!FontSizes(i, fontHeight, target, sized)) return false;
@@ -1025,9 +1117,10 @@ bool ApplyTextPreferences()
             }
             continue;
         }
+        if (!txiPrefix) continue;   // listed for Override's font, no longer chosen: as it was
         {
             Locked lock;
-            if (!CachedFont(prefix, i, sized, fitted, txi, tga)) return false;
+            if (!CachedFont(atlasPrefix, txiPrefix, i, sized, fitted, txi, tga)) return false;
         }
         if (!Link(tga, name + L".tga") || !Link(txi, name + L".txi")) return false;
     }
@@ -1064,14 +1157,15 @@ std::uint64_t OverrideFontSet()
 void PrefitFonts(int height)
 {
     const int style = KmrpTextFontStyleK1();
-    const bool fitted = style != KmrpTextOptions::Original;
-    const char* prefix = style == KmrpTextOptions::Original ? "kmrfog" : "kmrfho";
+    const bool original = style == KmrpTextOptions::Original;
+    const char* txiPrefix = StyleTxiPrefix(style);
+    if (!txiPrefix) return;     // the game's own fonts (ApplyTextPreferences)
     for (unsigned i = 0; i < 18; ++i) {
         float target, sized;
         if (!FontSizes(i, height, target, sized)) return;
         std::wstring txi, tga;
         Locked lock;
-        if (!CachedFont(prefix, i, sized, fitted, txi, tga)) return;
+        if (!CachedFont(original ? "kmrfog" : "kmrfho", txiPrefix, i, sized, !original, txi, tga)) return;
     }
 }
 

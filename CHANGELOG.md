@@ -132,6 +132,50 @@ update check in any case.
 
 ### Added
 
+- **KMRP Original HD in every KOTOR translation's letters (issue 122).** A game whose text
+  is Polish, Czech, Hungarian, Russian, Ukrainian, Greek, Turkish or Baltic now shows its
+  letters in KMRP's HD font. Until now every KMRP font held Windows-1252 alone, so such a
+  game showed wrong letters (Polish Ł as £, ą as ¹) or none.
+  - **The fonts:** KMRP Original HD 1.1 (in the KOTOR-KMRP Font Converter repository) has
+    every letter of Windows-1250, 1251, 1253, 1254 and 1257, and ẞ, in all 11 faces. The
+    HUD font (fnt_console) gets them too, drawn on its 8 by 16 grid
+    (`tools/hud_font_international.py`), with every Windows-1252 letter and sign it lacked:
+    until now it held ASCII alone, so an accented name or a curly apostrophe on the HUD
+    was a blank.
+  - **The atlases:** each keeps its Windows-1252 cells where they were, and the other code
+    pages' letters go in rows below (`tools/build_hd_original_atlases.py`). Seven atlases grow
+    from 1024 to 2048 a side to hold them. Each code page has its own TXI, the same atlas's
+    256 places pointed at its letters (`assets/hd-original-fonts/cpNNNN`), carried in the pack
+    as `kmrf50` to `kmrf57` (pack version 12).
+  - **Which code page:** the module reads the game's `dialog.tlk` once a run
+    (`K1CodePage.h`, reference `tools/kmrp_codepage.py`). Its language number settles
+    French, German, Italian, Spanish (Windows-1252) and Polish (Windows-1250). Fan
+    translations keep the English number, so their text is read: each code page scores the
+    letters it gives the text, and the one whose letters read as words wins. The log says
+    which ("the game's text is in Windows-1251").
+  - **When KMRP has no font for it:** Original Font in any code page but Windows-1252 (it is
+    the English game's letters), and any style in a Korean, Chinese or Japanese game, leave
+    the game its own fonts, the translation's.
+  - **Tested:** `Test-CodePage` (new) reads 25 texts in 20 languages, and the Steam game's
+    `dialog.tlk`, with the module's code and the reference: all read right.
+    `Test-NativeAssetsBank` checks the code page TXIs in the pack, the module's prefixes and
+    the build script's pack version. Every code page's TXI sets Polish, Czech, Hungarian,
+    Russian, Ukrainian, Serbian, Greek, Turkish and Baltic sample text correctly from the
+    atlases. **Not yet seen in a translated game.**
+- **No wide gap after `]`, `‹` or `‘` in conversations and subtitles (HD Font).** The game's
+  conversation fonts (fnt_d16x16, fnt_d10x10b) give those three a 32 px cell with the mark
+  at its left and the rest empty, a slip in the game's atlas (the reply font has 6, 5 and 4
+  px), and KMRP's HD Font copied it, so an opening quote stood far from its word:
+  `‘ Hello’`. They now have the width of `[`, `›` and `’`, in the fonts (KMRP Original HD
+  1.1's Dialogue face) and in the HD atlases' cells, every code page's TXI with them. The
+  letters are drawn as before. Original Font keeps the game's own widths.
+  - `tools/build_hd_original_atlases.py` now counts only the original font's own places
+    as its cells: run a second time it took the added places of fnt_console (from 128) and
+    the 255-place fonts (place 255) for the game's own, moved the added rows down and made
+    fnt_console 4096 a side. Run twice now, it writes the same files.
+  - **Tested:** `Test-TextOptions` (HD widths still six times the original's, `]` in those
+    two fonts as wide as `[`), `Test-NativeAssetsBank`, `Test-OverrideFontMetrics`,
+    `Test-FontInfo`. **Not yet seen in game.**
 - **A crash record in `KMRP\logs`.** When the game crashes, KMRP's module now writes
   `kmrp-crash.log` and a minidump, `kmrp-crash-YYYYMMDD-HHMMSS.dmp`, the newest three
   kept. Both are always written, whatever `debug-logs` says.

@@ -19,6 +19,29 @@ fonts) mean change of the letters' coverage, straight diagonals where the faces'
 renderings were stepped, sharp corners where they were soft, the rings of © and ® exact,
 and dialogfont10x10's underscore a bar where its cell cut it to a sliver (per font in
 [fonts/README.md](https://github.com/RayesDiyab/KOTOR-KMRP-Font-Converter/blob/master/fonts/README.md), section 3).
+Since 2026-12-06 the fonts are version 1.1, with the letters of every code page a KOTOR
+edition uses (issue 122). Their Windows-1252 letters are unchanged, so the atlases drawn
+from them are too: `build_hd_original_atlases.py --check` reads 0.01% to 0.04%, as with
+1.0.
+
+**Every code page (issue 122, 2026-12-06).** Each atlas keeps its Windows-1252 cells where
+they were. The letters any other code page needs, and the atlas lacks, get cells in rows
+below, laid out as the rows above (the same gap and row pitch), 250 to 373 per atlas.
+dialogfont10x10, 10x10a, 16x16a, fnt_d16x16a, fnt_creditsa, fnt_dialog16x16 and
+fnt_console grow from 1024 to 2048 a side; the others had room. The atlas's own TXI is
+Windows-1252's, now 256 places in every font (fnt_console had 127, dialogfont32x32 and the
+Light fonts 255). Each other code page has a TXI of its own,
+`assets/hd-original-fonts/cp1250` (and `cp1251`, `cp1253`, `cp1254`, `cp1257`): the same
+atlas, its 256 places pointed at that code page's letters, a place that holds no character
+the blank cell. The pack carries them as `kmrf50NN.txi` to `kmrf57NN.txi`
+(`tools/hd_font_sizes.py`, `CODE_PAGE_PREFIX`), and the module reads the one for the game's
+code page with the atlas `kmrfhoNN.tga` (`K1RuntimeAssets.cpp`, `StyleTxiPrefix`).
+
+The module learns the code page from the game's `dialog.tlk` (`K1CodePage.h`; the
+reference is `tools/kmrp_codepage.py`, whose notes give the rules). Where KMRP has no font
+of the chosen style for it, the game's own fonts are shown: Original Font holds the English
+game's letters, so in any other code page the translation's own fonts are the original
+ones; a two-byte code page (Korean, Chinese, Japanese) has no 256-place font at all.
 Bank Gothic Medium and Helvetica are no longer needed by any build. What follows is how
 the atlases were first made, and still the record of every decision their shapes came
 from; `build_hd_original_fonts.py` is no longer run, and was deleted on 2026-12-06 with
@@ -118,7 +141,11 @@ Each atlas is baked at six times the original (`SCALE = 6.0`), the size 100% tex
 drawn at on a 2160-line screen. For every character:
 
 * its cell is the original cell's width times six, so letter gaps, word spaces, line
-  lengths and the HUD's even cells are the original's;
+  lengths and the HUD's even cells are the original's. Three exceptions since
+  2026-12-06: in fnt_d16x16 and fnt_d10x10b, `]`, `‹` and `‘` are as wide as `[`, `›` and
+  `’` (36, 36 and 24 pixels, not 192). The original gives them 32 pixel cells with the mark
+  at the left and the rest empty, a slip (fnt_d16x16b has 6, 5 and 4), which left a wide
+  gap after an opening quote;
 * the TXI's `fontheight`, `baselineheight`, `spacingR` and `spacingB` are the
   original's times six, as Old HD's are. **Correction:** the first build wrote
   `baselineheight` as the row the letters stand on (0.84 for the 16 pixel menu

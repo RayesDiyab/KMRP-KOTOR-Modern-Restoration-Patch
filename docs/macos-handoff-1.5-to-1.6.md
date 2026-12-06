@@ -2033,6 +2033,43 @@ the Mac's OK list and, in `macos/patches/kmrp-controller/prompts.cpp`, `{0x3400,
 `build_controller_prompt_textures.py`. **How to check:** party select with a pad: A adds or
 removes, X confirms from any focus, B backs out.
 
+## 155. KMRP Original HD in every translation's letters (issue 122) (Windows 2026-12-06)
+
+The HD atlases in `assets/hd-original-fonts` now hold the letters of Windows-1250, 1251, 1253,
+1254 and 1257 beside Windows-1252's, whose cells did not move. Seven atlases grew from 1024 to
+2048 a side, and every TXI now has 256 places (fnt_console had 127, dialogfont32x32 and the
+Light fonts 255). Each other code page has a TXI of its own in
+`assets/hd-original-fonts/cpNNNN/`, the same atlas pointed at its letters; Windows' pack
+carries them as `kmrf50NN.txi`, `kmrf51NN`, `kmrf53NN`, `kmrf54NN` and `kmrf57NN`
+(`tools/hd_font_sizes.py`, `CODE_PAGE_PREFIX` and `hd_original_code_page`). Windows' module
+reads the game's `dialog.tlk` once a run to learn its code page (`K1CodePage.h`, no Windows
+code in it; reference `tools/kmrp_codepage.py`), reads HD Font's TXI for that code page with
+the one atlas (`K1RuntimeAssets.cpp`, `HdTxiPrefix`, `StyleTxiPrefix`), and leaves the game
+its own fonts where KMRP has none of the style for it: Original Font outside Windows-1252, any
+style in a two-byte code page.
+
+**What the Mac needs:**
+
+- `macos/tools/make_kmrp_assets.py`: add the five code pages' TXI files under those names
+  (`hd_font_sizes.hd_original_code_page(name, encoding)` for each `CODE_PAGE_PREFIX` entry).
+  The atlases themselves come from the same files as now, only larger.
+- `macos/patches/kmrp-assets/fonts.cpp`: include `K1CodePage.h` and read the game's
+  `dialog.tlk` with it once; `CachedFont` takes the atlas prefix and the TXI prefix apart (the
+  cached pair named by the TXI's); `LinkFonts` picks the prefix as Windows'
+  `StyleTxiPrefix` does and leaves names out of a fresh view where it returns none.
+- The larger atlases cost memory when the cache is first made (a 2048 RGBA atlas is 16 MB
+  before fitting); the fitted copies are as before.
+
+**How to check:** `testing/regression/code_page_harness.cpp` is plain C++17 and reads
+`dialog.tlk` files the way the module does; `Test-CodePage.py` builds it with MSVC only, so on
+the Mac build it with clang and compare its answers with `tools/kmrp_codepage.py`. In play: English text unchanged; a Polish or Russian `dialog.tlk` shows its letters
+under HD Font, and the game's own fonts under Original Font.
+
+**Also (same day):** in `fnt_d16x16.txi` and `fnt_d10x10b.txi` the cells of `]`, `‹` and `‘`
+(places 0x5D, 0x8B, 0x91) are narrowed to the width of `[`, `›` and `’` (192 px to 36, 36
+and 24), the left and top unchanged, so a conversation line has no wide gap after them. The
+atlas pixels are the same. The Mac takes this with the same TXI files; nothing in its code.
+
 ## 156. The Xbox HUD's name bar no longer names slot -1 (Windows 2026-12-06, crash audit C-01)
 
 A Windows player's game crashed five times reading the target action menu's slot -1:
@@ -2048,7 +2085,6 @@ back. **The Mac copy had the same code** (`macos/patches/kmrp-controller/xbox_hu
 with a pad and the Xbox HUD, target an enemy and move the focus along its action slots: the
 name bar keeps the target's name, and nothing crashes. The rest of the crash audit is
 Windows code only; `macos/patches/` was not reviewed for the same kinds of bug.
-
 
 ## Windows-only changes from 1.5 to 1.6 (nothing for the Mac)
 

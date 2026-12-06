@@ -76,13 +76,25 @@ OUTLINED = {"fnt_console": 1.0}
 # The code page the game's text is in: the character each slot holds.
 SLOT_ENCODING = "cp1252"
 
+# The other code pages a KOTOR edition's text can be in (issue 122, 2026-12-06): Central
+# European (Polish, Czech, Hungarian...), Cyrillic, Greek, Turkish and Baltic. The game reads
+# its text a byte at a time, and each byte is a place in the font's 256, so a game in one of
+# these needs the places filled in its code page. Every atlas holds every letter once: the
+# Windows-1252 cells where they always were, the letters beyond them in cells below (each
+# as wide as its advance, as every cell is). Each code page then has its own TXI
+# (CODE_PAGE_DIR/cpNNNN/<resref>.txi) pointing its 256 places at those cells; the atlas is
+# the same for all. The module picks the TXI for the game's code page
+# (K1RuntimeAssets.cpp, ApplyTextPreferences).
+CODE_PAGES = ("cp1250", "cp1251", "cp1253", "cp1254", "cp1257")
+CODE_PAGE_DIR = ATLASES
 
-def slot_character(index: int) -> str | None:
+
+def slot_character(index: int, encoding: str = SLOT_ENCODING) -> str | None:
     """The character slot `index` holds, or None for a control code or a byte the
-    code page leaves undefined (0x81, 0x8D, 0x8F, 0x90, 0x9D): blank cells. The
-    soft hyphen (0xAD) is a character here: the stock atlases draw it as a hyphen."""
+    code page leaves undefined (0x81, 0x8D, 0x8F, 0x90, 0x9D in Windows-1252): blank cells.
+    The soft hyphen (0xAD) is a character here: the stock atlases draw it as a hyphen."""
     try:
-        character = bytes([index]).decode(SLOT_ENCODING) if index < 256 else None
+        character = bytes([index]).decode(encoding) if index < 256 else None
     except UnicodeDecodeError:
         return None
     if character is None or unicodedata.category(character) == "Cc":
@@ -184,47 +196,167 @@ def polygons(recording, step):
     return out
 
 
+def next_power_of_two(n: int) -> int:
+    p = 1
+    while p < n:
+        p *= 2
+    return p
+
+
+def pixel_boxes(cells, size):
+    """A TXI's cells in the atlas's pixels: left, top, right, bottom (top down)."""
+    return [(round(x0 * size), round((1 - y0) * size), round(x1 * size), round((1 - y1) * size))
+            for x0, y0, x1, y1 in cells]
+
+
+def letters_beyond(numchars: int, cmap) -> list[str]:
+    """The characters some code page puts in a place that the TXI's own places (Windows-1252,
+    `numchars` of them) do not hold, and the font has: the cells added below."""
+    have = {slot_character(c) for c in range(numchars)} - {None}
+    wanted = set()
+    for encoding in (SLOT_ENCODING,) + CODE_PAGES:
+        for c in range(256):
+            ch = slot_character(c, encoding)
+            if ch is not None and ch not in have and ord(ch) in cmap:
+                wanted.add(ch)
+    return sorted(wanted)
+
+
+def added_cells(boxes, numchars, chars, widths, cell_h):
+    """Cells for `chars` ({character: width}) in rows below the TXI's own, as those are laid
+    out: from the left edge, the same gap between cells and between rows. The rows are as
+    wide as the atlas the TXI's cells need (a power of two); when the new rows do not fit
+    below, the atlas doubles and the rows are laid out again at its width. Returns the cells
+    and the atlas's side. The same TXI and font give the same cells, so a second run draws
+    the atlas it wrote."""
+    own = [b for b in boxes[:numchars] if b[2] > b[0] and b[3] > b[1]]
+    gaps = [boxes[c][0] - boxes[c - 1][2] for c in range(1, numchars)
+            if boxes[c][1] == boxes[c - 1][1] and boxes[c][0] > boxes[c - 1][2]]
+    gap = max(set(gaps), key=gaps.count) if gaps else 4
+    tops = sorted({b[1] for b in own})
+    pitch = min(b - a for a, b in zip(tops, tops[1:])) if len(tops) > 1 else cell_h + gap
+    side = next_power_of_two(max(max(b[2] for b in own), max(b[3] for b in own)))
+    while True:
+        x, y, out = 0, tops[-1] + pitch, {}
+        for ch in chars:
+            w = widths[ch]
+            if x + w > side:
+                x, y = 0, y + pitch
+            out[ch] = (x, y, x + w, y + cell_h)
+            x += w + gap
+        if not out or y + cell_h <= side:
+            return out, side
+        side *= 2
+
+
 def render(resref: str, key: str):
-    """The atlas `resref` drawn from KMRP-OriginalHD-<key>.otf: its RGBA pixels and,
-    per rendered cell, how far the new letter's coverage is from the old one's."""
+    """The atlas `resref` drawn from KMRP-OriginalHD-<key>.otf with every letter of every
+    code page (CODE_PAGES): its RGBA pixels, its side, each place's cell in the TXI's own
+    code page (Windows-1252, 256 places), the added cells, and per redrawn Windows-1252
+    cell how far the new letter's coverage is from the old one's."""
     head, cells = read_txi(ATLASES / f"{resref}.txi")
+    # The game's own places only: the TXI this writes has 256, the places past the stock
+    # font's (fnt_console's 127, the 255 of dialogfont32x32 and the Light fonts) being
+    # added cells. Taken as the font's own, a second run laid the added rows out again
+    # below them: the rows moved and fnt_console doubled to 4096 (2026-12-06).
+    stock, _ = read_txi(ORIGINALS / f"kmrfog{FONT_RESREFS.index(resref):02d}.txi")
+    cells = cells[:int(stock["numchars"])]
     old = np.asarray(Image.open(ATLASES / f"{resref}.tga").convert("RGBA"))
     H, W = old.shape[:2]
     letters_old = old[..., :3].astype(np.float64).mean(2) / 255 * (old[..., 3] / 255.0)
     font = TTFont(FONTS / f"KMRP-OriginalHD-{key}.otf")
     cmap, glyphs = font.getBestCmap(), font.getGlyphSet()
+    hmtx, upm = font["hmtx"].metrics, font["head"].unitsPerEm
     cell_h = round(head["fontheight"] * 100)
-    upp = font["head"].unitsPerEm / cell_h              # font units per atlas pixel
+    upp = upm / cell_h                                  # font units per atlas pixel
     baseline = round(stock_baseline(ORIGINALS, resref) * SCALE)
-    letters = letters_old.copy()
+    numchars = len(cells)
+    boxes = pixel_boxes(cells, W)
+    ring = round(OUTLINED.get(resref, 0.0) * SCALE)     # fnt_console's cells are wider by its ring
+    chars = letters_beyond(numchars, cmap)
+    widths = {ch: round(hmtx[cmap[ord(ch)]][0] / upp) + ring for ch in chars}
+    added, side = added_cells(boxes, numchars, chars, widths, cell_h)
+    side = max(side, W)
+    letters = np.zeros((side, side), dtype=np.float64)
+    letters[:H, :W] = letters_old
     cell_images, positions, diffs = [], [], []
-    for c, (x0, y0, x1, y1) in enumerate(cells):
-        l, t, r, b = round(x0 * W), round((1 - y0) * H), round(x1 * W), round((1 - y1) * H)
-        if r <= l or b <= t:
-            continue
-        ch = slot_character(c)
-        g = cmap.get(ord(ch)) if ch not in (None, " ") else None
+
+    def draw(ch, box, compare):
+        l, t, r, b = box
+        g = cmap.get(ord(ch)) if ch not in (None, " ", " ") else None
         if g is not None:
             rp = RecordingPen()
             glyphs[g].draw(rp)
             polys = polygons(rp.value, 0.25 * upp / 10)
             if polys:
                 cov = area.coverage(polys, 0, baseline * upp, r - l, b - t, 1 / upp)
-                was = letters_old[t:b, l:r]
-                ink = (was > 0.02) | (cov > 0.02)
-                if ink.any():
-                    diffs.append((ch, float(np.abs(cov - was)[ink].mean())))
+                if compare:
+                    was = letters_old[t:b, l:r]
+                    ink = (was > 0.02) | (cov > 0.02)
+                    if ink.any():
+                        diffs.append((ch, float(np.abs(cov - was)[ink].mean())))
                 letters[t:b, l:r] = cov
         cell_images.append(Image.fromarray(np.round(letters[t:b, l:r] * 255).astype(np.uint8), "L"))
         positions.append((l, t))
+
+    for c, box in enumerate(boxes):
+        if box[2] > box[0] and box[3] > box[1]:
+            draw(slot_character(c), box, True)
+    for ch, box in added.items():
+        draw(ch, box, False)
     if resref in OUTLINED:
         report = {}
-        rgba = np.asarray(outlined(cell_images, positions, W, OUTLINED[resref] * SCALE, report))
+        rgba = np.asarray(outlined(cell_images, positions, side, OUTLINED[resref] * SCALE, report))
     else:
-        rgba = np.zeros((H, W, 4), dtype=np.uint8)
+        rgba = np.zeros((side, side, 4), dtype=np.uint8)
         rgba[..., :3] = 255
         rgba[..., 3] = np.round(letters * 255).astype(np.uint8)
-    return rgba, diffs
+    # Windows-1252's 256 places: fnt_console's TXI has 127 (ASCII), its other places the
+    # added cells; a control code or undefined byte the blank cell of place 0.
+    blank = boxes[0]
+    own = list(boxes) + [added.get(slot_character(c), blank) for c in range(numchars, 256)]
+    return rgba, side, own, added, diffs
+
+
+def code_page_boxes(own, added, encoding):
+    """The 256 places' cells for a game whose text is in `encoding`: a letter Windows-1252
+    holds in its own cell, any other in its added cell; a control code or undefined byte
+    the blank cell of place 0 (or its Windows-1252 cell, where that is one too)."""
+    where = {}
+    for c in range(256):
+        ch = slot_character(c)
+        if ch is not None:
+            where.setdefault(ch, c)
+    out = []
+    for c in range(256):
+        ch = slot_character(c, encoding)
+        if ch is None:
+            out.append(own[c] if slot_character(c) is None else own[0])
+        elif ch in where:
+            out.append(own[where[ch]])
+        else:
+            out.append(added.get(ch, own[0]))
+    return out
+
+
+def txi_text(original: str, boxes, side: int) -> str:
+    """A TXI with the original's header lines (numchars and texturewidth set to these
+    cells and this atlas) and these cells, in the same format."""
+    lines = original.replace("\r", "").split("\n")
+    up = next(i for i, l in enumerate(lines) if l.split()[:1] == ["upperleftcoords"])
+    out = []
+    for line in lines[:up]:
+        word = line.split()[:1]
+        if word == ["numchars"]:
+            line = f"numchars {len(boxes)}"
+        elif word == ["texturewidth"]:
+            line = f"texturewidth {side / 100:.6f}"
+        out.append(line)
+    out.append(f"upperleftcoords {len(boxes)}")
+    out += [f"{l / side:.6f} {1 - t / side:.6f} 0" for l, t, r, b in boxes]
+    out.append(f"lowerrightcoords {len(boxes)}")
+    out += [f"{r / side:.6f} {1 - b / side:.6f} 0" for l, t, r, b in boxes]
+    return "\n".join(out) + "\n"
 
 
 def main() -> int:
@@ -234,15 +366,22 @@ def main() -> int:
     total = []
     for key, (_, games) in USES.items():
         for resref in (s.strip() for s in games.split(",")):
-            rgba, diffs = render(resref, key)
+            rgba, side, own, added, diffs = render(resref, key)
             mean = float(np.mean([d for _, d in diffs])) if diffs else 0.0
             worst = max(diffs, key=lambda d: d[1]) if diffs else ("-", 0.0)
             total.append(mean)
             print(f"{resref:18} from {key:12} {len(diffs):3} letters, mean change {mean * 100:5.2f}% "
-                  f"(most: {worst[0]!r} {worst[1] * 100:.1f}%)")
-            if not args.check:
-                h, w = rgba.shape[:2]
-                write_tga(ATLASES / f"{resref}.tga", w, h, rgba.tobytes())
+                  f"(most: {worst[0]!r} {worst[1] * 100:.1f}%); {len(added)} added, atlas {side}")
+            if args.check:
+                continue
+            original = (ATLASES / f"{resref}.txi").read_text(encoding="latin-1")
+            write_tga(ATLASES / f"{resref}.tga", side, side, rgba.tobytes())
+            (ATLASES / f"{resref}.txi").write_bytes(txi_text(original, own, side).encode("latin-1"))
+            for encoding in CODE_PAGES:
+                folder = CODE_PAGE_DIR / encoding
+                folder.mkdir(exist_ok=True)
+                boxes = code_page_boxes(own, added, encoding)
+                (folder / f"{resref}.txi").write_bytes(txi_text(original, boxes, side).encode("latin-1"))
     print(f"{len(total)} atlases, mean change {np.mean(total) * 100:.2f}%" + ("" if args.check else ", written"))
     return 0
 

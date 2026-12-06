@@ -3,13 +3,13 @@ filter 0
 compresstexture 0
 downsamplemax 0
 downsamplemin 0
-numchars 255
+numchars 256
 fontheight 1.920000
 baselineheight 1.260000
 texturewidth 40.960000
 spacingR 0.000000
 spacingB 0.000000
-upperleftcoords 255
+upperleftcoords 256
 0.000000 1.000000 0
 0.022949 1.000000 0
 0.045898 1.000000 0
@@ -265,7 +265,8 @@ upperleftcoords 255
 0.660889 0.665039 0
 0.693848 0.665039 0
 0.729980 0.665039 0
-lowerrightcoords 255
+0.000000 0.617188 0
+lowerrightcoords 256
 0.021973 0.953125 0
 0.044922 0.953125 0
 0.067871 0.953125 0
@@ -521,3 +522,4 @@ lowerrightcoords 255
 0.692871 0.618164 0
 0.729004 0.618164 0
 0.764893 0.618164 0
+0.030762 0.570312 0

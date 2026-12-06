@@ -71,10 +71,19 @@ def main():
     for i,name in enumerate(FONT_RESREFS):
         head,widths=metrics((original/f'kmrfog{i:02d}.txi').read_text())
         hd,hdw=metrics(bank.hd_original(name,'.txi').read_text())
-        assert hd['numchars']==head['numchars'],name
+        # Every place the original has; since issue 122 (2026-12-06) HD Original has all 256,
+        # where the original dialogfont32x32 and Light fonts stop at 255 and the HUD font at 127.
+        assert hd['numchars']>=head['numchars'],name
         for key in ('fontheight','baselineheight'):
             assert abs(hd[key]-head[key]*6)<0.011,(name,key,hd[key],head[key])
-        wrong=[chr(c) for c in range(0x20,0x7F) if hdw[c]!=widths[c]*6]
+        # One exception: the original's fnt_d16x16 and fnt_d10x10b give ] (and the ‹ and ‘
+        # above ASCII) a 32 px cell, the mark at its left and the rest empty, a slip in the
+        # game's atlas (fnt_d16x16b has 6 px); HD Original gives ] the width of [ since
+        # 2026-12-06, so a ] is not followed by a gap of a whole wide cell.
+        narrowed={0x5D:0x5B} if name in ('fnt_d16x16','fnt_d10x10b') else {}
+        for c,partner in narrowed.items():
+            assert widths[c]==32 and hdw[c]==hdw[partner],(name,chr(c),widths[c],hdw[c],hdw[partner])
+        wrong=[chr(c) for c in range(0x20,0x7F) if c not in narrowed and hdw[c]!=widths[c]*6]
         assert not wrong,(name,''.join(wrong))
     originals=0
     for resource in read_erf(ROOT/'build-inputs/swpc_tex_gui.erf'):

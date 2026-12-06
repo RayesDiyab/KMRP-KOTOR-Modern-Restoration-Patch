@@ -66,21 +66,23 @@ import build_original_fonts
 import kmrp_pack
 # The font sizes and HD Original's files; build_native_assets.hd_original and
 # .shared_font_txi are still read through this module by the tests.
-from hd_font_sizes import make_hd_original, hd_original, shared_font_txi
+from hd_font_sizes import make_hd_original, hd_original, shared_font_txi, hd_original_code_page, CODE_PAGE_PREFIX
 from build_scaled_fonts import FONT_RESREFS
 
 ROOT = Path(__file__).resolve().parents[1]
 # The art pack (tools/kmrp_pack.py), which the installer writes beside the module.
 PACK = 'kmrp-assets.pack'
 # build_native_runtime.cmd makes the pack again when this differs from the
-# font-style-assets.version it wrote: 11 the old HD font's TXI files left out too,
+# font-style-assets.version it wrote: 12 HD Original's atlases with every letter of
+# Windows-1250, 1251, 1253, 1254 and 1257 and those code pages' TXI files, kmrf50xx.txi and so on
+# (issue 122, 2026-12-06), 11 the old HD font's TXI files left out too,
 # every style's size reference now a table (hd_font_sizes.py, 2026-12-06), 10 the seven HUD files the game never loads left
 # out (UNLOADED_HUD, 2026-12-05), 9 the old HD font's atlases left out, its TXI
 # files kept as the size reference (2026-10-31), 8 the sets without Live Adaptive Layout's screens
 # (2026-10-30), 7 HD Original's atlases drawn from the KMRP Original HD
 # fonts (fonts/otf, 2026-10-22), 6 the round o in HD Original's body and light fonts
 # (2026-10-21), 5 the pack (2026-10-19), 4 the last bank.
-ASSETS_VERSION = 11
+ASSETS_VERSION = 12
 # What the bank, KNAST002, used until 2026-10-19 (still the controller patch's,
 # tools/build_controller_assets.py): the Windows Compression API's XPRESS with Huffman.
 MAGIC = b'KNAST002'
@@ -245,6 +247,10 @@ def build(resources, out, helper=None, every_object=False):
                 for extension in ('.tga', '.txi'):
                     sources = [('kmrfog', original_fonts / f'kmrfog{index:02d}{extension}'),
                                ('kmrfho', hd_original(name, extension))]
+                    if extension == '.txi':
+                        # The other code pages' TXI files for the same atlas (issue 122).
+                        sources += [(prefix, hd_original_code_page(name, encoding))
+                                    for encoding, prefix in CODE_PAGE_PREFIX.items()]
                     for prefix, path in sources:
                         data = path.read_bytes()
                         digest = hashlib.sha256(data).digest()

@@ -67,6 +67,24 @@ def hd_original(name, extension):
     return path
 
 
+# HD Original's TXI for a game whose text is in another code page than Windows-1252 (issue
+# 122, 2026-12-06): the same atlas, its 256 places pointed at the code page's letters
+# (tools/build_hd_original_atlases.py writes assets/hd-original-fonts/cpNNNN). In the art
+# pack under these prefixes, kmrf50xx.txi and so on (kmrf, as every font of the pack is named,
+# so the module and kmrp_pack treat them as fonts); the module picks one by the game's code page
+# (K1RuntimeAssets.cpp, kCodePageFonts and GameCodePage), the atlas staying kmrfhoxx.tga.
+CODE_PAGE_PREFIX = {'cp1250': 'kmrf50', 'cp1251': 'kmrf51', 'cp1253': 'kmrf53',
+                    'cp1254': 'kmrf54', 'cp1257': 'kmrf57'}
+
+
+def hd_original_code_page(name, encoding):
+    """HD Original's TXI for `name` in `encoding`. fnt_galahad14 is the game's own letters
+    (MADE_AT_BUILD), which hold Windows-1252 alone: its TXI is the same in every code page."""
+    if name in MADE_AT_BUILD:
+        return hd_original(name, '.txi')
+    return ROOT / 'assets/hd-original-fonts' / encoding / (name + '.txi')
+
+
 def fontheight(text):
     return float(re.search(r'(?im)^fontheight\s+([\d.]+)', text)[1])
 

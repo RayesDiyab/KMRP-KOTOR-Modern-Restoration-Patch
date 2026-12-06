@@ -69,7 +69,7 @@ struct FontFixture {
 bool CloseEnough(float a,float b) {return std::fabs(a-b)<=(std::max)(1e-6f,std::fabs(b)*2e-6f);}
 
 // OverrideFontFitted (2026-11-08) on the fixture Test-OverrideFontMetrics.py puts in the
-// Override folder beside this program: dialogfont10x10 a KMRP HD atlas (1024 square,
+// Override folder beside this program: dialogfont10x10 a KMRP HD atlas (square, 2048 since issue 122,
 // fontheight 0.6, as the KMRP Font Converter writes), fnt_console the same with a .tpc,
 // dialogfont12x16 a .tga without .txi, dialogfont16x16 a 24-bit .tga, fnt_credits none.
 std::string Text(const std::wstring& path) {std::vector<unsigned char> b;assert(Read(path,b));return std::string(b.begin(),b.end());}
@@ -94,12 +94,14 @@ void TestOverrideFit() {
     assert(OverrideFontFitted(0,0.24f,txi,tga));                 // factor 0.4
     std::vector<unsigned char> in,out;assert(Read(source+L".tga",in)&&Read(tga,out));
     assert(out[2]==2 && out[16]==32 && out[17]==in[17]);
-    assert((out[12]|(out[13]<<8))==410 && (out[14]|(out[15]<<8))==410);
+    const int side=in[12]|(in[13]<<8),fitted=static_cast<int>(std::lround(side*0.4));
+    assert((in[14]|(in[15]<<8))==side);
+    assert((out[12]|(out[13]<<8))==fitted && (out[14]|(out[15]<<8))==fitted);
     // Coverage kept: each new texel the area average of the old ones it covers.
     const double kept=static_cast<double>(AlphaSum(out))/(AlphaSum(in)*0.4*0.4);
     assert(kept>0.99 && kept<1.01);
     const std::string before=Text(source+L".txi"),after=Text(txi);
-    assert(std::fabs(Field(after,"fontheight")-0.24)<1e-6 && std::fabs(Field(after,"texturewidth")-4.10)<1e-6);
+    assert(std::fabs(Field(after,"fontheight")-0.24)<1e-6 && std::fabs(Field(after,"texturewidth")-fitted/100.0)<1e-6);
     assert(std::fabs(Field(after,"baselineheight")-Field(before,"baselineheight")*0.4)<1e-5);
     assert(before.substr(before.find("upperleftcoords"))==after.substr(after.find("upperleftcoords")));   // UVs untouched
     // Made once: a second call finds the same copy and writes nothing.
@@ -121,7 +123,7 @@ void TestOverrideFit() {
     assert(!OverrideFontFitted(4,0.24f,txi2,tga2));   // dialogfont16x16
     assert(!OverrideFontFitted(9,0.24f,txi2,tga2));   // fnt_credits
     assert(OverrideFontSet()!=set);   // a changed file is a new set: Modded Font is chosen again
-    std::cout<<"PASS: Override font fitted to its size (1024 to 410, coverage "<<kept<<"), UVs and the mod's files untouched, made once, a new copy for a new size or file; .tpc, no .txi, 24-bit, not larger and absent left to Override; Override's font names listed, the pairs KMRP can show, a new set number for a changed file.\n";
+    std::cout<<"PASS: Override font fitted to its size (0.4 of its side, coverage "<<kept<<"), UVs and the mod's files untouched, made once, a new copy for a new size or file; .tpc, no .txi, 24-bit, not larger and absent left to Override; Override's font names listed, the pairs KMRP can show, a new set number for a changed file.\n";
 }
 
 // A header that claims 32768 x 32768 at 32 bits: 2^32 bytes of pixels, which a 32-bit size_t
