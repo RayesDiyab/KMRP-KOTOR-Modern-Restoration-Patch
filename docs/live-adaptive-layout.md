@@ -14,10 +14,11 @@ plan, every picture drawn at the size it is shown, is
 of the 85 layout files has its status and none is pending: 73 laid out here, 3 placed at
 run time by other code (the HUD's table, the status summary's), 8 never loaded, 1 KMRP's
 own. Seen in the Steam game at 3440x1440 batch by batch. Still open: the Mac does not call
-it yet ([handoff item 102](macos-handoff-1.5-to-1.6.md)), and the 66 sets still carry their
-copies of these files (section 7).
+it yet ([handoff item 102](macos-handoff-1.5-to-1.6.md)). Since 2026-10-30 the 66 sets
+carry no copy of these screens, so the Windows module ships no menu screen's layout at all
+(section 3, "The sets hold none of these").
 
-KMRP ships each screen's layout made at build time for each of 66 sizes. A GUI mod's
+Until 2026-10-28 KMRP shipped each screen's layout made at build time for each of 66 sizes. A GUI mod's
 `.gui` in `Override` took the place of KMRP's whole file, laid out for 640x480, so the
 screen was drawn small in a corner of a large display, or not at all where KMRP's art
 expects its own extents. Live Adaptive Layout (the maintainer's name, 2026-10-27) lays out
@@ -26,7 +27,7 @@ the size's set is made ready. Since 2026-10-28 it does that for 44 screens: the 
 screens (`e237578`), then Inventory, Equipment and Character (`8ddb433`), then the 30 that
 KMRP's build gives no step of its own (character creation, saving and loading, Messages,
 Quest Items, the Galaxy Map, Pazaak, the workbench, the HUD's base file `maininterface`, and
-the screens with nothing to fit); the rest still come from the sets (section 7).
+the screens with nothing to fit); the rest still came from the sets then (section 7).
 Class selection (`classsel.gui`) joins them on 2026-10-29, followed by Abilities
 (`abilities.gui`) and the menu tab strip (`top.gui`), then Gameplay and Feedback
 Options (`optgameplay.gui`, `optfeedback.gui`), making 49 screens. On 2026-10-30 the
@@ -816,8 +817,11 @@ controller patch changes only the three with the R3 cue, the same cue under the 
   `startscreen.gui`. The Journal's and Script Selection's Close and neighbour buttons
   (`tools/menu_bottom_row.py`) need no step of their own: gold's ratio places them where
   the set has them.
-- The sets keep their copies of the 58 files; removing them from the bank is a size change
-  for later.
+- *Done 2026-10-30:* the sets no longer keep copies of the screens laid out here; the art
+  pack's index names none of the 73 (section 3, "The sets hold none of these"). Measured on
+  the build of 2026-12-05: each size's group in `kmrp-assets.pack` names 11 files, the nine
+  HUD files (`mi8x6`, `mipc*`), `kmrplayout.gui` and `kmrp_prompts.txt`, and no other
+  `.gui`.
 - The Mac does not call `KmrpLiveLayout` yet ([handoff item 102](macos-handoff-1.5-to-1.6.md)).
 - No byte of the executable.
 

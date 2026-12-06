@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Audit every shipped GUI and native blend. argv[1] is the resources directory."""
+"""Audit the GUI layouts as Windows loads them, and the native blend. argv[1] is the resources
+directory. The 73 screens Live Adaptive Layout makes at run time are measured as the layout
+helper writes them from the game's own file (Windows ships no copy of them since 2026-10-30);
+the rest (the HUD's files, KMRP's Controller Layout screen) as the sets hold them."""
 from __future__ import annotations
 import argparse
 import contextlib

@@ -19,7 +19,10 @@ again when the resolution is changed in the game
 ([Windows engine source](windows-engine-source.md),
 [KPM edition](kpm-edition.md)). Since 2026-10-07 the game offers every size the
 connected display reports, and a size with no built set gets one blended from the
-sets around it. `--apply` still writes the executable described below, as an
+sets around it. Since 2026-10-30 the sets hold no menu screen's layout: the module lays
+those 73 screens out at run time from the game's own file or a mod's
+([Live Adaptive Layout](live-adaptive-layout.md)), and a set keeps only the HUD's files and
+KMRP's Controller Layout screen. `--apply` still writes the executable described below, as an
 offline reference; "selected" and "chosen" below mean the size given to `--apply`
 or the size the game runs at. The paragraph that follows is the standalone
 installer's, kept as written.

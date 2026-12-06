@@ -118,7 +118,9 @@ See docs/kpm-edition.md.
   and verification scripts.
 - `assets/override-3440x1440/` is the hand-tuned gold GUI/art source.
 - `third_party/Included/kotor-high-resolution-menus-1.5/` supplies upstream
-  per-resolution GUI layouts.
+  per-resolution GUI layouts, a build input: Live Adaptive Layout's rules are
+  measured from them and gold. KMRP ships no menu screen's layout since
+  2026-10-30; the module lays the screens out at run time.
 - `build-inputs/` holds ignored, user-supplied game inputs.
 - `build/` and `dist/` are ignored generated outputs.
 - `docs/` holds design/build references; `reverse-engineering/` holds engine lab

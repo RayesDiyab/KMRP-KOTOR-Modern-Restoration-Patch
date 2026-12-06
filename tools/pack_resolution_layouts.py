@@ -3,11 +3,16 @@
 
     python tools/pack_resolution_layouts.py <resource dir> <output zip>
 
-The installer embedded all 49 `gui-<W>x<H>.zip` archives, 121.0 MB, and installs
-one. Most of their files are the same bytes at several resolutions: a prompt badge
-is drawn for its button's size, and many buttons are the same size at many
-resolutions. On 2026-09-25 the archives held 20,580 prompt textures, of which
+Until 2026-09-25 the installer embedded all 49 `gui-<W>x<H>.zip` archives, 121.0 MB,
+and installed one. Most of their files are the same bytes at several resolutions: a
+prompt badge is drawn for its button's size, and many buttons are the same size at
+many resolutions. On 2026-09-25 the archives held 20,580 prompt textures, of which
 6,852 differed.
+
+Nothing on Windows ships this pool any more: since 2026-10-04 the installer writes no
+Override file and carries no layout, and since 2026-10-30 the module's art pack holds
+none of the menu screens Live Adaptive Layout makes at run time. build_kmrp.ps1 still
+builds it, for the --derive-gui tooling and the macOS build.
 
 The pool is one zip:
 
@@ -16,9 +21,9 @@ The pool is one zip:
     objects/<object>    each distinct file once, named by the first 16 hex digits
                         of its SHA-256, upper case
 
-The installer (`GuiPool` in src/patcher/KmrpPatcher.cs) reads one index and
-installs the objects it names under their Override names. It checks every file it
-writes against its object name.
+A reader takes one index and writes the objects it names under their Override names,
+checking every file against its object name, as the Windows installer's `GuiPool` did
+until 2026-10-04.
 
 The per-resolution archives stay in the build: the regression checks read them.
 So this verifies the pool before it returns. Every resolution rebuilt from the

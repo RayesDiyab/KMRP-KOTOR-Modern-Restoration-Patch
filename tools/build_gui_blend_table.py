@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""Pack the finished GUI sets into a table the installers blend any resolution from.
+"""Pack the finished GUI sets into a table any resolution is blended from (Mac installer, Windows module).
 
-KMRP's installers install the built `gui-<W>x<H>.zip` for a listed resolution. For a
-size the build has no set for, they derive one -- the Mac's with macos/tools/kmrp-guiblend.c,
-Windows' with src/patcher/GuiBlend.cs, which match byte for byte -- by blending the
-finished sets around it, the same weighted blend
+For a size the build has no set for, a set is derived by blending the finished sets around
+it: macos/tools/kmrp-guiblend.c does it (the Mac installer runs it, the Windows module links
+it), and src/patcher/GuiBlend.cs, its C# reference, matches it byte for byte.
+It is the same weighted blend
 tools/derive_resolution_gui_set.py uses on upstream: the two aspect-ratio families on
-either side, each at the two heights around the target, rounded once. KMRP's layout logic
-stays in one place, the build; the installer only interpolates numbers the build made.
+either side, each at the two heights around the target, rounded once. On Windows the
+installer writes no set since 2026-10-04 (it uses this table only to decide which sizes
+it accepts), and since 2026-10-30 the module deletes what the blend makes of the menu
+screens Live Adaptive Layout lays out at run time, so only the HUD's files and KMRP's own
+screen come from it there.
 
 That is possible because a finished .gui has the same bytes at every resolution except
 the numeric fields held inline in its GFF field entries (checked here for every file and

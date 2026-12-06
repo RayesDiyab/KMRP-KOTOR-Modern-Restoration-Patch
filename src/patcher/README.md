@@ -15,7 +15,8 @@ draws for them. Since 2026-10-04 that is done by KMRP's patch module while the g
 runs, with `macos/tools/kmrp-guiblend.c` compiled into it; `GuiBlend.cs` is its C#
 reference and decides which sizes the installer accepts. The installer contains
 `KMRP.kpatch`, whose module holds the engine recipe, the shared interface artwork and
-every GUI set, and since 2026-10-05 the controller patch, `KOTOR 1 Native Controller
+each resolution's HUD files (no menu screen's layout since 2026-10-30: it lays the
+menus out at run time), and since 2026-10-05 the controller patch, `KOTOR 1 Native Controller
 Mod + Xbox HUD.kpatch`, so no companion folders need to be shipped.
 
 The patcher accepts Steam's, GOG's and the editable 1.03 `swkotor.exe` (`GameExecutable`
@@ -53,11 +54,14 @@ The shared artwork is generated from the repository snapshot:
 assets\override-3440x1440
 ```
 
-The per-resolution GUI layouts come from the preserved KOTOR High Resolution
-Menus source package, with the exact final 3440 × 1440 GUI collection used for
-that gold selection. Since 2026-10-04 they are carried inside the patch's module
-and nothing is written to the game's `Override` directory; the game reads them from
-the module's own folder. **Restore Original** still restores the files an older
+The 3440 × 1440 layouts in that folder come from the preserved KOTOR High Resolution
+Menus source package, with the exact final GUI collection used for that gold
+selection. They are a build input: Live Adaptive Layout's rules are measured against
+them, and the HUD's layout files are made from them. The installer ships no layout and
+writes nothing to the game's `Override` directory (since 2026-10-04); the module lays
+the menu screens out as the game runs, from the game's own file or a mod's (since
+2026-10-30 for all 73 of them, [live-adaptive-layout.md](../../docs/live-adaptive-layout.md)).
+**Restore Original** still restores the files an older
 KMRP replaced in `Override` and removes the ones it introduced, from that install's
 manifest.
 

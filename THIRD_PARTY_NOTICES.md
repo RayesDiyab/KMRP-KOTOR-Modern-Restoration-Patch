@@ -454,7 +454,10 @@ artwork must be CC0 or compatibly licensed for redistribution.
 
 ## KOTOR High Resolution Menus
 
-The per-resolution GUI layouts are derived from **KOTOR High Resolution Menus 1.5** by ndix UR:
+KMRP's 3440x1440 reference layouts, the rules Live Adaptive Layout measures from them and from
+upstream's sets, and the HUD's layout files the module carries are derived from **KOTOR High
+Resolution Menus 1.5** by ndix UR. Since 2026-10-30 KMRP ships no menu screen's layout; the
+module lays each out at run time from the game's own file or a mod's:
 
 https://deadlystream.com/files/file/1159-kotor-high-resolution-menus/
 
@@ -462,7 +465,7 @@ The upstream package includes the GNU General Public License version 3. A copy i
 
 `third_party/Included/kotor-high-resolution-menus-1.5/LICENSE.txt`
 
-The original archive and generation scripts are retained in the project so the bundled layouts can be reproduced and audited.
+The original archive and generation scripts are retained in the project so the derived layouts and rules can be reproduced and audited.
 
 ## HD menus and UI assets
 

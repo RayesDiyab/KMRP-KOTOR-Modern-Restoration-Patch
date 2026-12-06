@@ -79,8 +79,8 @@ because its manifest recorded every Override file it replaced.)
 2. Install K1 Community Patch, K1 Restoration, and other content mods before or
    after KMRP.
 3. Do **not** install UniWS, KOTOR High Resolution Menus, or a separate 4 GB
-   patch. KMRP supplies the resolution changes, matching GUI sets, and LAA flag
-   itself. An already-LAA editable or GOG executable is harmless and supported.
+   patch. KMRP supplies the resolution changes, menus laid out for the size as the
+   game runs (Live Adaptive Layout), and the LAA flag itself. An already-LAA editable or GOG executable is harmless and supported.
 4. Run KMRP against the real game directory.
 5. If another tool must modify `swkotor.exe` afterward, put back the exact bytes
    KMRP left (the incoming file, with the 4 GB flag on the editable and GOG

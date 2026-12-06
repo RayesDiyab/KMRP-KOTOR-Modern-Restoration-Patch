@@ -18,8 +18,9 @@ launcher and does not claim full hardware or gameplay coverage.
 **What that test did not cover (added 2026-10-08).** The installer tested on
 2026-10-01 (`7C8CB153…`) installed four patches, a data file and about 1,850
 `Override` files. The installer built since 2026-10-04 installs none of those:
-KMRP's module carries every resolution's files and unpacks the set in use to a
-folder under the user's temporary folder, the controller is a second patch since
+KMRP's module carries what each resolution needs and unpacks the set in use to a
+folder under the user's temporary folder (since 2026-10-30 it ships no menu screen's
+layout and lays the menus out at run time), the controller is a second patch since
 2026-10-05, and since 2026-10-07 the game lists the sizes the display reports.
 **None of that has been run under Proton**: the records below, including every
 count of Override files and "KMRP's four components", describe the 2026-10-01

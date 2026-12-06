@@ -4,9 +4,10 @@
     python tools/build_live_layout.py            write macos/tools/kmrp-livelayout-table.h
     python tools/build_live_layout.py --check    stop if that file is not what this makes
 
-KMRP's per-size layouts are High Resolution Menus' hand-made sets with KMRP's
-corrections on top, made at build time. A GUI mod's file in Override takes the place of
-KMRP's whole file, laid out for 640x480, so the screen is drawn small in a corner. Live
+Until 2026-10-28 KMRP's per-size layouts were High Resolution Menus' hand-made sets with
+KMRP's corrections on top, made at build time, and a GUI mod's file in Override took the
+place of KMRP's whole file, laid out for 640x480, so the screen was drawn small in a corner.
+Since 2026-10-30 the Windows module ships no layout of the screens listed here at all. Live
 Adaptive Layout (the maintainer's name, 2026-10-27) lays out whichever file the game would
 load, the game's own or a mod's, for the size in use, at run time: KmrpLiveLayout in
 macos/tools/kmrp-guiadapt.c, shared by the Windows module and the Mac. This script makes the

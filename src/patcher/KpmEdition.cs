@@ -139,7 +139,8 @@ namespace Kmrp
         // file name and patch id. With it, the README that explains it
         // (Kmrp.kpatch.readme) and KPM's licence (Kmrp.engine.license). The patch is one
         // since 2026-10-04: the module carries every resolution's files (since 2026-10-19
-        // the art pack beside it does, PackName), the controller
+        // the art pack beside it does, PackName; since 2026-10-30 no menu screen's
+        // layout, which the module makes at run time), the controller
         // and SDL, and controller support and map notes are its options.
         // Until then there were four, KMRP with KMRP Controller, KMRP Movies and KMRP Map
         // Notes beside it; their names are still accepted in an older install's records
@@ -868,8 +869,8 @@ namespace Kmrp
             SafeReport(report, "Game version: " + exe.Name + ".");
 
             // Nothing is built for the resolution: the patch's module carries the engine
-            // changes and every resolution's files, and applies the size the game is
-            // running at. The size given here is only where swkotor.ini starts the game.
+            // changes and what every resolution needs, applies the size the game is
+            // running at and lays the menus out for it. The size given here is only where swkotor.ini starts the game.
             string folder = FolderOf(targetPath);
             if (upgrading)
                 IniOperations.KeepChosenSize(targetPath, ref width, ref height, report);

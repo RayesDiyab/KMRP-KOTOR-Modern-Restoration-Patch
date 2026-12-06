@@ -9,9 +9,9 @@
 Vanilla KOTOR draws its interface at a fixed pixel size. On a modern display the
 menus still work, but the text is tiny, list rows overlap once anything is
 enlarged, and several layouts were only ever authored for 640×480. KMRP fixes
-that in the engine itself rather than by swapping artwork: 66 resolutions built in,
-from 800×600 to 15360×8640, and any other size from 4:3 to 32:9 made when the game
-runs at it. The resolution is chosen in the game, with no reinstall.
+that in the engine itself rather than by swapping artwork: the menus are laid out
+for the size as the game runs, at the 66 resolutions built in, from 800×600 to
+15360×8640, and at any other size from 4:3 to 32:9. The resolution is chosen in the game, with no reinstall.
 
 [Features](#features) · [Install](#install) · [What it fixes](#what-it-fixes) · [How it works](#how-it-works) · [Build from source](#build-from-source) · [Documentation](#documentation) · [Media coverage](#community-and-media-coverage) · [Licence](#licence-and-attribution)
 
@@ -460,7 +460,7 @@ the [Linux, Proton, and Steam Deck guide](docs/linux-proton-steam-deck.md).
 | Where | What |
 | --- | --- |
 | Beside `swkotor.exe` | KOTOR Patch Manager's runtime, laid out as KPM's own proxy deployment: KPM's `binkw32.dll` proxy in place of the game's (renamed `binkw32Hooked.dll`), `KotorPatcher.dll` and `patch_config.toml`. |
-| `patches\` | `kmrp.dll`, KMRP's module, with the engine changes and every resolution's interface files; `kmrp-controller.dll` while Native Controller Support is on; `high-fps-fixes.dll` while High FPS Fix is on; and `k1-modern-driver-compatibility.dll` while Modern Driver Compatibility is on (except on Windows 7 and 8). |
+| `patches\` | `kmrp.dll`, KMRP's module, with the engine changes, the interface artwork and each resolution's HUD files (the menus are laid out as the game runs); `kmrp-controller.dll` while Native Controller Support is on; `high-fps-fixes.dll` while High FPS Fix is on; and `k1-modern-driver-compatibility.dll` while Modern Driver Compatibility is on (except on Windows 7 and 8). |
 | `configs\` | `kmrp.ini` and `kmrp-controller.ini`, the options the patches were installed with. |
 | `KMRP\` | KMRP's own files, in one folder since 2026-10-20 (until then loose beside the game; patching again moves them): `controller.ini`, the rumble, HUD style and button layout, yours to edit and written only when it is not there; `logs\`, the installer's `install.log` and the game's diagnostic logs; `backups\`, the verified copy of `swkotor.ini`; the manifests Restore Original works from; and KOTOR Patch Manager's licence. |
 | `swkotor.ini` | The starting resolution, and the game's own frame-rate lines: `AllowHighMonitorFrequency` and `RefreshRate` (the display's highest with High FPS Fix; 60 without it, with `V-Sync=1`). Its prior contents are kept in a verified backup, `KMRP\backups\swkotor.ini`. |
@@ -607,17 +607,20 @@ The whole 1.5 set, with the cover, is the release's press kit:
 
 ## How it works
 
-KMRP builds its engine fixes from tracked source and ships them, with every
-resolution's interface resources, inside one module.
+KMRP builds its engine fixes from tracked source and ships them, with its artwork
+and fonts, inside one module. It ships no menu layout: the menus are laid out as the
+game runs (Live Adaptive Layout, below). The only layout files it carries are the
+HUD's, whose controls the module places itself, and its own Controller Layout screen.
 
 ```text
  source patch sites + x86 assembly builders
      -> Windows engine template --------------------.
- override-common.zip + resolution layouts -> bank --+-> kmrp-native.dll -> KMRP.kpatch
+ override-common.zip + the HUD's files -> bank -----+-> kmrp-native.dll -> KMRP.kpatch
  game starts -> KPM proxy/runtime -> patches\kmrp.dll
      -> verifies original instructions -> applies fixes in memory for the size in use
      -> unpacks that size's files to a private cache the game reads
-     -> a resolution change in the game: both again, for the new size
+     -> lays out each menu for that size from the game's file or a mod's
+     -> a resolution change in the game: all three again, for the new size
 ```
 
 The Windows build uses [`tools/build_windows_engine.py`](tools/build_windows_engine.py)
@@ -635,18 +638,19 @@ installation, and backup/restore ownership remains unchanged. On the editable
 executable the installer still manages the existing 4 GB header flag; Steam's
 executable stays unchanged.
 
-**Each interface file is stored once.** Most of the 66 resolutions' files are
-the same bytes at several resolutions, so the module embeds them as one bank
-of distinct files, compressed, with an index per resolution, and unpacks the set
-of the size in use. The bank also leaves out every file the module can write itself, exactly, from
-its blend table (most layouts and badges of most sizes), and checks each file it
-writes against the set's index. The installer carries the module once, inside
+**Each interface file is stored once.** The module embeds its files as one bank
+of distinct files, compressed, with an index per resolution, and unpacks what the
+size in use needs. Since 2026-10-30 a resolution's index names only the HUD's layout
+files, KMRP's Controller Layout screen and one text file; the 73 menu screens of Live
+Adaptive Layout are in no index, because the module lays them out itself. The bank
+also leaves out every file the module can write itself, exactly, from its blend
+table, and checks each file it writes against the size's index. The installer carries the module once, inside
 `KMRP.kpatch`, and the controller patch beside it, and is about 140 MB.
 
 **One scaling rule, everywhere.** Font metrics, list rows, icon sizes and popup
 geometry all scale by `max(1.0, height / 720)` -- 1.00× at 720p, 1.50× at 1080p,
-2.00× at 1440p, 3.00× at 2160p. The `.gui` files and the executable constants
-are generated from that same rule so they cannot drift apart.
+2.00× at 1440p, 3.00× at 2160p. Live Adaptive Layout's rules and the executable
+constants follow that same rule, so they cannot drift apart.
 
 **Fonts are rendered, not shipped.** All 18 atlases are rasterised from vector
 outlines at build time, once per resolution at that resolution's own scale, so
@@ -805,7 +809,8 @@ than eyeballing, and recording what was disproved alongside what worked.
 assets/               Build inputs
   branding/           Logo, favicon, and the patcher's UI icons
   fonts/  hd-fonts/   Font sources and the rendered atlases
-  override-*/         GUI layouts and artwork the patch's module carries
+  override-*/         Artwork the patch's module carries, and the 3440x1440 layouts
+                      the build measures Live Adaptive Layout's rules and the HUD from
 docs/                 Build and design documentation
 reverse-engineering/  Engine analysis, one document per subsystem
   patch-records/      Machine-readable descriptions of confirmed patches
@@ -855,9 +860,9 @@ What has changed since each was made is under [Features](#features).
 ## Licence and attribution
 
 KMRP is distributed under the **GNU General Public License v3.0** -- see
-[LICENSE](LICENSE). The per-resolution GUI layouts derive from *KOTOR High
-Resolution Menus 1.5* by **ndix UR**, which is GPL-3.0, and that licence carries
-forward.
+[LICENSE](LICENSE). Live Adaptive Layout's rules, the 3440x1440 layouts they are
+measured against and the HUD's layout files derive from *KOTOR High Resolution
+Menus 1.5* by **ndix UR**, which is GPL-3.0, and that licence carries forward.
 
 It also redistributes, with permission: **K1 Modern Driver Compatibility** by
 **Synchro** (MPL-2.0), the map-note correction table from **K1 Area Map Fixes** by

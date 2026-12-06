@@ -247,9 +247,11 @@ namespace Kmrp
         internal readonly int OverlayWidth;
         internal readonly int CenteringWidth;
         internal readonly int CenteringHeight;
-        /// <summary>The listed set whose files install: this size's own, or for a size
-        /// the build has no set for, the nearest one (ResolutionCatalog.Nearest), whose
-        /// fonts and art install and whose .gui files GuiBlend replaces.</summary>
+        /// <summary>The listed set for this size: its own, or for a size the build has no
+        /// set for, the nearest one (ResolutionCatalog.Nearest). Until 2026-10-04 that set's
+        /// fonts and art installed, with .gui files GuiBlend made; since then the installer
+        /// installs no set's files and writes no .gui: the module carries what a size needs
+        /// and lays the menus out at run time (docs/live-adaptive-layout.md).</summary>
         internal readonly string SetKey;
         private readonly string displayName;
 
@@ -384,10 +386,10 @@ namespace Kmrp
             return Derived("Custom", width, height, listed);
         }
 
-        /// <summary>A size the catalogue does not list, installed as the Mac installer
-        /// installs one (macos/kmrp-mac.sh): the nearest listed set's fonts and art, and
-        /// .gui files GuiBlend blends from the finished sets around it. Throws when those
-        /// sets do not reach it.</summary>
+        /// <summary>A size the catalogue does not list, with the nearest listed set as its
+        /// set. Accepted only where GuiBlend's table, made from the finished sets around it,
+        /// reaches it, as the module accepts a size (KmrpRuntimeAssetsCovers). Throws when
+        /// those sets do not reach it.</summary>
         internal static ResolutionChoice Derived(string category, int width, int height, List<ResolutionChoice> listed)
         {
             if (!GuiBlend.Shared().Covers(width, height))

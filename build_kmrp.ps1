@@ -334,13 +334,14 @@ if (-not $ReuseResources -and -not $resourcesCurrent) {
 }
 
 # ---------------------------------------------------------------- 4. layout pool
-# The installer embeds one pool in place of the 66 resolution archives. They
-# share most of their files -- a prompt badge is drawn for its button's size, and
-# many buttons are the same size at many resolutions -- so the archives were
-# 118 MB and their distinct files 58 MB. The archives stay in the resource folder,
-# because the regression checks read them, and the packer stops the build unless
-# every resolution rebuilt from the pool matches its archive. Runs with
-# -ReuseResources as well, so the pool always matches the archives beside it.
+# One pool of the 66 resolution archives' distinct files. Nothing ships it: since
+# 2026-10-04 the installer carries no layout, and since 2026-10-30 the module's art
+# pack holds none of the menu screens Live Adaptive Layout makes at run time
+# (tools/build_native_assets.py, LIVE_LAYOUTS). It is built for the --derive-gui
+# tooling and the macOS build. The archives stay in the resource folder, because
+# the regression checks read them, and the packer stops the build unless every
+# resolution rebuilt from the pool matches its archive. Runs with -ReuseResources
+# as well, so the pool always matches the archives beside it.
 # Cached like step 3: the pool is remade only when the archives or the tools change.
 $layoutPool = Join-Path $buildDir "resolution-layouts.zip"
 $poolStamp = $layoutPool + ".inputs.sha256"
@@ -419,13 +420,12 @@ foreach ($vectorName in @("folder", "shield", "monitor", "tools")) {
     }
 }
 
-# Every resolution's layout, from the pool built in step 4. The installer reads
-# it through GuiPool (src/patcher/KmrpPatcher.cs). Until 2026-09-25 each of the
-# 49 archives was embedded whole, as Kmrp.override.gui.<W>x<H>.
-# Not embedded since 2026-10-04: the installer no longer writes Override files. The
-# patch's module carries every resolution's files (tools/build_native_assets.py reads
-# the same archives), so $layoutPool is still built, for the --derive-gui tooling and
-# the macOS build, but stays out of the installer.
+# No layout is embedded. Until 2026-09-25 each of the 49 archives was embedded
+# whole, as Kmrp.override.gui.<W>x<H>, then the pool from step 4, read through
+# GuiPool; since 2026-10-04 the installer writes no Override file, and GuiPool is
+# gone. The patch's module carries what each size still needs (the HUD's files and
+# KMRP's own screen; tools/build_native_assets.py reads the same archives), and lays
+# out the menu screens at run time.
 $compilerArgs += "/resource:$blendResource,Kmrp.guiblend"
 $compilerArgs += "/resource:$buildStampFile,Kmrp.build.stamp"
 

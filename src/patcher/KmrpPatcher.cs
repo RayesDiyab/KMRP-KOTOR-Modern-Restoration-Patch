@@ -2394,8 +2394,8 @@ namespace Kmrp
         }
     }
 
-    /// <summary>Step 3: nothing is chosen. KMRP's patch carries every resolution's
-    /// files and the game lists the sizes the connected display reports, whatever
+    /// <summary>Step 3: nothing is chosen. KMRP's patch serves every resolution (it
+    /// lays the menus out for the size as the game runs) and the game lists the sizes the connected display reports, whatever
     /// display that is later: on a 4K television it lists that television's sizes. The
     /// game starts at the display's current size, written to swkotor.ini.
     ///
@@ -3342,7 +3342,7 @@ namespace Kmrp
                 "Looking for swkotor.exe.");
             verifyState = NewStateLabel(stepVerify, card.Width);
 
-            // Step 3 chooses nothing: KMRP's patch carries every resolution, the game
+            // Step 3 chooses nothing: KMRP's patch serves every resolution, the game
             // lists the sizes the connected display supports, and it starts at the
             // display's current size (ResolutionSelection). Until 2026-10-04 this was a
             // list to pick the one resolution KMRP was installed for, and until
