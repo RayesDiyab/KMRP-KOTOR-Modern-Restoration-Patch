@@ -947,7 +947,7 @@ the resolution in the legacy `--apply` and `--in-place` forms selects
     `Test-NativeAssetsBank.py`, `Test-ReinstallOverOlderBuild.ps1`,
     `Test-UpdateCheck.ps1 -Live`, `Test-MovieResolution.ps1`,
     `Test-NvidiaPresentMethod.ps1`, `Test-ControllerPromptAssets.py`,
-    `Test-FontAtlasScale.py` and `Test-ProtonResourceCompatibility.py`, then
+    and `Test-ProtonResourceCompatibility.py`, then
     `tools/check_controller_drift.py`, `tools/check_kpm_overlaps.py` on the two
     packages, `tools/check_hook_stolen_bytes.py` and
     `.github/scripts/check_links.py`. (`tools/check_patcher_hook_table.py`, named

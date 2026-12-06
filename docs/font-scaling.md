@@ -1,5 +1,7 @@
 # Font and dialogue-layout scaling
 
+**Deleted 2026-12-06:** the old HD font's atlases and TXI files (`assets/hd-fonts`), its sources (`assets/fonts`: Old Republic, Arimo, `KOTOR_UI_Open.ttf` and the FontForge files) and the tools that made them (`build_font_from_ttf.py`, `build_font_scale_sets.py`, `build_kotor_font.py`, `export_glyph_templates.py`, `build_hd_fonts.py`), with the superseded HD Original tools `build_hd_original_fonts.py` and `build_hd_original_otf.py`. The sections below about them are the record; the files are in git history (`git show 4384efc:<path>`). KMRP has two fonts: the game's own (the Original Font style) and KMRP Original HD ([HD original font](hd-original-font.md)). Every style's size is still reckoned from the old font's `fontheight` values, now a table (`tools/hd_font_sizes.py`, `kFontSizeReference` in `K1RuntimeAssets.cpp`), and a resolution's set carries only KMRP Original HD's 18 TXI files at its size, which its layouts are measured with.
+
 **Current native runtime, 2026-10-17:** the shipped resource bank now stores
 one shared atlas set per font style: HD, sharpened original PC, and original PC
 artwork at its original dimensions. The engine

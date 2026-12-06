@@ -674,7 +674,7 @@ build and the controller patch's both run:
 | Resref | Count | Drawn by | Used for |
 | --- | ---: | --- | --- |
 | `kmr?rm<code>`, `?` the family (`p` Xbox, `s` PlayStation, `n` Switch, `d` Steam Deck), `<code>` one of `a b x y lb rb lt rt l3 r3` | 40, ten per family | `REMAP_GLYPHS` through `build_square_glyph_tga`, the function that draws every other cue; a stick's click is the pack's click drawing | the footer's and the boxes' pad glyphs; the HUD's Y and B cues (Y and X until 2026-10-19); the pause notice's button, always since 2026-10-19 (`kmr?rmlb` on the default layout), and until then only while Pause was not on RT; on Pazaak's table, the flip legend's LB and the made "Play Hand Card" line's X (since 2026-10-19, `UpdatePazaakTableK1`) |
-| `kmrrmask` | 1 | `_remap_marks`: an orange ring on the screen's navy with an orange "?" in `KOTOR_UI_Open.ttf` | a waiting row's glyph |
+| `kmrrmask` | 1 | `_remap_marks`: an orange ring on the screen's navy with an orange "?", its outline in `assets/controller-glyphs/remap-question-mark.json` (taken from `KOTOR_UI_Open.ttf`, deleted 2026-12-06) | a waiting row's glyph |
 | `kmrrmlock` | 1 | `_remap_marks`: a grey (150, 156, 168) padlock | the fixed controls |
 | `kmrrmdot` | 1 | `_remap_marks`: a yellow (236, 226, 38) disc | a changed button |
 

@@ -298,7 +298,8 @@ from the game (commit `7c52a84`). `src/patcher/GameArtGenerator.cs` is the Windo
 the Mac's `kmrp-gameart.c` matches it byte for byte (`Test-GameArt.py`). Only the Mac
 installer has run it. The same commit makes the resource build stop when a font has no atlas
 of ours, where it shipped the game's own atlas beside the scaled `.txi`; every font has one
-(`assets/hd-fonts`), so the package does not change. **Check** a Windows install: the files
+(`assets/hd-fonts`, deleted 2026-12-06: since then no set carries an atlas at all, the
+module drawing every font), so the package does not change. **Check** a Windows install: the files
 present, the same sizes as before, the progress bar's "Installing row frames and tutorial
 icons…" stage, and the patcher's restore removing them.
 

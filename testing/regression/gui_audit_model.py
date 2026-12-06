@@ -106,7 +106,8 @@ def blended_reference(roots, weights):
 
 class Font:
     def __init__(self, data):
-        lines = data.decode('ascii', errors='replace').splitlines()
+        # Blank lines left out: the build's fnt_galahad14.txi has one after every line.
+        lines = [l for l in data.decode('ascii', errors='replace').splitlines() if l.strip()]
         scalars, coords = {}, {}
         i = 0
         while i < len(lines):

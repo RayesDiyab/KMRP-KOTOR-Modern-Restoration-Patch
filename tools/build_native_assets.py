@@ -41,8 +41,9 @@ The fonts are one set per style, in the common group under private names, and th
 module writes the chosen style's at the drawn size (K1RuntimeAssets.cpp
 ApplyTextPreferences): kmrfogNN the original atlases (tools/build_original_fonts.py),
 kmrfhoNN HD Original (assets/hd-original-fonts, the default since 2026-10-18; its
-fnt_galahad14 is made here from the game's files, see hd_original), kmrfhdNN
-Old HD (assets/hd-fonts). Until 2026-10-18 kmrfpcNN held an "Original Sharpened" set,
+fnt_galahad14 is made here from the game's files, see hd_original). Until 2026-12-06
+kmrfhdNN carried the old HD font's TXI files as every style's size reference; that is a
+table now (tools/hd_font_sizes.py). Until 2026-10-18 kmrfpcNN held an "Original Sharpened" set,
 the original atlases enlarged; HD Original replaced it.
 
 Run from src/controller-native/build_native_runtime.cmd, where the x86 compiler is on
@@ -63,19 +64,23 @@ import os
 import re
 import build_original_fonts
 import kmrp_pack
+# The font sizes and HD Original's files; build_native_assets.hd_original and
+# .shared_font_txi are still read through this module by the tests.
+from hd_font_sizes import make_hd_original, hd_original, shared_font_txi
 from build_scaled_fonts import FONT_RESREFS
 
 ROOT = Path(__file__).resolve().parents[1]
 # The art pack (tools/kmrp_pack.py), which the installer writes beside the module.
 PACK = 'kmrp-assets.pack'
 # build_native_runtime.cmd makes the pack again when this differs from the
-# font-style-assets.version it wrote: 10 the seven HUD files the game never loads left
+# font-style-assets.version it wrote: 11 the old HD font's TXI files left out too,
+# every style's size reference now a table (hd_font_sizes.py, 2026-12-06), 10 the seven HUD files the game never loads left
 # out (UNLOADED_HUD, 2026-12-05), 9 the old HD font's atlases left out, its TXI
 # files kept as the size reference (2026-10-31), 8 the sets without Live Adaptive Layout's screens
 # (2026-10-30), 7 HD Original's atlases drawn from the KMRP Original HD
 # fonts (fonts/otf, 2026-10-22), 6 the round o in HD Original's body and light fonts
 # (2026-10-21), 5 the pack (2026-10-19), 4 the last bank.
-ASSETS_VERSION = 10
+ASSETS_VERSION = 11
 # What the bank, KNAST002, used until 2026-10-19 (still the controller patch's,
 # tools/build_controller_assets.py): the Windows Compression API's XPRESS with Huffman.
 MAGIC = b'KNAST002'
@@ -116,74 +121,6 @@ LIVE_LAYOUTS = live_layouts()
 # patch loads mipc212x9.
 UNLOADED_HUD = frozenset({'mi8x6.gui', 'mipc8x6.gui', 'mipc10x7.gui', 'mipc12x9.gui',
                           'mipc16x12.gui', 'mipc212x9.gui', 'mipc216x12.gui'})
-
-
-# The size the HD styles are baked at, and the one the runtime's text sizes are reckoned
-# from (K1RuntimeAssets.cpp, kHdBakeScale and kSizeReferenceScale).
-HD_BAKE_SCALE = 6.0
-SIZE_REFERENCE_SCALE = 3.0
-
-# HD Original's atlases. 17 are drawn from fonts and kept in assets/hd-original-fonts.
-# fnt_galahad14 has no font to draw it from, so it is the game's own letters enlarged
-# (build_original_fonts.enlarged). That is the game's art, so it is never committed:
-# it is made from the game's files at every build, into build/ (the maintainer,
-# 2026-10-19).
-MADE_AT_BUILD = ('fnt_galahad14',)
-ORIGINAL_FONTS = ROOT / 'build/native-runtime/original-fonts'
-HD_ORIGINAL_MADE = ROOT / 'build/native-runtime/hd-original-fonts'
-
-
-def make_hd_original(original_fonts=ORIGINAL_FONTS):
-    for name in MADE_AT_BUILD:
-        build_original_fonts.enlarged(original_fonts, name, HD_ORIGINAL_MADE, HD_BAKE_SCALE)
-
-
-def hd_original(name, extension):
-    """Where HD Original's atlas or TXI for `name` is; made first if it is one of ours
-    and missing."""
-    if name not in MADE_AT_BUILD:
-        return ROOT / 'assets/hd-original-fonts' / (name + extension)
-    path = HD_ORIGINAL_MADE / (name + extension)
-    if not path.is_file():
-        make_hd_original()
-    return path
-
-
-def fontheight(text):
-    return float(re.search(r'(?im)^fontheight\s+([\d.]+)', text)[1])
-
-
-def shared_font_txi(name, height):
-    """The TXI the module writes for the default style, HD Original, at the default
-    size, which the blend helper measures captions with: K1RuntimeAssets.cpp
-    ApplyTextPreferences (the height from Old HD's TXI, FontTargetHeight; the
-    dimensions scaled to it, FontTxiAtHeight; the atlas fitted to it, FitAtlas), in
-    the same single precision."""
-    f32 = lambda v: struct.unpack('<f', struct.pack('<f', v))[0]
-    reference = f32(f32(f32(fontheight((ROOT / 'assets/hd-fonts' / (name + '.txi')).read_text())) *
-                        SIZE_REFERENCE_SCALE) / HD_BAKE_SCALE)
-    scale_micros = (max(720, int(height)) * 1000000 + 360) // 720
-    numerator, denominator = int(f32(reference * 100.0) + 0.5) * scale_micros, 3000000
-    rounded, remainder = divmod(numerator, denominator)
-    if remainder * 2 > denominator or (remainder * 2 == denominator and rounded & 1):
-        rounded += 1
-    target = f32(f32(rounded) / f32(100.0))
-    text = hd_original(name, '.txi').read_text()
-    own = f32(fontheight(text))
-    factor = target / own
-    atlas = hd_original(name, '.tga').read_bytes()
-    width = atlas[12] | atlas[13] << 8
-    fitted = int(f32(width * f32(target / own)) + 0.5)
-    keys = {'fontheight', 'baselineheight', 'texturewidth', 'spacingR', 'spacingB'}
-    out = []
-    for line in text.splitlines():
-        p = line.split()
-        if len(p) == 2 and p[0] in keys:
-            value = (target if p[0] == 'fontheight' else fitted / 100.0 if p[0] == 'texturewidth'
-                     else float(p[1]) * factor)
-            line = f'{p[0]} {value:.6f}'
-        out.append(line)
-    return ('\n'.join(out) + '\n').encode('ascii')
 
 
 class Compressor:
@@ -306,12 +243,8 @@ def build(resources, out, helper=None, every_object=False):
             # private names, which K1RuntimeAssets selects from at runtime.
             for index, name in enumerate(FONT_RESREFS):
                 for extension in ('.tga', '.txi'):
-                    # The old HD font (removed 2026-10-31): its TXI only, every style's size
-                    # reference (K1RuntimeAssets.cpp, FontSizes); its atlases are not shipped.
                     sources = [('kmrfog', original_fonts / f'kmrfog{index:02d}{extension}'),
                                ('kmrfho', hd_original(name, extension))]
-                    if extension == '.txi':
-                        sources.append(('kmrfhd', ROOT / 'assets/hd-fonts' / (name + extension)))
                     for prefix, path in sources:
                         data = path.read_bytes()
                         digest = hashlib.sha256(data).digest()

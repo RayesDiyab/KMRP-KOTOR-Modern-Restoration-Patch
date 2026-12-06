@@ -299,8 +299,8 @@ font `.tga`/`.txi` files from the offline resolution/common archives. It stores
 | Names | Style (`FontStyle`) | Source |
 | --- | --- | --- |
 | `kmrfog00..17` | Original Font (2) | the game's own atlases, [build_original_fonts.py](../tools/build_original_fonts.py) |
-| `kmrfho00..17` | HD Font (1), the default; "(New) Original HD Font" until 2026-10-31 | `assets/hd-original-fonts`, [build_hd_original_fonts.py](../tools/build_hd_original_fonts.py) |
-| `kmrfhd00..17` | the old HD font (0): since 2026-10-31 its `.txi` files only, every style's size reference (`FontSizes`), not a choice; the atlases are left out of the pack (`ASSETS_VERSION` 9, 591 KB smaller) | `assets/hd-fonts`, [build_font_from_ttf.py](../tools/build_font_from_ttf.py) |
+| `kmrfho00..17` | HD Font (1), the default; "(New) Original HD Font" until 2026-10-31 | `assets/hd-original-fonts`, [build_hd_original_atlases.py](../tools/build_hd_original_atlases.py) (`build_hd_original_fonts.py` until 2026-10-22) |
+| `kmrfhd00..17` | gone since 2026-12-06 (`ASSETS_VERSION` 11): the old HD font (0), from 2026-10-31 its `.txi` files only, every style's size reference (`FontSizes`); the references are now a table in the module, `kFontSizeReference`, the same numbers as `tools/hd_font_sizes.py` (`Test-NativeAssetsBank.py` holds the two equal), and the font's files are deleted. Its atlases left the pack on 2026-10-31 (`ASSETS_VERSION` 9, 591 KB smaller) | `assets/hd-fonts` and `build_font_from_ttf.py`, both deleted 2026-12-06 |
 
 **The bank has no per-resolution font atlas sets.** Historical offline archives
 still contain their previous fonts for comparison. The runtime uses one shared
@@ -744,7 +744,7 @@ ABI sample at its FILE offset, and disassemble the loader span
 FILE `0x22AF0..0x22CDB`. Confirm the seven guarded bytes at FILE `0x22CC1`, texture
 ownership in EDI, and replay before return. Read the bank's little-endian counts
 at offset 8 (67 groups, 3,158 objects for the identified artifact) and hash the
-entire bank. Inspect common-group `kmrfog`/`kmrfho`/`kmrfhd` names and absence of original
+entire bank. Inspect common-group `kmrfog`/`kmrfho` names (and `kmrfhd` before 2026-12-06) and absence of original
 font names in every resolution group; the bank regression checks that contract.
 
 The remaining manual check requires an explicitly installed test build: open

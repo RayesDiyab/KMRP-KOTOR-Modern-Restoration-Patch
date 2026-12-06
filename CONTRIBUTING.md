@@ -68,8 +68,9 @@ the layout files became a build input on 2026-10-05, with the controller patch.)
 The Windows engine recipe is assembled by `tools/build_windows_engine.py` from
 tracked sites and assembly emitters. `build_kmrp.ps1` also compiles KMRP's module,
 the controller patch's module (`src\controller-native\build_controller_standalone.cmd`)
-and KPM's runtime. Optional per-resolution font sets still come from
-`tools/build_font_scale_sets.py`; see *Build from source* in the [README](README.md).
+and KPM's runtime; see *Build from source* in the [README](README.md). (Optional
+per-resolution font sets from `tools/build_font_scale_sets.py` were an input until
+2026-12-06, when that tool and the old HD font were deleted.)
 
 *Corrected 2026-10-01:* a separate editable clean 1.03 executable and a generated
 gold snapshot were build prerequisites before the source recipe migration.

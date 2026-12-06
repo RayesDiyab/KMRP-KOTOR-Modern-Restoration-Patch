@@ -101,15 +101,13 @@ def main() -> int:
         if size == "0x0":
             entries.pop("kmrp-sdl3.dll", None)
             # The two font styles' sources (K1RuntimeAssets.cpp ApplyTextPreferences): the
-            # original atlases and HD Original, under private names; and the old HD font's
-            # TXI files alone, the size reference (FontSizes; its atlases gone 2026-10-31).
+            # original atlases and HD Original, under private names. Nothing else: the old
+            # HD font's TXI files, the size reference until 2026-12-06, are a table now.
             original = ROOT / 'build/native-runtime/original-fonts'
             for index, name in enumerate(builder.FONT_RESREFS):
                 for extension in ('.tga', '.txi'):
                     sources = [('kmrfog', original / f'kmrfog{index:02d}{extension}'),
                                ('kmrfho', builder.hd_original(name, extension))]
-                    if extension == '.txi':
-                        sources.append(('kmrfhd', ROOT / 'assets/hd-fonts' / (name + extension)))
                     for prefix, source in sources:
                         check(entries.pop(f'{prefix}{index:02d}{extension}', None) == hashlib.sha256(source.read_bytes()).digest(),
                               f"{prefix} font {name}{extension} has its source's hash")
@@ -117,6 +115,14 @@ def main() -> int:
             wrong.append(size)
     check(not wrong and set(archives) == set(groups),
           "every group names exactly its archive's files with their SHA-256" + (f": {wrong[:6]}" if wrong else ""))
+    # Every style's size is reckoned from one reference height per font: the module's
+    # table (K1RuntimeAssets.cpp, kFontSizeReference) must be the build's
+    # (hd_font_sizes.FONT_SIZE_REFERENCE), in the same order.
+    import hd_font_sizes
+    table = re.search(r"kFontSizeReference\[18\] = \{([^}]*)\}", (ROOT / "src/controller-native/K1RuntimeAssets.cpp").read_text(encoding="utf-8"))
+    in_module = [float(v) for v in re.findall(r"[0-9.]+", table[1])] if table else []
+    check(in_module == list(hd_font_sizes.FONT_SIZE_REFERENCE.values()),
+          "the module's font size references are the build's")
     # The module deletes the blend helper's copies of the same seven HUD files: its list
     # (K1RuntimeAssets.cpp, kUnloadedHud) must be the builder's.
     source = (ROOT / "src/controller-native/K1RuntimeAssets.cpp").read_text(encoding="utf-8")

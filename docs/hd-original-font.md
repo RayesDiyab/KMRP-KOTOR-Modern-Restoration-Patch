@@ -1,7 +1,7 @@
 # HD Original font: the game's own fonts, redrawn
 
 Reference, 2026-10-18. Follows the [documentation standard](documentation-standard.md).
-This covers [build_hd_original_fonts.py](../tools/build_hd_original_fonts.py) and what
+This covers `build_hd_original_fonts.py` (deleted 2026-12-06) and what
 it writes to `assets/hd-original-fonts`: the atlases of the **(New) Original HD Font**
 style, the default since 2026-10-18. How the style is chosen, stored in the bank and
 fitted to the drawn size is in [in-game text options](ingame-text-options.md); the
@@ -21,7 +21,11 @@ and dialogfont10x10's underscore a bar where its cell cut it to a sliver (per fo
 [fonts/README.md](https://github.com/RayesDiyab/KOTOR-KMRP-Font-Converter/blob/master/fonts/README.md), section 3).
 Bank Gothic Medium and Helvetica are no longer needed by any build. What follows is how
 the atlases were first made, and still the record of every decision their shapes came
-from; `build_hd_original_fonts.py` is no longer run.
+from; `build_hd_original_fonts.py` is no longer run, and was deleted on 2026-12-06 with
+the OTF tracer `build_hd_original_otf.py` and the old HD font. The parts the atlas tool
+used (the slot's character, the stock baseline, fnt_console's ring, the TXI reader) are in
+`build_hd_original_atlases.py` now, and its output was checked unchanged. The commands in
+section 8 that run the deleted tool need it from git history (`git show 4384efc:tools/build_hd_original_fonts.py`).
 
 **Typography research credit:** Thanks to **SithHolocron** of DeadlyStream and Discord for
 providing the initial typeface research and comparisons that identified Bank Gothic and

@@ -16,6 +16,7 @@ from vcvars import vcvarsall  # noqa: E402
 sys.path.insert(0,str(ROOT/'tools'))
 import build_native_kpatch as package
 from build_scaled_fonts import FONT_RESREFS, raw_txi, SCALED_FIELDS
+import hd_font_sizes as sizes
 
 
 def verify_loader(path):
@@ -71,12 +72,13 @@ def main():
                 def field(text,key):
                     match=re.search(r'(?im)^'+re.escape(key)+r'\s+([-+0-9.eE]+)',text)
                     return float(match[1]) if match else 0.0
-                member=next(n for n in z.namelist() if n.split('/')[-1]==name+'.txi')
-                height=field(z.read(member).decode(),'fontheight')
-                # The runtime's reference height: Old HD's, baked at 6x, at the 3x the text
-                # sizes are reckoned from, in single precision (K1RuntimeAssets.cpp).
+                # The height the build works out for this size (hd_font_sizes.shared_font_txi,
+                # the TXI the blend helper is given), which the module must reach too.
+                height=field(sizes.shared_font_txi(name,int(size.split('x')[1])).decode(),'fontheight')
+                # The runtime's reference height: the size table's, baked at 6x, at the 3x the
+                # text sizes are reckoned from, in single precision (K1RuntimeAssets.cpp).
                 f32=lambda v:struct.unpack('<f',struct.pack('<f',v))[0]
-                shared=f32(f32(f32(field((ROOT/'assets/hd-fonts'/f'{name}.txi').read_text(),'fontheight'))*3.0)/6.0)
+                shared=f32(f32(f32(sizes.FONT_SIZE_REFERENCE[name])*3.0)/6.0)
                 lines.append(' '.join([name,str(height),*[str(field(original,key))for key in SCALED_FIELDS],size.split('x')[1],str(shared)]))
     fixture=out/'metrics.txt';fixture.write_text('\n'.join(lines)+'\n')
     vc = vcvarsall()

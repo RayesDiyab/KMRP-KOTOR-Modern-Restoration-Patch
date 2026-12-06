@@ -7,7 +7,8 @@ with PIL at one size. The controller patch draws every picture at the size its c
 shown (2026-10-27, the maintainer: "everything needs to be run time drawn"), from outlines
 in the format tools/controller_glyphs.py sets out. These are those pictures' outlines, from
 the same numbers the PIL drawings use: the shapes as polygons, a stroke as its line
-widened with round ends, the "?" from the font's own outline. A soft glow (a Gaussian blur
+widened with round ends, the "?" from its outline in
+assets/controller-glyphs/remap-question-mark.json. A soft glow (a Gaussian blur
 of a shape) is a stack of thin rings around the shape, each as opaque as the blur is at
 its distance from the edge, 0.5 x erfc(d / (sigma x sqrt 2)) for a straight edge.
 
@@ -110,53 +111,14 @@ def tab_arrow(text: str, pointing_left: bool) -> dict:
     return _encode(items, n)
 
 
-def _font_outline(char: str, font_path: Path, size: float):
-    """The character's outline as a shapely area, at `size` px, its ink box centred on (0, 0)."""
-    from fontTools.pens.basePen import BasePen
-    from fontTools.ttLib import TTFont
-    from shapely.geometry import Polygon
-    font = TTFont(font_path)
-    glyph_set = font.getGlyphSet()
-    k = size / font["head"].unitsPerEm
-
-    class Pen(BasePen):
-        def __init__(self):
-            super().__init__(glyph_set)
-            self.loops = []
-
-        def _moveTo(self, p):
-            self.loops.append([p])
-
-        def _lineTo(self, p):
-            self.loops[-1].append(p)
-
-        def _qCurveToOne(self, c, p):
-            p0 = self.loops[-1][-1]
-            for i in range(1, 17):
-                u = i / 16
-                self.loops[-1].append(((1 - u) ** 2 * p0[0] + 2 * (1 - u) * u * c[0] + u * u * p[0],
-                                       (1 - u) ** 2 * p0[1] + 2 * (1 - u) * u * c[1] + u * u * p[1]))
-
-        def _curveToOne(self, c1, c2, p):
-            p0 = self.loops[-1][-1]
-            for i in range(1, 25):
-                u = i / 24
-                v = 1 - u
-                self.loops[-1].append((v ** 3 * p0[0] + 3 * v * v * u * c1[0] + 3 * v * u * u * c2[0] + u ** 3 * p[0],
-                                       v ** 3 * p0[1] + 3 * v * v * u * c1[1] + 3 * v * u * u * c2[1] + u ** 3 * p[1]))
-
-        def _closePath(self):
-            pass
-
-    pen = Pen()
-    glyph_set[font.getBestCmap()[ord(char)]].draw(pen)
-    area = None
-    for loop in pen.loops:
-        poly = Polygon([(x * k, -y * k) for x, y in loop]).buffer(0)
-        area = poly if area is None else area.symmetric_difference(poly)
-    x0, y0, x1, y1 = area.bounds
-    from shapely.affinity import translate
-    return translate(area, -(x0 + x1) / 2, -(y0 + y1) / 2)
+def question_mark():
+    """The remapping screen's question mark at 76 px, its ink box centred on (0, 0): the
+    outlines in assets/controller-glyphs/remap-question-mark.json, taken on 2026-12-06 from
+    KOTOR_UI_Open.ttf (KMRP's trace of the game's dialogfont32x32), deleted that day."""
+    import json
+    from shapely.geometry import MultiPolygon, Polygon
+    data = json.loads((ROOT / "assets/controller-glyphs/remap-question-mark.json").read_text(encoding="utf-8"))
+    return MultiPolygon([Polygon(p["exterior"], p["holes"]) for p in data["polygons"]])
 
 
 def remap_marks() -> dict:
@@ -171,7 +133,7 @@ def remap_marks() -> dict:
     centre = (size - 1) / 2
     disc = Point(centre, centre).buffer((size - 13) / 2 + 0.5, quad_segs=64)
     hole = Point(centre, centre).buffer((size - 13) / 2 + 0.5 - 9, quad_segs=64)
-    question = translate(_font_outline("?", ROOT / "assets" / "fonts" / "KOTOR_UI_Open.ttf", 76), size / 2, size / 2)
+    question = translate(question_mark(), size / 2, size / 2)
     marks[layout.REMAP_ASK] = _encode([_item(disc, navy), _item(disc.difference(hole), layout.ORANGE),
                                        _item(question, layout.ORANGE)], size)
     # The padlock: the body, the shackle (the top half of an ellipse's 11 px band), its two

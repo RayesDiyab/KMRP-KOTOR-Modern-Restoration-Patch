@@ -774,14 +774,25 @@ bool FitAtlas(std::vector<unsigned char>& tga, float factor, int& newWidth)
     return true;
 }
 
-// HD Font is baked at six times the original fonts' size (tools/build_hd_original_fonts.py;
-// the old HD font, removed 2026-10-31, by tools/build_font_from_ttf.py, whose TXI files
-// stay the size reference, FontSizes), the size 100% text is drawn at on a 2160-line screen; each atlas is
-// fitted to its drawn size here, so it is drawn one texel to one pixel and is as sharp
-// at the largest text size as at the smallest (2026-10-18, the maintainer's
-// direction). The sizes text is drawn at are those of the 3x bake they replace.
+// HD Font is baked at six times the original fonts' size (tools/build_hd_original_atlases.py),
+// the size 100% text is drawn at on a 2160-line screen; each atlas is fitted to its drawn
+// size here, so it is drawn one texel to one pixel and is as sharp at the largest text
+// size as at the smallest (2026-10-18, the maintainer's direction). The sizes text is
+// drawn at are those of the 3x bake they replace.
 constexpr float kHdBakeScale = 6.0f;
 constexpr float kSizeReferenceScale = 3.0f;
+
+// Each font's reference height, in fontNames order: the `fontheight` of the old HD font's
+// TXI at the 6x bake, the number every style's size is reckoned from. Until 2026-12-06
+// the art pack carried those TXI files (kmrfhdNN.txi) and FontSizes read them; the old
+// font is gone, so they are a table, the same numbers (tools/hd_font_sizes.py,
+// FONT_SIZE_REFERENCE, which testing/regression/Test-NativeAssetsBank.py holds this to).
+constexpr double kFontSizeReference[18] = {
+    0.6, 0.6, 0.96, 0.72, 0.96, 0.6, 0.96, 1.92, 0.96,
+    1.14, 0.84, 1.14, 0.96, 0.96, 0.84, 0.96, 0.84, 1.02,
+};
+static_assert(sizeof(kFontSizeReference) / sizeof(kFontSizeReference[0]) ==
+              sizeof(fontNames) / sizeof(fontNames[0]), "one size reference per font");
 
 const Group* CommonGroup()
 {
@@ -796,14 +807,9 @@ std::wstring Wide(const std::string& name) { return std::wstring(name.begin(), n
 // KmrpFontMetricsLoadedK1), `sized` at the text size in use.
 bool FontSizes(unsigned i, int height, float& target, float& sized)
 {
-    const Group* common = CommonGroup();
-    if (!common) return false;
-    char source[32];
-    sprintf_s(source, "kmrfhd%02u.txi", i);
-    const Entry* baseline = FindEntry(*common, source);
-    std::vector<unsigned char> data;
-    if (!baseline || !Decode(baseline->key, data)) return false;
-    target = FontTargetHeight(FontHeightOf(data) * kSizeReferenceScale / kHdBakeScale, height);
+    if (i >= 18) return false;
+    target = FontTargetHeight(static_cast<float>(kFontSizeReference[i]) * kSizeReferenceScale / kHdBakeScale,
+                              height);
     sized = target * (static_cast<float>(KmrpTextSizeForFontK1(fontNames[i])) / KmrpTextOptions::Default);
     return target > 0.0f;
 }

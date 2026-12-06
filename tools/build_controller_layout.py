@@ -406,16 +406,26 @@ DOT_YELLOW = (236, 226, 38)
 
 def _remap_marks():
     """The ring with a question mark, the padlock and the dot, 128 px, transparent."""
-    from PIL import Image, ImageDraw, ImageFont
+    from PIL import Image, ImageDraw
     size = 128
     marks = {}
     # The ring: an orange circle, the navy of the screen inside, a question mark.
     ring = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     d = ImageDraw.Draw(ring)
     d.ellipse([6, 6, size - 7, size - 7], fill=(3, 12, 28, 255), outline=ORANGE + (255,), width=9)
-    font = ImageFont.truetype(str(Path(__file__).resolve().parents[1] / "assets" / "fonts" / "KOTOR_UI_Open.ttf"), 76)
-    box = d.textbbox((0, 0), "?", font=font)
-    d.text(((size - (box[0] + box[2])) / 2, (size - (box[1] + box[3])) / 2), "?", font=font, fill=ORANGE + (255,))
+    # The question mark's outlines (controller_drawn_art.question_mark), centred, drawn at
+    # four times the size and reduced, so its edges are anti-aliased.
+    from controller_drawn_art import question_mark
+    over = 4
+    mask = Image.new("L", (size * over, size * over), 0)
+    m = ImageDraw.Draw(mask)
+    parts = question_mark()
+    for part in getattr(parts, "geoms", [parts]):
+        m.polygon([((x + size / 2) * over, (y + size / 2) * over) for x, y in part.exterior.coords], fill=255)
+        for hole in part.interiors:
+            m.polygon([((x + size / 2) * over, (y + size / 2) * over) for x, y in hole.coords], fill=0)
+    ring.paste(Image.new("RGBA", (size, size), ORANGE + (255,)), (0, 0),
+               mask.resize((size, size), Image.BOX))
     marks[REMAP_ASK] = ring
     # The padlock: a shackle over a rounded body.
     lock = Image.new("RGBA", (size, size), (0, 0, 0, 0))

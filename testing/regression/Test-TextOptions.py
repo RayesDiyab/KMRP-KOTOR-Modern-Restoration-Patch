@@ -57,7 +57,7 @@ def main():
     # HD Original keeps the original's layout at six times its size: as many glyphs,
     # the cell height and baseline, and every ASCII letter's step, its cell's width and
     # the spacing after it (letter gaps, word spaces, line lengths and the HUD's even
-    # cells), tools/build_hd_original_fonts.py. The step, not the cell alone: the HUD
+    # cells), as tools/build_hd_original_fonts.py drew it (deleted 2026-12-06). The step, not the cell alone: the HUD
     # font's cells are an outline wider and its spacing that much less (2026-10-21).
     def metrics(txi):
         lines=[l.split() for l in txi.splitlines() if l.strip()]

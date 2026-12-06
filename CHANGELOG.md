@@ -159,6 +159,44 @@ update check in any case.
 
 ### Changed
 
+- **The old HD font is deleted; KMRP has two fonts, the game's own and KMRP Original HD.**
+  The old HD font (from Old Republic and Arimo) has not been shown since 2026-10-31, but its
+  files still decided two things. Both now come from the font the game shows.
+  - **Text size, unchanged.** Every style's size was reckoned from the old font's TXI files,
+    which the art pack carried as `kmrfhdNN.txi`. Their 18 `fontheight` values are now a
+    table, the same numbers: `FONT_SIZE_REFERENCE` in the new `tools/hd_font_sizes.py` and
+    `kFontSizeReference` in `K1RuntimeAssets.cpp`. The pack no longer carries them (pack
+    version 11).
+  - **What the build measures captions with.** Each resolution's set carried the old font,
+    baked per size (`build/fonts`) or rescaled. A set now carries the 18 TXI files the module
+    writes for KMRP Original HD at that size and no atlas. The Controller Layout screen's
+    captions, the Container's width and the prompt list are measured with them. KMRP
+    Original HD's letters are wider than the old font's, so some of those layouts change.
+    For example, at 4096x3072 the Container is widened so "Switch To Give Item" fits the
+    font the game shows. `Test-GuiAudit` measures with these files too, and its baseline was
+    written again. The new and larger findings come from measuring with the font the game
+    shows; most are text the module sizes at run time, or sizes of 7680 and wider.
+  - **Deleted:** `assets/hd-fonts`, `assets/fonts` (Old Republic, Arimo, `KOTOR_UI_Open.ttf`,
+    the FontForge files and glyph templates), `build_font_from_ttf.py`,
+    `build_font_scale_sets.py`, `build_kotor_font.py`, `export_glyph_templates.py`,
+    `build_hd_fonts.py`, and the superseded HD Original tools `build_hd_original_fonts.py`
+    and `build_hd_original_otf.py`. `build_hd_original_atlases.py` keeps the few parts it
+    used, and its output is unchanged. `build_kmrp.ps1` no longer takes `-HdFonts`.
+    `Test-FontAtlasScale.py` is retired: no set carries an atlas.
+  - **The remapping screen's "?"** is an outline in
+    `assets/controller-glyphs/remap-question-mark.json`, taken from `KOTOR_UI_Open.ttf`; the
+    controller patch draws it byte for byte as before.
+  - **Docs:** README, CONTRIBUTING, THIRD_PARTY_NOTICES (the Old Republic question is
+    closed), `font-scaling.md`, `font-atlases.md`, `hd-original-font.md`,
+    `ingame-text-options.md`, `features-technical.md`; Mac handoff item 150.
+  - **Tested:** the build, the quick group, `Test-NativeAssetsBank` (the two tables equal),
+    `Test-OverrideFontMetrics`, `Test-TextOptions` (all 1,188 default font heights
+    retained), `Test-ControllerPromptAssets`, `Test-GeneratedGuiGeometry`,
+    `Test-GuiBlendHelper`, `Test-HudOptions`, `Test-ProtonResourceCompatibility` and
+    `Test-GuiAudit` (its TXI reader now skips blank lines, which the build's
+    `fnt_galahad14.txi` has). **Not yet seen in game:** check the Container's buttons at
+    4096x3072 and the Controller Layout screen's captions.
+
 - **The art pack no longer carries the seven HUD files the game never loads.** Each
   resolution's index in `kmrp-assets.pack` now names four files: `mipc28x6.gui`,
   `mipc210x7.gui`, KMRP's Controller Layout screen and the prompt list. Until now it also

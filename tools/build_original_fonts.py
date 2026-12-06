@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Copy the original PC font atlases out of the user's GUI texture pack (kmrfogNN).
 
-They are the Original Font style, and what tools/build_hd_original_fonts.py measures.
+They are the Original Font style, and what HD Original's letters stand on
+(tools/build_hd_original_atlases.py, stock_baseline).
 Size is finalized by KMRP at LoadTXI, so they contain no resolution assumptions.
 Output is ignored build data. Until 2026-10-18 this also wrote kmrfpcNN, the
 "Original Sharpened" style (each atlas enlarged 4x with Lanczos and a steepness-7
@@ -57,9 +58,8 @@ def decoded(raw):
 
 def stock_txi(name, raw, image=None):
     """A stock font's TXI, repaired for the two grid atlases (repair_grid) after
-    checking they are the measured resource. tools/build_font_from_ttf.py reads its
-    reference metrics here too, since 2026-10-18: until then it read the texture pack's
-    TXI, so Old HD's fnt_d10x10b and fnt_d16x16 were baked as 10 pixel fonts."""
+    checking they are the measured resource. The old HD font's tool read its reference
+    metrics here too from 2026-10-18 until it was deleted on 2026-12-06."""
     txi = raw_txi(raw)
     if name in GRID_NAMES:
         if hashlib.sha256(raw).hexdigest() != GRID_REPAIR_SHA256:

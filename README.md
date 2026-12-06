@@ -776,9 +776,7 @@ That regenerates all 66 resource archives and compiles the patcher to
 engine assembly, native compilation, pooling and KPM packaging still run.
 
 The build assembles the Windows engine template and compiles KMRP's module, the
-controller patch's module and KPM's runtime itself. Optionally generate per-resolution font sets in
-`build/fonts` with `tools/build_font_scale_sets.py` first. Without them the build
-warns and each resolution falls back to the shared atlas.
+controller patch's module and KPM's runtime itself.
 
 The source-only engine regression can run without game files:
 
@@ -810,7 +808,7 @@ than eyeballing, and recording what was disproved alongside what worked.
 .github/              CI workflow, issue and pull request templates, Dependabot
 assets/               Build inputs
   branding/           Logo, favicon, and the patcher's UI icons
-  fonts/  hd-fonts/   Font sources and the rendered atlases
+  hd-original-fonts/  KMRP Original HD's atlases (the module's HD font)
   override-*/         Artwork the patch's module carries, and the 3440x1440 layouts
                       the build measures Live Adaptive Layout's rules and the HUD from
 docs/                 Build and design documentation
@@ -877,12 +875,10 @@ icons are downscaled from 192 to 160 px and compressed to DXT5 at build time.
 
 Interface artwork derives from **JackInTheBox**'s **HD Menus and UI Assets**. Full credits, links, and the reasoning behind each decision
 are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) -- including one
-**unresolved** point recorded honestly: the *Old Republic* typeface used for
-menu text is marked "free for personal use" by its author, who states it cannot
-be licensed further because it reproduces someone else's intellectual property.
-KMRP embeds rendered glyph atlases rather than the font file, ships only to
-people who already own the game, and the position on record is to remove it if
-Lucasfilm objects. **If you redistribute KMRP, that point is yours to weigh.**
+point that is now closed: the *Old Republic* typeface, marked "free for personal
+use" by its author, drew the old HD font's menu text. KMRP has not shipped that font
+since 1.6 (2026-10-31), and its files left the repository on 2026-12-06: KMRP's two
+fonts are the game's own and KMRP Original HD, drawn from KMRP's own OFL fonts.
 
 *Star Wars: Knights of the Old Republic* is © 2003 BioWare Corp. / LucasArts.
 This is an unofficial community patch, not affiliated with or endorsed by

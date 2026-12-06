@@ -471,7 +471,7 @@ line breaker's units, not the screen's:
 | the text object | `[CSWGuiText+0x14]`, vtable `0x00741878`: string `+0x14`, font `+0x18`, line lengths `[+0x34]`, line count `+0x38`, scale `+0x40` |
 | its `+0x50`, `0x0045B7A0` | height at a width: re-wraps through `+0x4C` (`0x0045A2F0`), then lines × round(round((`spacingB` + `fontheight`) × 100) × scale) |
 | the line breaker | per glyph, trunc(((lower-right u − upper-left u) × `texturewidth` + `spacingR`) × scale × 100); the font information's arrays at `+0x24` and `+0x18`, 12 bytes a glyph |
-| `Draw`, `0x0045A850` | the same glyph widths × scale, then divided by the render viewport's width and height (`0x007B946C`/`+0x6E`, indexed by `0x007B9460`). On screen that is one atlas texel per pixel, as `Test-FontAtlasScale.py` requires |
+| `Draw`, `0x0045A850` | the same glyph widths × scale, then divided by the render viewport's width and height (`0x007B946C`/`+0x6E`, indexed by `0x007B9460`). On screen that is one atlas texel per pixel, as `Test-FontAtlasScale.py` required of the sets' atlases until 2026-12-06 (the module now fits each atlas to its drawn size, `FitAtlas`) |
 
 So the measure would be the drawn width × the text object's scale, and this
 section first concluded the scale was about 0.53 at 3440x1440 (320 against

@@ -304,7 +304,8 @@ void* replyText(void* row) {
 // texels wide: the font information (the font's vtable+0x38) holds the two
 // arrays at +0x24 and +0x18, 12 bytes a glyph, and texturewidth at +0x0C, as
 // the line breaker (0x0045A2F0) reads them. KMRP's atlases draw one texel per
-// pixel (Test-FontAtlasScale.py), so texels are pixels.
+// pixel (the module fits each to its drawn size, K1RuntimeAssets.cpp FitAtlas), so
+// texels are pixels.
 //
 // Not CSWGuiText::GetIdealWidthAndHeight (0x00414F10), which the first builds
 // used: at 3440x1440 it measured a reply at 320 px that the screen showed at

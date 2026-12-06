@@ -21,7 +21,6 @@ param(
     # "KMRP - KOTOR Modern Restoration Patch.exe" and was renamed by hand for a release.
     [string]$OutputName,
     [string]$IconPath = ".\assets\branding\favicon.ico",
-    [string]$HdFonts = ".\assets\hd-fonts",
     [switch]$ReuseResources,
     # Regenerates step 3 even when its inputs are unchanged (the fingerprint below
     # normally decides; this is for a doubt, not for everyday builds).
@@ -241,7 +240,6 @@ $resolvedTexturePack = (Resolve-Path -LiteralPath $resolvedTexturePack).Path
 $resolvedGoldOverride = (Resolve-Path -LiteralPath (Resolve-InputPath $GoldOverride)).Path
 $resolvedUpstream = (Resolve-Path -LiteralPath (Resolve-InputPath $UpstreamGuiRoot)).Path
 $resolvedIcon = (Resolve-Path -LiteralPath (Resolve-InputPath $IconPath)).Path
-$resolvedHdFonts = (Resolve-Path -LiteralPath (Resolve-InputPath $HdFonts)).Path
 $geometry = (Resolve-Path -LiteralPath (Resolve-InputPath "assets\resolution-geometry.json")).Path
 $resolvedBundled = @($BundledOverride | ForEach-Object { (Resolve-Path -LiteralPath (Resolve-InputPath $_)).Path })
 
@@ -278,15 +276,14 @@ Complete-Step ("{0:n0} KB" -f ((Get-Item $engineSource).Length / 1KB))
 
 # ---------------------------------------------------------------- 3. resources
 # Everything step 3 reads: its inputs, every tool it imports (all of tools\, as it
-# imports a dozen), the art under assets\ and the bundled mods, the per-scale font
-# sets, and the Python and PyKotor it runs on.
-$fontScaleSets = Join-Path $projectRoot "build\fonts"
+# imports a dozen), the art under assets\ and the bundled mods, and the Python and
+# PyKotor it runs on.
 $resourceStamp = Join-Path $resourceDir "inputs.sha256"
 $pythonVersion = (& $Python -c "import sys, importlib.metadata as m; print(sys.version, m.version('pykotor'))" 2>$null) -join " "
 $resourceInputs = @(
     (Join-Path $projectRoot "tools"), (Join-Path $projectRoot "assets"),
     (Join-Path $projectRoot "third_party\Included"), $resolvedUpstream, $resolvedGoldOverride,
-    $resolvedTexturePack, $resolvedHdFonts, $geometry, $fontScaleSets) + $resolvedBundled
+    $resolvedTexturePack, $geometry) + $resolvedBundled
 $resourceFingerprint = Get-InputFingerprint -Paths $resourceInputs -Reach "prepare_universal_resources" `
     -Extra @("python $pythonVersion", "bundled $($resolvedBundled -join ';')")
 $resourcesCurrent = (-not $FreshResources) -and (Test-StepCurrent $resourceStamp $resourceFingerprint) -and
@@ -303,23 +300,7 @@ if (-not $ReuseResources -and -not $resourcesCurrent) {
     $resourceArgs = @(
         (Join-Path $projectRoot "tools\prepare_universal_resources.py"),
         $geometry, $resolvedUpstream, $resolvedGoldOverride, $resourceDir,
-        $resolvedTexturePack, $resolvedHdFonts)
-    # Font atlases baked at each resolution's own scale, so the engine draws one
-    # texel per pixel instead of point-sampling a single 3.0 bake up or down.
-    # Produced by tools/build_font_scale_sets.py, cached under build/fonts, and
-    # gitignored because it is 1.4 GB raw for 15 MB of shipped payload. Without
-    # it the build still works and falls back to the shared atlas -- which is the
-    # behaviour issue #16 reports as pixelated text, so say so rather than
-    # quietly producing it.
-    if (Test-Path -LiteralPath $fontScaleSets) {
-        $resourceArgs += "--font-scale-sets"
-        $resourceArgs += $fontScaleSets
-    } else {
-        Write-Host ""
-        Write-Host "  [warning] build\fonts is missing, so every resolution will reuse" -ForegroundColor DarkYellow
-        Write-Host "            the 3.0 atlas and text will be resampled. Run:" -ForegroundColor DarkYellow
-        Write-Host "            python tools\build_font_scale_sets.py <erf> build\fonts" -ForegroundColor DarkYellow
-    }
+        $resolvedTexturePack)
     if ($resolvedBundled.Count -gt 0) {
         $resourceArgs += "--bundled-override"
         $resourceArgs += $resolvedBundled

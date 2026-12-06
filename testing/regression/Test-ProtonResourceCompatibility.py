@@ -128,7 +128,10 @@ def main() -> int:
                 checked_guis += 1
                 for font in font_refs(gui_path):
                     checked_fonts.add(font)
-                    for suffix in (".tga", ".txi"):
+                    # The metrics only: no set carries an atlas, since the module draws
+                    # every font itself (K1RuntimeAssets.cpp; until 2026-12-06 the sets
+                    # had the old HD font's atlases, which never shipped on Windows).
+                    for suffix in (".txi",):
                         resource = font + suffix
                         if resource not in available:
                             folded = sorted(name for name in available if name.casefold() == resource.casefold())
@@ -154,7 +157,7 @@ def main() -> int:
         f"{len(checked_fonts)} referenced fonts are case-exact and collision-free"
     )
     print(
-        f"PASS: active HUD {TARGET_TAG} resolves {TARGET_FONT}.tga/.txi at all "
+        f"PASS: active HUD {TARGET_TAG} resolves {TARGET_FONT}.txi at all "
         f"{len(archives)} resolutions"
     )
     return 0

@@ -33,7 +33,9 @@ from build_controller_layout import (DIALOG_BADGE_TAG, add_confirm_badge,
 import build_menubg_texture
 from analyze_resolution_guis import geometry as resolution_geometry
 from derive_resolution_gui_set import DERIVED_GUI_SETS, derive_gui_set, derive_resolution
-from build_scaled_fonts import export_font_txis, export_fonts, scale_txi
+from build_scaled_fonts import FONT_RESREFS
+import build_original_fonts
+import hd_font_sizes
 from fix_hud_menubg import fix_menubg_file
 from scale_hud_minimap import patch_gui
 from transfer_gold_gui_geometry import transfer_geometry
@@ -58,63 +60,8 @@ FONT_HEIGHT_DIVISOR = 720.0
 # An earlier -0.25 gave 1.75x/2.75x at 1440p/2160p, which play-tested too small.
 FONT_SCALE_OFFSET = 0.0
 
-# The HD atlases under assets/hd-fonts are rendered at the LARGEST scale any
-# resolution asks for, so every resolution scales them *down* rather than up.
-# The engine draws one texel per pixel, so an atlas stretched past the size it
-# was rasterised at is simply blurry -- baking at the top of the range and
-# shrinking keeps every resolution crisp. Must match the --scale that
-# tools/build_font_from_ttf.py was run with to produce assets/hd-fonts: 6.0 since
-# 2026-10-18 (3.0 before), the size 100% text is drawn at on a 2160-line screen.
-# Only a resolution with no set of its own (--font-scale-sets) falls back to them.
-HD_FONT_BAKE_SCALE = 6.0
-
-# `spacingR` is no wrap margin for a font set baked at its own scale, and such a
-# set gets none (2026-10-05).
-#
-# The engine adds it in BOTH passes, differently:
-#
-#   - the line breaker (0x0045A2F0) takes each glyph as
-#     trunc((u width x texturewidth + spacingR) x scale x 100 + 0.25), the sum at
-#     0x0045A552 to 0x0045A56D. With a whole-pixel glyph width n and half a pixel
-#     of spacingR that is trunc(n + 0.75) = n: the margin vanishes;
-#   - Draw (0x0045A850) moves the pen by the glyph's width plus spacingR
-#     (0x0045AF6F to 0x0045AFBC), untruncated.
-#
-# So on a set whose glyphs are whole pixels wide -- every set under build/fonts
-# is, all 720 atlases -- a spacingR of half a pixel widened every drawn line and
-# no measured one: a line the breaker had fitted to its box was drawn about 3%
-# wider and ran over the right edge. Measured at 1920x1080 in the speech box,
-# fnt_d16x16b: a line stored as 763 px drew 786 px with spacingR 0.005 and 762 px
-# with 0, the same line in the same run. The game's own fonts have spacingR 0.
-#
-# This file said the opposite until 2026-10-05: that Draw did not read spacingR,
-# from 0x0045A806, which is the breaker seeding a new line and not Draw. The
-# margin of half a pixel dates from the atlases scaled down from one 3.0 bake,
-# whose glyph widths were fractions that the breaker truncated ("203 against
-# 208", read from the description listbox); there it did raise the measure. That
-# path remains for a resolution without a set of its own, and keeps the margin.
-LETTER_SPACING_PX = 0.0
-SCALED_SET_LETTER_SPACING_PX = 0.5
-
-
-def letter_spacing_for(own_scale: bool) -> float:
-    """Pixels of spacingR: none for a set baked at its own scale (whole-pixel glyphs)."""
-    return LETTER_SPACING_PX if own_scale else SCALED_SET_LETTER_SPACING_PX
-
-
 def font_scale_for(height: int) -> float:
     return max(1.0, height / FONT_HEIGHT_DIVISOR - FONT_SCALE_OFFSET)
-
-
-def apply_letter_spacing(txi: str, pixels: float) -> str:
-    """Force `spacingR` to a fixed pixel amount, overriding any scaled value."""
-    lines = []
-    for line in txi.splitlines():
-        if line.split(" ", 1)[0] == "spacingR":
-            lines.append(f"spacingR {pixels / 100.0:g}")
-        else:
-            lines.append(line)
-    return "\n".join(lines) + "\n"
 
 
 GROUPS = {
@@ -1157,16 +1104,7 @@ def build_resolution(job) -> str:
     from their source set, the per-resolution art and the controller badges. Run in a
     process of its own for each resolution (main), since the 66 depend on nothing but the
     inputs main() reads first; returns the resolution when done."""
-    category, resolution, args, geometry, derived_sources, hd_font_atlases = job
-
-    # A set baked at the resolution's own scale, where one exists. Those atlases
-    # travel in the per-resolution archive, because they differ per resolution;
-    # the shared 3.0 bake stays for any scale that has no set.
-    def scale_set_for(height: int):
-        if not args.font_scale_sets:
-            return None
-        candidate = args.font_scale_sets / f"{font_scale_for(height):.6f}"
-        return candidate if (candidate / "dialogfont16x16.tga").is_file() else None
+    category, resolution, args, geometry, derived_sources = job
 
     width, height = (int(value) for value in resolution.split("x"))
     item = geometry[resolution]
@@ -1517,65 +1455,22 @@ def build_resolution(job) -> str:
         # file for every size since 2026-11-16 and ships with the common files
         # (build_menubg_texture.py says why).
 
-        # Font sizing rides on the atlases' TXI metrics rather than on a
-        # runtime patch, so each resolution ships its own metric files.
-        # The atlases themselves are pre-rendered from a TrueType font by
-        # tools/build_font_from_ttf.py and committed under assets/, because
-        # that step needs Pillow and this build's interpreter has none.
-        # Fonts with no HD replacement fall back to the stock artwork,
-        # which still needs its metrics scaled to match.
+        # The fonts' metrics at this size, which the captions below are measured
+        # with: for each font the TXI the module writes for the default style, KMRP
+        # Original HD, at the default text size (hd_font_sizes.shared_font_txi; the
+        # module draws every font itself, K1RuntimeAssets.cpp ApplyTextPreferences, so
+        # no atlas is in a set). Until 2026-12-06 a set carried the old HD font
+        # instead, atlases and metrics, baked per size from OldRepublic and Arimo
+        # (build/fonts) or rescaled from assets/hd-fonts, with the game's own
+        # metrics for any font it lacked; that font was not the one the game showed
+        # since 2026-10-31. Not packed by the Windows build (build_native_assets.py,
+        # FONT_FILES).
         font_dir = temp_dir / "fonts"
         font_dir.mkdir(parents=True, exist_ok=True)
-        scale = font_scale_for(height)
-        replaced: set[str] = set()
-        # Prefer a set baked at this resolution's own scale. Then the
-        # factor below is exactly 1.0, `texturewidth` stays the atlas's
-        # real width, and one texel lands on one pixel -- no resampling,
-        # which is what made the text ragged at 1080p and 1440p. Without
-        # a set, fall back to the shared bake and its rescale.
-        scale_set = scale_set_for(height)
-        source_atlases = (sorted(scale_set.glob("*.tga")) if scale_set
-                          else hd_font_atlases)
-        bake_scale = scale if scale_set else HD_FONT_BAKE_SCALE
-        for atlas in source_atlases:
-            # Always in this archive, never in override-common.zip: a
-            # resolution with no set of its own still needs its copy of
-            # the shared bake here, or the two archives disagree.
-            packaged_files.append(atlas)
-            metrics = atlas.with_suffix(".txi")
-            scaled = font_dir / metrics.name
-            # These metrics already carry the bake scale, so undo it
-            # before applying this resolution's own scale -- otherwise the
-            # baked-in enlargement would be multiplied a second time.
-            scaled.write_bytes(
-                apply_letter_spacing(
-                    scale_txi(
-                        metrics.read_text(encoding="ascii"),
-                        scale / bake_scale,
-                    ),
-                    letter_spacing_for(scale_set is not None),
-                ).encode("ascii")
-            )
-            packaged_files.append(scaled)
-            replaced.add(atlas.stem.lower())
-        # Into a SEPARATE directory: export_font_txis writes a file for every
-        # one of the 18 resrefs, so pointing it at font_dir would silently
-        # overwrite the HD metrics written above -- shipping stock coordinates
-        # against the HD atlas, whose glyphs sit at completely different
-        # positions, which renders as unreadable garbage.
-        stock_dir = font_dir / "stock"
-        for path in export_font_txis(args.texture_pack, stock_dir, scale):
-            if path.stem.lower() not in replaced:
-                # The wrap margin is not specific to our own atlases: the
-                # engine truncates every glyph advance, so an enlarged stock
-                # font clips its last word just the same.
-                path.write_bytes(
-                    apply_letter_spacing(
-                        path.read_text(encoding="ascii"),
-                        letter_spacing_for(False),
-                    ).encode("ascii")
-                )
-                packaged_files.append(path)
+        for name in FONT_RESREFS:
+            metrics = font_dir / f"{name}.txi"
+            metrics.write_bytes(hd_font_sizes.shared_font_txi(name, height))
+            packaged_files.append(metrics)
 
         root_extent = read_gff(controls_gui).root.get_struct("EXTENT")
         layout_gui = layout_dir / "kmrplayout.gui"
@@ -1649,26 +1544,18 @@ def main() -> int:
     parser.add_argument("gold_override", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("texture_pack", type=Path,
-                        help="TexturePacks/swpc_tex_gui.erf, source of the stock font metrics")
+                        help="TexturePacks/swpc_tex_gui.erf, source of the original fonts "
+                             "(HD Original's fnt_galahad14 is made from them)")
     parser.add_argument("--bundled-override", type=Path, nargs="*", default=[],
                         help="Third-party Override mods bundled with their authors' "
                              "permission. Every *.tga beneath each directory goes into "
                              "override-common.zip. See THIRD_PARTY_NOTICES.md; omit to "
                              "ship without them.")
-    parser.add_argument("hd_fonts", type=Path,
-                        help="Pre-rendered HD font atlases (assets/hd-fonts)")
     parser.add_argument("--controller-art", action="store_true",
                         help="put the controller's badges, cues and Controller Layout art "
                              "into the sets, for a package whose controller is KMRP's own "
                              "(the Mac's). Windows' controller is a patch of its own that "
                              "draws them itself, so its build leaves this out")
-    parser.add_argument("--font-scale-sets", type=Path,
-                        help="directory of per-scale atlas sets from "
-                             "tools/build_font_scale_sets.py. A resolution whose "
-                             "scale has a set there ships that set instead of the "
-                             "shared 3.0 bake, which makes texturewidth the "
-                             "atlas's real width and stops the engine resampling "
-                             "the text (issue #16)")
     args = parser.parse_args()
 
     if args.output.exists():
@@ -1745,129 +1632,116 @@ def main() -> int:
         raise ValueError("Shared TGA exclusion did not remove the expected files")
     print(f"Shared TGAs: {len(common_tga_files)} "
           f"(made at install instead: {', '.join(excluded_frames)})")
-    # The HD font atlases are byte-identical at every resolution -- only their TXI
-    # metrics differ -- so they ship once here rather than being duplicated into all
-    # 49 per-resolution archives.
-    hd_font_atlases = sorted(args.hd_fonts.glob("*.tga"))
-    if not hd_font_atlases:
-        raise ValueError(f"No HD font atlases found in {args.hd_fonts}")
-    hd_font_stems = {path.stem.lower() for path in hd_font_atlases}
+    # Every font has an atlas of KMRP Original HD (the module draws them, and the sets
+    # are measured with their metrics): 17 in assets/hd-original-fonts and
+    # fnt_galahad14, the game's own letters enlarged, made here from the texture pack
+    # into build/ (it is the game's art, never committed). Made once, before the
+    # resolutions are built in parallel, so no two processes make it at once.
+    build_original_fonts.build(args.texture_pack, hd_font_sizes.ORIGINAL_FONTS)
+    hd_font_sizes.make_hd_original()
+    missing_fonts = [name for name in FONT_RESREFS
+                     if not hd_font_sizes.hd_original(name, ".tga").is_file()]
+    if missing_fonts:
+        raise ValueError("No KMRP Original HD atlas for " + ", ".join(missing_fonts))
 
-    with tempfile.TemporaryDirectory(prefix="kotor-stock-fonts-") as stock_name:
-        # Stock artwork for every font we are NOT replacing. A scaled `.txi` alone
-        # does NOT take effect: with the artwork left inside the packed `.tpc` the
-        # engine keeps that file's embedded metrics and the text never changes size,
-        # so a font without an atlas of ours would need the game's own beside it.
-        # Every one has one (assets/hd-fonts), and the game's own must not ship:
-        # a release carries nothing exported from the game (2026-09-29). So a
-        # missing atlas stops the build instead of shipping the stock one.
-        stock_fonts = export_fonts(args.texture_pack, Path(stock_name), 1.0, textures=True)
-        stock_atlases = [path for path in stock_fonts
-                         if path.suffix.lower() == ".tga" and path.stem.lower() not in hd_font_stems]
-        if stock_atlases:
-            raise ValueError("No atlas of ours for " + ", ".join(p.stem for p in stock_atlases) +
-                             ": the build would ship the game's own font art")
-        # tutorial.2da, the game's table with its `icon` column pointed at the
-        # popup's tut_* copies, was committed and shipped here until 2026-09-29.
-        # The installers now make it from the player's own chitin.key, with the
-        # icons (GameArtGenerator.cs, kmrp-gameart.c).
+    # tutorial.2da, the game's table with its `icon` column pointed at the
+    # popup's tut_* copies, was committed and shipped here until 2026-09-29.
+    # The installers now make it from the player's own chitin.key, with the
+    # icons (GameArtGenerator.cs, kmrp-gameart.c).
 
-        # Third-party Override mods, bundled with permission. Separate inputs rather
-        # than dropped into the gold override, so the 240-asset assertion above keeps
-        # meaning "our own shared art" and each mod's provenance stays legible.
-        #
-        # These are not optional at install time: they are art, they replace nothing of
-        # ours, and OverrideOperations backs up whatever they displace, so a restore
-        # puts the player's own files back.
-        bundled = []
-        icon_staging = tempfile.mkdtemp(prefix="kmrp-icons-")
-        seen = {path.name.lower(): "KMRP shared art" for path in common_tga_files}
-        for source in args.bundled_override:
-            if not source.is_dir():
-                raise ValueError(f"Bundled Override mod not found: {source}")
-            files = sorted(source.rglob("*.tga"))
-            if not files:
-                raise ValueError(f"No .tga files under {source}")
-            for path in files:
-                key = path.name.lower()
-                # OverrideOperations.Install refuses the same relative path carrying
-                # different content across archives, and one mod silently shadowing
-                # another would be worse than a build failure.
-                if key in seen:
-                    raise ValueError(f"{path.name} appears in both {seen[key]} "
-                                     f"and {source.name}")
-                seen[key] = source.name
-            files = compress_bundled_icons(files, Path(icon_staging))
-            bundled.extend(files)
-            # A mod whose files sit in its own Override/ subfolder would otherwise
-            # report as "Override", which names nothing.
-            label = (source.parent.name if source.name.lower() == "override"
-                     else source.name)
-            print(f"Bundled Override: {len(files):4} files from {label}")
+    # Third-party Override mods, bundled with permission. Separate inputs rather
+    # than dropped into the gold override, so the 240-asset assertion above keeps
+    # meaning "our own shared art" and each mod's provenance stays legible.
+    #
+    # These are not optional at install time: they are art, they replace nothing of
+    # ours, and OverrideOperations backs up whatever they displace, so a restore
+    # puts the player's own files back.
+    bundled = []
+    icon_staging = tempfile.mkdtemp(prefix="kmrp-icons-")
+    seen = {path.name.lower(): "KMRP shared art" for path in common_tga_files}
+    for source in args.bundled_override:
+        if not source.is_dir():
+            raise ValueError(f"Bundled Override mod not found: {source}")
+        files = sorted(source.rglob("*.tga"))
+        if not files:
+            raise ValueError(f"No .tga files under {source}")
+        for path in files:
+            key = path.name.lower()
+            # OverrideOperations.Install refuses the same relative path carrying
+            # different content across archives, and one mod silently shadowing
+            # another would be worse than a build failure.
+            if key in seen:
+                raise ValueError(f"{path.name} appears in both {seen[key]} "
+                                 f"and {source.name}")
+            seen[key] = source.name
+        files = compress_bundled_icons(files, Path(icon_staging))
+        bundled.extend(files)
+        # A mod whose files sit in its own Override/ subfolder would otherwise
+        # report as "Override", which names nothing.
+        label = (source.parent.name if source.name.lower() == "override"
+                 else source.name)
+        print(f"Bundled Override: {len(files):4} files from {label}")
 
-        # The full-screen backgrounds are OUR shared art, not a bundled mod, so
-        # they are compressed here rather than alongside the bundled icons.
-        common_tga_files = compress_menu_backgrounds(common_tga_files,
-                                                     Path(icon_staging))
+    # The full-screen backgrounds are OUR shared art, not a bundled mod, so
+    # they are compressed here rather than alongside the bundled icons.
+    common_tga_files = compress_menu_backgrounds(common_tga_files,
+                                                 Path(icon_staging))
 
-        # The party-switch cue's glyph. Shared rather than per-resolution
-        # because the control it fills is square at every resolution, so the art
-        # needs no aspect pre-compensation and one texture is correct everywhere
-        # -- unlike the caption badges, which are stretched across oblong buttons
-        # and are built per resolution for exactly that reason.
-        #
-        # Every cue once per controller family. The .gui names the Xbox art; the
-        # module rewrites the resref's fourth letter to the family it detects.
-        # The controller's own pictures (the cues, the Controller Layout screen's art) only
-        # where KMRP's patch is the controller, the Mac's (--controller-art): on Windows
-        # the controller patch draws and serves its own (2026-10-27).
-        if args.controller_art:
-            for family in GLYPH_FAMILIES:
-                cue_art = Path(icon_staging) / f"{family_resref(R3_CUE_FILL, family)}.tga"
-                cue_art.write_bytes(build_square_glyph_tga(R3_CUE_GLYPH, family=family))
-                common_tga_files = common_tga_files + [cue_art]
+    # The party-switch cue's glyph. Shared rather than per-resolution
+    # because the control it fills is square at every resolution, so the art
+    # needs no aspect pre-compensation and one texture is correct everywhere
+    # -- unlike the caption badges, which are stretched across oblong buttons
+    # and are built per resolution for exactly that reason.
+    #
+    # Every cue once per controller family. The .gui names the Xbox art; the
+    # module rewrites the resref's fourth letter to the family it detects.
+    # The controller's own pictures (the cues, the Controller Layout screen's art) only
+    # where KMRP's patch is the controller, the Mac's (--controller-art): on Windows
+    # the controller patch draws and serves its own (2026-10-27).
+    if args.controller_art:
+        for family in GLYPH_FAMILIES:
+            cue_art = Path(icon_staging) / f"{family_resref(R3_CUE_FILL, family)}.tga"
+            cue_art.write_bytes(build_square_glyph_tga(R3_CUE_GLYPH, family=family))
+            common_tga_files = common_tga_files + [cue_art]
 
-                # The same, for the two menu-strip cues.
-                for _, fill, glyph in TAB_CUES:
-                    art = Path(icon_staging) / f"{family_resref(fill, family)}.tga"
-                    art.write_bytes(build_square_glyph_tga(glyph, family=family))
-                    common_tga_files = common_tga_files + [art]
+            # The same, for the two menu-strip cues.
+            for _, fill, glyph in TAB_CUES:
+                art = Path(icon_staging) / f"{family_resref(fill, family)}.tga"
+                art.write_bytes(build_square_glyph_tga(glyph, family=family))
+                common_tga_files = common_tga_files + [art]
 
-                # And for Y and B beside the HUD's combat buttons.
-                for _, fill, glyph, _ in COMBAT_CUES:
-                    art = Path(icon_staging) / f"{family_resref(fill, family)}.tga"
-                    art.write_bytes(build_square_glyph_tga(glyph, family=family))
-                    common_tga_files = common_tga_files + [art]
+            # And for Y and B beside the HUD's combat buttons.
+            for _, fill, glyph, _ in COMBAT_CUES:
+                art = Path(icon_staging) / f"{family_resref(fill, family)}.tga"
+                art.write_bytes(build_square_glyph_tga(glyph, family=family))
+                common_tga_files = common_tga_files + [art]
 
-                # The swap-tabs phrase, on a texture of its own shape rather than a
-                # square, because its control is that shape too. Every family has
-                # the phrase as art since 2026-09-24, drawn for KMRP.
-                swap_art = Path(icon_staging) / f"{family_resref(SWAP_CUE_FILL, family)}.tga"
-                swap_art.write_bytes(build_square_glyph_tga(
-                    SWAP_CUE_GLYPH, 256, 256 // SWAP_CUE_ASPECT, family=family))
-                common_tga_files = common_tga_files + [swap_art]
+            # The swap-tabs phrase, on a texture of its own shape rather than a
+            # square, because its control is that shape too. Every family has
+            # the phrase as art since 2026-09-24, drawn for KMRP.
+            swap_art = Path(icon_staging) / f"{family_resref(SWAP_CUE_FILL, family)}.tga"
+            swap_art.write_bytes(build_square_glyph_tga(
+                SWAP_CUE_GLYPH, 256, 256 // SWAP_CUE_ASPECT, family=family))
+            common_tga_files = common_tga_files + [swap_art]
 
-            # Controller Layout uses the same physical-position glyph sources as
-            # the HUD prompts. Its art is resolution-independent; its geometry is
-            # authored below from each resolution's final Controls screen.
-            common_tga_files += build_controller_layout_art(Path(icon_staging))
+        # Controller Layout uses the same physical-position glyph sources as
+        # the HUD prompts. Its art is resolution-independent; its geometry is
+        # authored below from each resolution's final Controls screen.
+        common_tga_files += build_controller_layout_art(Path(icon_staging))
 
-        # Font atlases never ship here. They differ per resolution now, and the
-        # installer refuses a build where override-common.zip and a resolution
-        # archive disagree about the same file -- "Two interface archives
-        # disagree about dialogfont10x10.tga", which is exactly what a shared
-        # copy alongside the per-resolution ones produces.
-        write_zip(args.output / "override-common.zip",
-                  common_tga_files + bundled)
-        shutil.rmtree(icon_staging, ignore_errors=True)
+    # No font atlas ships here or in a set: the module draws every font itself
+    # (K1RuntimeAssets.cpp ApplyTextPreferences).
+    write_zip(args.output / "override-common.zip",
+              common_tga_files + bundled)
+    shutil.rmtree(icon_staging, ignore_errors=True)
 
-        # The names of the bundled art, so the installer can tell it apart from our
-        # own files and defer to whatever is already in Override. K1CP, for one,
-        # replaces two icons the HD pack also ships; art we merely bundle should
-        # never win over a mod the player installed on purpose.
-        (args.output / "bundled-override.txt").write_text(
-            chr(10).join(path.name for path in bundled) + chr(10),
-            encoding="utf-8")
+    # The names of the bundled art, so the installer can tell it apart from our
+    # own files and defer to whatever is already in Override. K1CP, for one,
+    # replaces two icons the HD pack also ships; art we merely bundle should
+    # never win over a mod the player installed on purpose.
+    (args.output / "bundled-override.txt").write_text(
+        chr(10).join(path.name for path in bundled) + chr(10),
+        encoding="utf-8")
 
     catalog_lines = ["# category\twidth\theight\tcanvasWidth\tcanvasHeight\toverlayWidth\tcenteringWidth\tcenteringHeight"]
     # Progress for the build script's bar: it turns "[done/total] label" lines
@@ -1891,7 +1765,7 @@ def main() -> int:
                 item["centering_domain"]["width"],
                 item["centering_domain"]["height"],
             )))
-            jobs.append((category, resolution, args, geometry, derived_sources, hd_font_atlases))
+            jobs.append((category, resolution, args, geometry, derived_sources))
     # The resolutions side by side, one process each, as many at once as the machine has
     # cores less two: each depends only on the inputs read above, and one after another
     # they took half an hour (2026-10-27). Each archive is the same whichever order they

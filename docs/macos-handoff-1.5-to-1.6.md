@@ -146,7 +146,9 @@ features** (Icon Size, HUD Size, Text Size, issue 92 and others): this document 
 | 145 | X is Assemble on the workbench (issue 104) |
 | 146 | Equipment rows no longer grow on every slot change (issue 106) |
 | 147 | Check: a crash on character creation's Feats page (issue 107, Mac only) |
+| 148 | One `lbl_mileftbot.tga` for every size; blend table version 7 |
 | 149 | SDL loaded all or none (audit F-14) |
+| 150 | The old HD font deleted; every style's size from a table |
 
 Items 46 and 47 are in the 1.5.1 group below (46: the controller events log; 47: a Linux
 pad's own key, Windows and Wine only).
@@ -1951,6 +1953,39 @@ still names the first missing function. A syntax-only clang compile on Windows w
 `dlfcn.h`, `unistd.h` and `mach-o/dyld.h` raised nothing in the changed lines (only
 `CLOCK_MONOTONIC`, which the stubs leave out). **How to check:** nothing changes with the
 shipped `kmrp-sdl3.dylib`: the log still says `SDL3 3.4.16 loaded from ...` and a pad works.
+
+## 150. The old HD font deleted; every style's size from a table (Windows 2026-12-06)
+
+The old HD font is gone from the repository: `assets/hd-fonts` (its 18 atlases and TXI
+files), `assets/fonts` (Old Republic, Arimo, `KOTOR_UI_Open.ttf`, the FontForge files and the
+glyph templates) and its tools (`build_font_from_ttf.py`, `build_font_scale_sets.py`,
+`build_kotor_font.py`, `export_glyph_templates.py`, `build_hd_fonts.py`), with the superseded
+HD Original tools `build_hd_original_fonts.py` and `build_hd_original_otf.py`. KMRP's two
+fonts are the game's own and KMRP Original HD. What Windows changed:
+
+- **The size reference.** Every style's size was reckoned from the old font's TXI files,
+  carried in the pack as `kmrfhdNN.txi`. Their 18 `fontheight` values are now a table, the same
+  numbers: `FONT_SIZE_REFERENCE` in the new `tools/hd_font_sizes.py` (no Windows imports) and
+  `kFontSizeReference` in `K1RuntimeAssets.cpp`. The pack no longer carries `kmrfhd`
+  (pack version 11).
+- **The sets.** `prepare_universal_resources.py` no longer takes the `hd_fonts` argument or
+  `--font-scale-sets`. Each set now carries the 18 TXI files the module writes for KMRP
+  Original HD at the set's size (`hd_font_sizes.shared_font_txi`) and no atlas; the layouts
+  are measured with them (the Controller Layout screen's captions, the Container's width,
+  the prompt list). The script also makes HD Original's `fnt_galahad14` from the texture
+  pack first (`build/native-runtime/hd-original-fonts`).
+- **The remapping screen's "?".** Its outline is in
+  `assets/controller-glyphs/remap-question-mark.json`, taken from `KOTOR_UI_Open.ttf`. The
+  controller patch's drawn mark is byte for byte the same.
+
+**What the Mac needs:** `macos/build.sh` still passes `$ROOT/assets/hd-fonts` and
+`--font-scale-sets`, which the script no longer accepts: drop both. `make_kmrp_assets.py`
+reads `assets/hd-fonts/<name>.txi` for `kmrfhdNN.txi`, which `fonts.cpp` (`FontSizes`,
+`Source("kmrfhd", ...)`) reads for its size: either write `fontheight <value>` from
+`hd_font_sizes.FONT_SIZE_REFERENCE`, or, like Windows, put the table into `fonts.cpp` and drop
+`kmrfhd`. `make_package_art.py` uses Arimo for the package art and needs another font
+(KMRP's own OFL fonts are in the KOTOR-KMRP Font Converter repository). **How to check:**
+text is the same size as before at every text size, and the Mac's sets build.
 
 ## Windows-only changes from 1.5 to 1.6 (nothing for the Mac)
 

@@ -14,8 +14,8 @@ capstone     # 5.0.9  -- disassembling what a build script just assembled, which
              #           (tools/build_area_fog_fix.py, tools/build_map_note_table.py);
              #           and the KPM edition's relocation table, which the build
              #           cannot make without it (tools/kpm_relocations.py)
-fonttools    # 4.68.0 -- reading vector outlines when rendering font atlases
-             #           (tools/build_kotor_font.py)
+fonttools    # 4.68.0 -- reading vector outlines when drawing HD Original's atlases
+             #           (tools/build_hd_original_atlases.py)
 shapely      # 2.2.0  -- controller pictures as outlines: offsetting, unions and the
              #           glow rings (tools/controller_drawn_art.py,
              #           tools/build_controller_glyph_vectors.py); the controller

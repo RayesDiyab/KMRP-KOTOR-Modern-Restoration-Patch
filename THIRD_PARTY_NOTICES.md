@@ -487,42 +487,27 @@ Keep these credits with any public release. Confirm any additional redistributio
 **No font file is redistributed by the KMRP installer.** (The KMRP Font Converter, a
 separate download, carries two of KMRP's own OFL fonts: see its section below. Until
 2026-11-08 this line said no font file was redistributed at all.) The patcher embeds only rendered TGA glyph
-atlases; the `.ttf`/`.otf` files under `assets/fonts/` are build-time inputs
-that stay on the build machine. Verified by inspecting every embedded archive —
+atlases (KMRP Original HD's are drawn from KMRP's own OFL fonts, in the KOTOR-KMRP Font
+Converter repository).
+Until 2026-12-06 `assets/fonts/` held build-time inputs that stayed on the build machine
+(the two faces below and KMRP's trace of the game's font, `KOTOR_UI_Open.ttf`). Verified by inspecting every embedded archive —
 there is no `.ttf` or `.otf` anywhere in the shipped executable. Re-checked
 2026-09-24 on the installer (`ECA3DE4B…`): none of its 49 embedded archives
 holds a font file, and the raw installer contains neither OpenType table tag
 (`OTTO`, `glyf`).
 
-### Arimo — item descriptions and dialogue subtitles (`fnt_d16x16b`)
+### Arimo and Old Republic: the old HD font, not used since 1.6
 
-Apache License 2.0, by Steve Matteson / Google Fonts. A metrically compatible
-substitute for Arial, chosen because the vanilla dialogue atlas is
-Helvetica/Arial-like (true lowercase with real descenders, unlike the
-small-caps menu atlases).
-
-https://fonts.google.com/specimen/Arimo
-
-### Old Republic — menus, item names, buttons (the other 17 resrefs)
-
-By **Trollax Kinora**, published on dafont and marked **"free for personal
-use"**:
-
-https://www.dafont.com/old-republic.font
-
-The author's own note states it is "a reproduction of the font from the Lucas
-Arts game, Knights of the Old Republic II ... made ... from screens of the
-game", and that because it is "designed after the intellectual property of
-someone else it will never be released as anything other than for personal
-use." Permission to redistribute was requested and is not expected to be
-granted, since those rights are not the author's to give.
-
-**Decision on record**: ship it inside the patcher (which already requires
-owning the game) and remove it if Lucasfilm objects. See
-`reverse-engineering/font-atlases.md` for the full reasoning, including why
-`assets/fonts/KOTOR_UI_Open.ttf` — our own trace of the game's 32px
-`dialogfont32x32` master — is only a *typographic* fallback and not a cleaner
-one legally, being derived from the same underlying IP.
+The old HD font, KMRP's HD style until 2026-10-18 and shipped until 2026-10-31, was baked
+from two faces: **Arimo** (Apache License 2.0, by Steve Matteson / Google Fonts) for
+`fnt_d16x16b`, `fnt_d16x16` and `fnt_d10x10b`, and **Old Republic** by **Trollax Kinora**
+(dafont, marked "free for personal use") for the other fifteen. The Old Republic author's
+note calls it a reproduction of the game's font made from screens of the game, and says
+it will never be released as anything other than for personal use; the decision on record
+was to ship its rendered atlases with the patcher and remove them if Lucasfilm objected.
+That question is closed: no KMRP release since 1.6 carries an atlas of that font, and its
+faces, atlases and tools were deleted from the repository on 2026-12-06. They remain in git
+history (before that day), and `reverse-engineering/font-atlases.md` keeps the reasoning.
 
 ### Aurebesh — lettering on the Controller Layout screen's edge art
 

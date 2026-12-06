@@ -155,6 +155,12 @@
 "sizes": 1,
 "worst": 1.0
 },
+"active HUD|mipc210x7.gui|root/LBL_NAME|runtime single line width|KMRP": {
+"at": "3440x1440",
+"review": "unreviewed",
+"sizes": 1,
+"worst": 61.55
+},
 "active HUD|mipc210x7.gui|root/TB_SOLO|overlap:root/TB_PAUSE|KMRP": {
 "at": "3440x1440",
 "review": "unreviewed",
@@ -329,6 +335,12 @@
 "sizes": 648,
 "worst": 6.0
 },
+"active HUD|mipc28x6.gui|root/LBL_ACTIONDESC|unbreakable word|KMRP": {
+"at": "1920x540",
+"review": "unreviewed",
+"sizes": 12,
+"worst": 23.305
+},
 "active HUD|mipc28x6.gui|root/LBL_ARROW|text one line|KMRP": {
 "at": "15360x8640",
 "review": "not applicable: the control holds no text; it is art",
@@ -378,10 +390,10 @@
 "worst": 156.0
 },
 "active HUD|mipc28x6.gui|root/LBL_NAME|runtime single line width|KMRP": {
-"at": "6884x3872",
+"at": "15360x8640",
 "review": "upper bound: the longest corpus name on one line; rows wrap or grow at run time (K1TextRows)",
-"sizes": 61,
-"worst": 81.998
+"sizes": 670,
+"worst": 372.005
 },
 "active HUD|mipc28x6.gui|root/LBL_QUEUE1|text one line|KMRP": {
 "at": "1920x540",
@@ -440,8 +452,8 @@
 "blend|container.gui|root/BTN_CANCEL|blend neighbour:WIDTH|KMRP": {
 "at": "4089x3067",
 "review": "not loaded on Windows: Live Layout makes this screen; the blend stays for the Mac until handoff item 102",
-"sizes": 179,
-"worst": 186
+"sizes": 345,
+"worst": 312
 },
 "blend|container.gui|root/BTN_GIVEITEMS|blend neighbour:TOP|KMRP": {
 "at": "7701x4332",
@@ -452,8 +464,8 @@
 "blend|container.gui|root/BTN_GIVEITEMS|blend neighbour:WIDTH|KMRP": {
 "at": "4089x3067",
 "review": "not loaded on Windows: Live Layout makes this screen; the blend stays for the Mac until handoff item 102",
-"sizes": 179,
-"worst": 186
+"sizes": 345,
+"worst": 312
 },
 "blend|container.gui|root/BTN_OK|blend neighbour:TOP|KMRP": {
 "at": "7701x4332",
@@ -464,14 +476,14 @@
 "blend|container.gui|root/BTN_OK|blend neighbour:WIDTH|KMRP": {
 "at": "4089x3067",
 "review": "not loaded on Windows: Live Layout makes this screen; the blend stays for the Mac until handoff item 102",
-"sizes": 179,
-"worst": 186
+"sizes": 345,
+"worst": 312
 },
 "blend|container.gui|root/LBL_MESSAGE|blend neighbour:WIDTH|KMRP": {
 "at": "4089x3067",
 "review": "not loaded on Windows: Live Layout makes this screen; the blend stays for the Mac until handoff item 102",
-"sizes": 182,
-"worst": 186
+"sizes": 354,
+"worst": 312
 },
 "blend|container.gui|root/LB_ITEMS/SCROLLBAR|blend neighbour:HEIGHT|KMRP": {
 "at": "7701x4332",
@@ -488,8 +500,8 @@
 "blend|container.gui|root/LB_ITEMS|blend neighbour:WIDTH|KMRP": {
 "at": "4089x3067",
 "review": "not loaded on Windows: Live Layout makes this screen; the blend stays for the Mac until handoff item 102",
-"sizes": 179,
-"worst": 186
+"sizes": 345,
+"worst": 312
 },
 "blend|container.gui|root|blend neighbour:HEIGHT|KMRP": {
 "at": "7701x4332",
@@ -500,8 +512,8 @@
 "blend|container.gui|root|blend neighbour:LEFT|KMRP": {
 "at": "3231x2423",
 "review": "not loaded on Windows: Live Layout makes this screen; the blend stays for the Mac until handoff item 102",
-"sizes": 62,
-"worst": 61
+"sizes": 153,
+"worst": 112
 },
 "blend|container.gui|root|blend neighbour:TOP|KMRP": {
 "at": "7660x4309",
@@ -512,8 +524,8 @@
 "blend|container.gui|root|blend neighbour:WIDTH|KMRP": {
 "at": "4089x3067",
 "review": "not loaded on Windows: Live Layout makes this screen; the blend stays for the Mac until handoff item 102",
-"sizes": 157,
-"worst": 186
+"sizes": 333,
+"worst": 312
 },
 "blend|equip.gui|root/LB_ITEMS/SCROLLBAR|blend neighbour:HEIGHT|KMRP": {
 "at": "1036x583",
@@ -545,101 +557,53 @@
 "sizes": 7,
 "worst": 30
 },
-"blend|kmrplayout.gui|root/DECO_08|blend neighbour:HEIGHT|KMRP": {
-"at": "6884x3872",
-"review": "real, cosmetic: decorative art of the layout picker at blended sizes, DECO_05 17 px off at 1920x540",
-"sizes": 68,
-"worst": 1090
-},
-"blend|kmrplayout.gui|root/DECO_08|blend neighbour:LEFT|KMRP": {
-"at": "6884x3872",
-"review": "real, cosmetic: decorative art of the layout picker at blended sizes, DECO_05 17 px off at 1920x540",
-"sizes": 37,
-"worst": 93
-},
-"blend|kmrplayout.gui|root/DECO_08|blend neighbour:TOP|KMRP": {
-"at": "6884x3872",
-"review": "real, cosmetic: decorative art of the layout picker at blended sizes, DECO_05 17 px off at 1920x540",
-"sizes": 61,
-"worst": 1146
-},
-"blend|kmrplayout.gui|root/DECO_08|blend neighbour:WIDTH|KMRP": {
-"at": "6884x3872",
-"review": "real, cosmetic: decorative art of the layout picker at blended sizes, DECO_05 17 px off at 1920x540",
-"sizes": 66,
-"worst": 544
-},
-"blend|kmrplayout.gui|root/DECO_09|blend neighbour:HEIGHT|KMRP": {
-"at": "6884x3872",
-"review": "real, cosmetic: decorative art of the layout picker at blended sizes, DECO_05 17 px off at 1920x540",
-"sizes": 68,
-"worst": 1090
-},
-"blend|kmrplayout.gui|root/DECO_09|blend neighbour:LEFT|KMRP": {
-"at": "6884x3872",
-"review": "real, cosmetic: decorative art of the layout picker at blended sizes, DECO_05 17 px off at 1920x540",
-"sizes": 37,
-"worst": 5376
-},
-"blend|kmrplayout.gui|root/DECO_09|blend neighbour:TOP|KMRP": {
-"at": "6884x3872",
-"review": "real, cosmetic: decorative art of the layout picker at blended sizes, DECO_05 17 px off at 1920x540",
-"sizes": 61,
-"worst": 1146
-},
-"blend|kmrplayout.gui|root/DECO_09|blend neighbour:WIDTH|KMRP": {
-"at": "6884x3872",
-"review": "real, cosmetic: decorative art of the layout picker at blended sizes, DECO_05 17 px off at 1920x540",
-"sizes": 66,
-"worst": 544
-},
-"blend|kmrplayout.gui|root/TEXT_00|blend neighbour:HEIGHT|KMRP": {
-"at": "3629x2722",
-"review": "unreviewed",
-"sizes": 4,
-"worst": 27
-},
 "blend|kmrplayout.gui|root/TEXT_00|blend neighbour:LEFT|KMRP": {
 "at": "6843x3849",
 "review": "unreviewed",
-"sizes": 82,
-"worst": 50
+"sizes": 44,
+"worst": 83
 },
 "blend|kmrplayout.gui|root/TEXT_01|blend neighbour:LEFT|KMRP": {
 "at": "6843x3849",
 "review": "unreviewed",
-"sizes": 82,
-"worst": 50
-},
-"blend|kmrplayout.gui|root/TEXT_02|blend neighbour:LEFT|KMRP": {
-"at": "1421x1066",
-"review": "unreviewed",
-"sizes": 1,
-"worst": 1
+"sizes": 44,
+"worst": 83
 },
 "blend|kmrplayout.gui|root/TEXT_03|blend neighbour:LEFT|KMRP": {
 "at": "6843x3849",
 "review": "unreviewed",
-"sizes": 82,
-"worst": 50
+"sizes": 44,
+"worst": 83
 },
 "blend|kmrplayout.gui|root/TEXT_04|blend neighbour:LEFT|KMRP": {
 "at": "6843x3849",
 "review": "unreviewed",
-"sizes": 82,
-"worst": 50
+"sizes": 44,
+"worst": 83
 },
-"blend|kmrplayout.gui|root/TEXT_08|blend neighbour:HEIGHT|KMRP": {
-"at": "1759x1319",
-"review": "unreviewed",
-"sizes": 2,
-"worst": 10
-},
-"blend|kmrplayout.gui|root/TEXT_09|blend neighbour:HEIGHT|KMRP": {
+"blend|kmrplayout.gui|root/TEXT_05|blend neighbour:HEIGHT|KMRP": {
 "at": "3629x2722",
 "review": "unreviewed",
-"sizes": 2,
+"sizes": 8,
 "worst": 27
+},
+"blend|kmrplayout.gui|root/TEXT_05|blend neighbour:TOP|KMRP": {
+"at": "2096x1572",
+"review": "unreviewed",
+"sizes": 1,
+"worst": 2
+},
+"blend|kmrplayout.gui|root/TEXT_06|blend neighbour:HEIGHT|KMRP": {
+"at": "3599x2699",
+"review": "unreviewed",
+"sizes": 1,
+"worst": 16
+},
+"blend|kmrplayout.gui|root/TEXT_12|blend neighbour:HEIGHT|KMRP": {
+"at": "3261x2446",
+"review": "unreviewed",
+"sizes": 13,
+"worst": 26
 },
 "blend|pwrlvlup.gui|root/LB_POWERS/SCROLLBAR|blend neighbour:HEIGHT|KMRP": {
 "at": "1159x652",
@@ -734,13 +698,13 @@
 "panel|abilities.gui|root/LB_ABILITY/PROTOITEM|runtime single line width|KMRP": {
 "at": "15360x8640",
 "review": "upper bound: the longest corpus name on one line; rows wrap or grow at run time (K1TextRows)",
-"sizes": 588,
-"worst": 2213.999
+"sizes": 632,
+"worst": 2550.999
 },
 "panel|abilities.gui|root/LB_ABILITY/PROTOITEM|runtime text height|KMRP": {
 "at": "15360x8640",
 "review": "unreviewed",
-"sizes": 468,
+"sizes": 494,
 "worst": 96.0
 },
 "panel|character.gui|root/BTN_EXIT|overlap:root/BTN_SCRIPTS|KMRP": {
@@ -891,31 +855,31 @@
 "at": "15360x8640",
 "review": "upper bound: the longest corpus name on one line; rows wrap or grow at run time (K1TextRows)",
 "sizes": 672,
-"worst": 2615.493
+"worst": 2960.999
 },
 "panel|container.gui|root/LB_ITEMS/PROTOITEM|runtime text height|KMRP": {
 "at": "15360x8640",
 "review": "unreviewed",
-"sizes": 582,
+"sizes": 611,
 "worst": 108.0
 },
 "panel|debug.gui|root/LB_OPTIONS/PROTOITEM|single line width|KMRP": {
 "at": "15360x8640",
 "review": "unreviewed",
-"sizes": 52,
-"worst": 675.496
+"sizes": 63,
+"worst": 701.489
 },
 "panel|debug.gui|root/LB_OPTIONS/PROTOITEM|text height|KMRP": {
 "at": "6884x3872",
 "review": "unreviewed",
-"sizes": 40,
+"sizes": 51,
 "worst": 31.0
 },
 "panel|debug.gui|root/LB_OPTIONS/PROTOITEM|unbreakable word|KMRP": {
 "at": "15360x8640",
 "review": "unreviewed",
 "sizes": 1,
-"worst": 108.498
+"worst": 125.537
 },
 "panel|dialog.gui|root/LBL_MESSAGE|text one line|KMRP": {
 "at": "15360x8640",
@@ -956,8 +920,8 @@
 "panel|equip.gui|root/LB_ITEMS/PROTOITEM|runtime single line width|KMRP": {
 "at": "15360x8640",
 "review": "upper bound: the longest corpus name on one line; rows wrap or grow at run time (K1TextRows)",
-"sizes": 611,
-"worst": 2552.493
+"sizes": 672,
+"worst": 2897.999
 },
 "panel|equip.gui|root/LB_ITEMS/PROTOITEM|runtime text height|KMRP": {
 "at": "6884x3872",
@@ -986,20 +950,20 @@
 "panel|ftchrgen.gui|root/LB_FEATS/PROTOITEM|runtime single line width|KMRP": {
 "at": "15360x8640",
 "review": "upper bound: the longest corpus name on one line; rows wrap or grow at run time (K1TextRows)",
-"sizes": 588,
-"worst": 2213.999
+"sizes": 632,
+"worst": 2550.999
 },
 "panel|ftchrgen.gui|root/LB_FEATS/PROTOITEM|single line width|KMRP": {
 "at": "15360x8640",
 "review": "unreviewed",
 "sizes": 26,
-"worst": 248.499
+"worst": 331.0
 },
 "panel|ftchrgen.gui|root/LB_FEATS/PROTOITEM|unbreakable word|KMRP": {
 "at": "15360x8640",
 "review": "unreviewed",
 "sizes": 26,
-"worst": 248.499
+"worst": 331.0
 },
 "panel|galaxymap.gui|root/LBL_Planet_Kashyyyk|overlap:root/LBL_Planet_Manaan|KMRP": {
 "at": "4096x3072",
@@ -1019,6 +983,12 @@
 "sizes": 7,
 "worst": 1.0
 },
+"panel|inventory.gui|root/LBL_CREDITS_VALUE|runtime single line width|KMRP": {
+"at": "800x600",
+"review": "unreviewed",
+"sizes": 4,
+"worst": 7.891
+},
 "panel|inventory.gui|root/LB_DESCRIPTION/SCROLLBAR|scrollbar inside|KMRP": {
 "at": "1600x900",
 "review": "rounding: at most one pixel, between neighbours at these sizes",
@@ -1028,14 +998,14 @@
 "panel|inventory.gui|root/LB_ITEMS/PROTOITEM|runtime single line width|KMRP": {
 "at": "15360x8640",
 "review": "upper bound: the longest corpus name on one line; rows wrap or grow at run time (K1TextRows)",
-"sizes": 611,
-"worst": 2553.493
+"sizes": 672,
+"worst": 2898.999
 },
 "panel|journal.gui|root/LBL_ITEM_DESCRIPTION/PROTOITEM|runtime single line width|KMRP": {
 "at": "15360x8640",
 "review": "upper bound: the longest corpus name on one line; rows wrap or grow at run time (K1TextRows)",
-"sizes": 551,
-"worst": 1915.496
+"sizes": 600,
+"worst": 2066.818
 },
 "panel|journal.gui|root/LBL_ITEM_DESCRIPTION/SCROLLBAR|scrollbar inside|KMRP": {
 "at": "1600x900",
@@ -1046,8 +1016,8 @@
 "panel|journal.gui|root/LB_ITEMS/PROTOITEM|runtime single line width|KMRP": {
 "at": "15360x8640",
 "review": "upper bound: the longest corpus name on one line; rows wrap or grow at run time (K1TextRows)",
-"sizes": 622,
-"worst": 2557.493
+"sizes": 672,
+"worst": 2902.999
 },
 "panel|kmrplayout.gui|root/BTN_BACK|containment|KMRP": {
 "at": "1920x540",
@@ -1086,16 +1056,16 @@
 "worst": 120.0
 },
 "panel|kmrplayout.gui|root/DECO_08|text one line|KMRP": {
-"at": "6884x3872",
+"at": "15360x8640",
 "review": "not applicable: the control holds no text, or is sized 0 and kept for its ID (build_controller_layout.py)",
-"sizes": 406,
-"worst": 96.0
+"sizes": 547,
+"worst": 192.0
 },
 "panel|kmrplayout.gui|root/DECO_09|text one line|KMRP": {
-"at": "6884x3872",
+"at": "15360x8640",
 "review": "not applicable: the control holds no text, or is sized 0 and kept for its ID (build_controller_layout.py)",
-"sizes": 406,
-"worst": 96.0
+"sizes": 547,
+"worst": 192.0
 },
 "panel|kmrplayout.gui|root/LBL_KBM|text one line|KMRP": {
 "at": "15360x8640",
@@ -1196,8 +1166,8 @@
 "panel|mainmenu.gui|root/BTN_WARP|single line width|KMRP": {
 "at": "15360x8640",
 "review": "not shown: hidden as the menu is built, and shown only on the way back from the list it opens itself (CSWGuiMainMenu)",
-"sizes": 443,
-"worst": 433.498
+"sizes": 468,
+"worst": 480.003
 },
 "panel|mainmenu.gui|root/BTN_WARP|text height|KMRP": {
 "at": "15360x8640",
@@ -1214,26 +1184,26 @@
 "panel|mainmenu.gui|root/BTN_WARP|unbreakable word|KMRP": {
 "at": "15360x8640",
 "review": "not shown: hidden as the menu is built, and shown only on the way back from the list it opens itself (CSWGuiMainMenu)",
-"sizes": 443,
-"worst": 433.498
+"sizes": 468,
+"worst": 480.003
 },
 "panel|mainmenu.gui|root/LB_MODULES/PROTOITEM|single line width|KMRP": {
 "at": "15360x8640",
 "review": "not shown: hidden as the menu is built, and shown only on the way back from the list it opens itself (CSWGuiMainMenu)",
-"sizes": 311,
-"worst": 881.008
+"sizes": 374,
+"worst": 1001.001
 },
 "panel|mainmenu.gui|root/LB_MODULES/PROTOITEM|unbreakable word|KMRP": {
 "at": "15360x8640",
 "review": "not shown: hidden as the menu is built, and shown only on the way back from the list it opens itself (CSWGuiMainMenu)",
-"sizes": 311,
-"worst": 881.008
+"sizes": 374,
+"worst": 1001.001
 },
 "panel|mainmenu10x7.gui|root/BTN_WARP|single line width|KMRP": {
 "at": "15360x8640",
 "review": "not shown: hidden as the menu is built, and shown only on the way back from the list it opens itself (CSWGuiMainMenu)",
 "sizes": 26,
-"worst": 282.498
+"worst": 329.003
 },
 "panel|mainmenu10x7.gui|root/BTN_WARP|text height|KMRP": {
 "at": "15360x8640",
@@ -1251,25 +1221,25 @@
 "at": "15360x8640",
 "review": "not shown: hidden as the menu is built, and shown only on the way back from the list it opens itself (CSWGuiMainMenu)",
 "sizes": 26,
-"worst": 282.498
+"worst": 329.003
 },
 "panel|mainmenu10x7.gui|root/LB_MODULES/PROTOITEM|single line width|KMRP": {
 "at": "15360x8640",
 "review": "not shown: hidden as the menu is built, and shown only on the way back from the list it opens itself (CSWGuiMainMenu)",
-"sizes": 311,
-"worst": 881.008
+"sizes": 374,
+"worst": 1001.001
 },
 "panel|mainmenu10x7.gui|root/LB_MODULES/PROTOITEM|unbreakable word|KMRP": {
 "at": "15360x8640",
 "review": "not shown: hidden as the menu is built, and shown only on the way back from the list it opens itself (CSWGuiMainMenu)",
-"sizes": 311,
-"worst": 881.008
+"sizes": 374,
+"worst": 1001.001
 },
 "panel|mainmenu12x9.gui|root/BTN_WARP|single line width|KMRP": {
 "at": "15360x8640",
 "review": "not shown: hidden as the menu is built, and shown only on the way back from the list it opens itself (CSWGuiMainMenu)",
 "sizes": 26,
-"worst": 282.498
+"worst": 329.003
 },
 "panel|mainmenu12x9.gui|root/BTN_WARP|text height|KMRP": {
 "at": "15360x8640",
@@ -1287,25 +1257,25 @@
 "at": "15360x8640",
 "review": "not shown: hidden as the menu is built, and shown only on the way back from the list it opens itself (CSWGuiMainMenu)",
 "sizes": 26,
-"worst": 282.498
+"worst": 329.003
 },
 "panel|mainmenu12x9.gui|root/LB_MODULES/PROTOITEM|single line width|KMRP": {
 "at": "15360x8640",
 "review": "not shown: hidden as the menu is built, and shown only on the way back from the list it opens itself (CSWGuiMainMenu)",
-"sizes": 311,
-"worst": 881.008
+"sizes": 374,
+"worst": 1001.001
 },
 "panel|mainmenu12x9.gui|root/LB_MODULES/PROTOITEM|unbreakable word|KMRP": {
 "at": "15360x8640",
 "review": "not shown: hidden as the menu is built, and shown only on the way back from the list it opens itself (CSWGuiMainMenu)",
-"sizes": 311,
-"worst": 881.008
+"sizes": 374,
+"worst": 1001.001
 },
 "panel|mainmenu16x12.gui|root/BTN_WARP|single line width|KMRP": {
 "at": "15360x8640",
 "review": "not shown: hidden as the menu is built, and shown only on the way back from the list it opens itself (CSWGuiMainMenu)",
 "sizes": 26,
-"worst": 282.498
+"worst": 329.003
 },
 "panel|mainmenu16x12.gui|root/BTN_WARP|text height|KMRP": {
 "at": "15360x8640",
@@ -1323,25 +1293,25 @@
 "at": "15360x8640",
 "review": "not shown: hidden as the menu is built, and shown only on the way back from the list it opens itself (CSWGuiMainMenu)",
 "sizes": 26,
-"worst": 282.498
+"worst": 329.003
 },
 "panel|mainmenu16x12.gui|root/LB_MODULES/PROTOITEM|single line width|KMRP": {
 "at": "15360x8640",
 "review": "not shown: hidden as the menu is built, and shown only on the way back from the list it opens itself (CSWGuiMainMenu)",
-"sizes": 311,
-"worst": 881.008
+"sizes": 374,
+"worst": 1001.001
 },
 "panel|mainmenu16x12.gui|root/LB_MODULES/PROTOITEM|unbreakable word|KMRP": {
 "at": "15360x8640",
 "review": "not shown: hidden as the menu is built, and shown only on the way back from the list it opens itself (CSWGuiMainMenu)",
-"sizes": 311,
-"worst": 881.008
+"sizes": 374,
+"worst": 1001.001
 },
 "panel|mainmenu8x6.gui|root/BTN_WARP|single line width|KMRP": {
 "at": "15360x8640",
 "review": "not shown: hidden as the menu is built, and shown only on the way back from the list it opens itself (CSWGuiMainMenu)",
 "sizes": 26,
-"worst": 282.498
+"worst": 329.003
 },
 "panel|mainmenu8x6.gui|root/BTN_WARP|text height|KMRP": {
 "at": "15360x8640",
@@ -1359,19 +1329,19 @@
 "at": "15360x8640",
 "review": "not shown: hidden as the menu is built, and shown only on the way back from the list it opens itself (CSWGuiMainMenu)",
 "sizes": 26,
-"worst": 282.498
+"worst": 329.003
 },
 "panel|mainmenu8x6.gui|root/LB_MODULES/PROTOITEM|single line width|KMRP": {
 "at": "15360x8640",
 "review": "not shown: hidden as the menu is built, and shown only on the way back from the list it opens itself (CSWGuiMainMenu)",
-"sizes": 311,
-"worst": 881.008
+"sizes": 374,
+"worst": 1001.001
 },
 "panel|mainmenu8x6.gui|root/LB_MODULES/PROTOITEM|unbreakable word|KMRP": {
 "at": "15360x8640",
 "review": "not shown: hidden as the menu is built, and shown only on the way back from the list it opens itself (CSWGuiMainMenu)",
-"sizes": 311,
-"worst": 881.008
+"sizes": 374,
+"worst": 1001.001
 },
 "panel|map.gui|root/BTN_PRTYSLCT|text one line|KMRP": {
 "at": "1920x540",
@@ -1406,8 +1376,8 @@
 "panel|optfeedback.gui|root/LB_OPTIONS/PROTOITEM|unbreakable word|KMRP": {
 "at": "15360x8640",
 "review": "unreviewed",
-"sizes": 1,
-"worst": 217.495
+"sizes": 26,
+"worst": 252.003
 },
 "panel|optgameplay.gui|root/CB_AUTOSAVE|overlap:root/CB_REVERSE|KMRP": {
 "at": "961x721",
@@ -1538,14 +1508,14 @@
 "panel|optkeymapping.gui|root/LST_EventList/PROTOITEM|single line width|KMRP": {
 "at": "15360x8640",
 "review": "unreviewed",
-"sizes": 26,
-"worst": 631.496
+"sizes": 52,
+"worst": 805.004
 },
 "panel|optkeymapping.gui|root/LST_EventList/PROTOITEM|unbreakable word|KMRP": {
 "at": "15360x8640",
 "review": "unreviewed",
-"sizes": 1,
-"worst": 390.499
+"sizes": 2,
+"worst": 481.003
 },
 "panel|optkeymapping.gui|root/LST_EventList/SCROLLBAR|scrollbar inside|KMRP": {
 "at": "15360x8640",
@@ -1634,20 +1604,20 @@
 "panel|pwrlvlup.gui|root/LB_POWERS/PROTOITEM|runtime single line width|KMRP": {
 "at": "15360x8640",
 "review": "upper bound: the longest corpus name on one line; rows wrap or grow at run time (K1TextRows)",
-"sizes": 588,
-"worst": 2210.999
+"sizes": 622,
+"worst": 2547.999
 },
 "panel|pwrlvlup.gui|root/LB_POWERS/PROTOITEM|single line width|KMRP": {
 "at": "15360x8640",
 "review": "unreviewed",
-"sizes": 26,
-"worst": 358.0
+"sizes": 52,
+"worst": 400.004
 },
 "panel|pwrlvlup.gui|root/LB_POWERS/PROTOITEM|unbreakable word|KMRP": {
 "at": "15360x8640",
 "review": "unreviewed",
-"sizes": 26,
-"worst": 358.0
+"sizes": 52,
+"worst": 400.004
 },
 "panel|qorcpnl.gui|root/LB_DESC/PROTOITEM|text one line|KMRP": {
 "at": "6884x3872",
@@ -1664,8 +1634,8 @@
 "panel|questitem.gui|root/LB_ITEMS/PROTOITEM|runtime single line width|KMRP": {
 "at": "15360x8640",
 "review": "upper bound: the longest corpus name on one line; rows wrap or grow at run time (K1TextRows)",
-"sizes": 611,
-"worst": 2555.493
+"sizes": 672,
+"worst": 2900.999
 },
 "panel|questitem.gui|root/LB_ITEMS/PROTOITEM|runtime text height|KMRP": {
 "at": "6884x3872",
@@ -1688,13 +1658,13 @@
 "panel|questitem.gui|root/LB_ITEM_DESCRIPTION/PROTOITEM|runtime single line width|KMRP": {
 "at": "15360x8640",
 "review": "upper bound: the longest corpus name on one line; rows wrap or grow at run time (K1TextRows)",
-"sizes": 563,
-"worst": 1916.496
+"sizes": 600,
+"worst": 2067.818
 },
 "panel|questitem.gui|root/LB_ITEM_DESCRIPTION/PROTOITEM|runtime text height|KMRP": {
 "at": "15360x8640",
 "review": "unreviewed",
-"sizes": 400,
+"sizes": 442,
 "worst": 72.0
 },
 "panel|quickpnl.gui|root/BTN_STEPNAME1|overlap:root/BTN_STEPNAME2|KMRP": {
@@ -1742,26 +1712,26 @@
 "panel|skillinfo.gui|root/LB_SKILLS/PROTOITEM|text height|KMRP": {
 "at": "15360x8640",
 "review": "unreviewed",
-"sizes": 443,
+"sizes": 494,
 "worst": 672.0
 },
 "panel|skillinfo.gui|root/LB_SKILLS/PROTOITEM|unbreakable word|KMRP": {
 "at": "15360x8640",
 "review": "unreviewed",
-"sizes": 133,
-"worst": 665.505
+"sizes": 178,
+"worst": 726.001
 },
 "panel|store.gui|root/LBL_CREDITS_VALUE|runtime single line width|KMRP": {
-"at": "800x600",
+"at": "3629x2722",
 "review": "upper bound: the longest corpus name on one line; rows wrap or grow at run time (K1TextRows)",
-"sizes": 2,
-"worst": 3.0
+"sizes": 116,
+"worst": 41.898
 },
 "panel|store.gui|root/LB_INVITEMS/PROTOITEM|runtime single line width|KMRP": {
 "at": "15360x8640",
 "review": "upper bound: the longest corpus name on one line; rows wrap or grow at run time (K1TextRows)",
-"sizes": 622,
-"worst": 2559.493
+"sizes": 672,
+"worst": 2904.999
 },
 "panel|store.gui|root/LB_INVITEMS/PROTOITEM|runtime text height|KMRP": {
 "at": "6884x3872",
@@ -1772,8 +1742,8 @@
 "panel|store.gui|root/LB_SHOPITEMS/PROTOITEM|runtime single line width|KMRP": {
 "at": "15360x8640",
 "review": "upper bound: the longest corpus name on one line; rows wrap or grow at run time (K1TextRows)",
-"sizes": 622,
-"worst": 2559.493
+"sizes": 672,
+"worst": 2904.999
 },
 "panel|store.gui|root/LB_SHOPITEMS/PROTOITEM|runtime text height|KMRP": {
 "at": "6884x3872",
@@ -1820,8 +1790,8 @@
 "panel|upgrade.gui|root/LB_ITEMS/PROTOITEM|runtime single line width|KMRP": {
 "at": "15360x8640",
 "review": "upper bound: the longest corpus name on one line; rows wrap or grow at run time (K1TextRows)",
-"sizes": 622,
-"worst": 2557.493
+"sizes": 672,
+"worst": 2902.999
 },
 "panel|upgrade.gui|root/LB_ITEMS/PROTOITEM|runtime text height|KMRP": {
 "at": "6884x3872",
@@ -1838,8 +1808,8 @@
 "panel|upgradeitems.gui|root/LB_ITEMS/PROTOITEM|runtime single line width|KMRP": {
 "at": "15360x8640",
 "review": "upper bound: the longest corpus name on one line; rows wrap or grow at run time (K1TextRows)",
-"sizes": 611,
-"worst": 2554.493
+"sizes": 672,
+"worst": 2899.999
 },
 "panel|upgradeitems.gui|root/LB_ITEMS/PROTOITEM|runtime text height|KMRP": {
 "at": "6884x3872",
@@ -4517,6 +4487,12 @@
 "sizes": 63,
 "worst": 124.0
 },
+"unused HUD|maininterface.gui|root/LBL_NAME|runtime single line width|KMRP": {
+"at": "800x600",
+"review": "unreviewed",
+"sizes": 5,
+"worst": 37.662
+},
 "unused HUD|mi8x6.gui|root/LBL_ARROW|text one line|KMRP": {
 "at": "15360x8640",
 "review": "not loaded: a HUD file the game does not load at that size",
@@ -4586,13 +4562,13 @@
 "unused HUD|mi8x6.gui|root/LBL_NAME|runtime single line width|KMRP": {
 "at": "3629x2722",
 "review": "not loaded: a HUD file the game does not load at that size",
-"sizes": 102,
-"worst": 133.004
+"sizes": 249,
+"worst": 266.663
 },
 "unused HUD|mi8x6.gui|root/LBL_NAME|runtime text height|KMRP": {
 "at": "3629x2722",
 "review": "not loaded: a HUD file the game does not load at that size",
-"sizes": 91,
+"sizes": 217,
 "worst": 10.0
 },
 "unused HUD|mi8x6.gui|root/LBL_QUEUE1|text one line|KMRP": {
@@ -4949,6 +4925,12 @@
 "sizes": 1,
 "worst": 16.0
 },
+"unused HUD|mipc10x7.gui|root/LBL_ACTIONDESC|unbreakable word|KMRP": {
+"at": "1920x540",
+"review": "unreviewed",
+"sizes": 12,
+"worst": 23.305
+},
 "unused HUD|mipc10x7.gui|root/LBL_ARROW|text one line|KMRP": {
 "at": "15360x8640",
 "review": "not loaded: a HUD file the game does not load at that size",
@@ -5028,10 +5010,10 @@
 "worst": 300.0
 },
 "unused HUD|mipc10x7.gui|root/LBL_NAME|runtime single line width|KMRP": {
-"at": "6884x3872",
+"at": "15360x8640",
 "review": "not loaded: a HUD file the game does not load at that size",
-"sizes": 61,
-"worst": 81.998
+"sizes": 670,
+"worst": 372.005
 },
 "unused HUD|mipc10x7.gui|root/LBL_QUEUE1|text one line|KMRP": {
 "at": "6884x3872",
@@ -5399,6 +5381,18 @@
 "sizes": 1,
 "worst": 20.0
 },
+"unused HUD|mipc12x9.gui|root/LBL_ACTIONDESC|text height|KMRP": {
+"at": "3440x1440",
+"review": "unreviewed",
+"sizes": 1,
+"worst": 20.0
+},
+"unused HUD|mipc12x9.gui|root/LBL_ACTIONDESC|unbreakable word|KMRP": {
+"at": "1920x540",
+"review": "unreviewed",
+"sizes": 12,
+"worst": 23.305
+},
 "unused HUD|mipc12x9.gui|root/LBL_ARROW|text one line|KMRP": {
 "at": "15360x8640",
 "review": "not loaded: a HUD file the game does not load at that size",
@@ -5484,10 +5478,10 @@
 "worst": 300.0
 },
 "unused HUD|mipc12x9.gui|root/LBL_NAME|runtime single line width|KMRP": {
-"at": "6884x3872",
+"at": "15360x8640",
 "review": "not loaded: a HUD file the game does not load at that size",
-"sizes": 61,
-"worst": 81.998
+"sizes": 670,
+"worst": 372.005
 },
 "unused HUD|mipc12x9.gui|root/LBL_QUEUE1|text one line|KMRP": {
 "at": "15360x8640",
@@ -5723,6 +5717,12 @@
 "sizes": 9,
 "worst": 2.0
 },
+"unused HUD|mipc16x12.gui|root/BTN_CLOSEMENU0|single line width|KMRP": {
+"at": "1920x540",
+"review": "unreviewed",
+"sizes": 2,
+"worst": 0.989
+},
 "unused HUD|mipc16x12.gui|root/BTN_CLOSEMENU0|text height|KMRP": {
 "at": "15360x8640",
 "review": "not loaded: a HUD file the game does not load at that size",
@@ -5734,6 +5734,18 @@
 "review": "not loaded: a HUD file the game does not load at that size",
 "sizes": 672,
 "worst": 26.0
+},
+"unused HUD|mipc16x12.gui|root/BTN_CLOSEMENU0|unbreakable word|KMRP": {
+"at": "1920x540",
+"review": "unreviewed",
+"sizes": 2,
+"worst": 0.989
+},
+"unused HUD|mipc16x12.gui|root/BTN_CLOSEMENU1|single line width|KMRP": {
+"at": "1920x540",
+"review": "unreviewed",
+"sizes": 2,
+"worst": 0.989
 },
 "unused HUD|mipc16x12.gui|root/BTN_CLOSEMENU1|text height|KMRP": {
 "at": "15360x8640",
@@ -5747,6 +5759,18 @@
 "sizes": 672,
 "worst": 26.0
 },
+"unused HUD|mipc16x12.gui|root/BTN_CLOSEMENU1|unbreakable word|KMRP": {
+"at": "1920x540",
+"review": "unreviewed",
+"sizes": 2,
+"worst": 0.989
+},
+"unused HUD|mipc16x12.gui|root/BTN_CLOSEMENU2|single line width|KMRP": {
+"at": "1920x540",
+"review": "unreviewed",
+"sizes": 2,
+"worst": 0.989
+},
 "unused HUD|mipc16x12.gui|root/BTN_CLOSEMENU2|text height|KMRP": {
 "at": "15360x8640",
 "review": "not loaded: a HUD file the game does not load at that size",
@@ -5758,6 +5782,18 @@
 "review": "not loaded: a HUD file the game does not load at that size",
 "sizes": 672,
 "worst": 26.0
+},
+"unused HUD|mipc16x12.gui|root/BTN_CLOSEMENU2|unbreakable word|KMRP": {
+"at": "1920x540",
+"review": "unreviewed",
+"sizes": 2,
+"worst": 0.989
+},
+"unused HUD|mipc16x12.gui|root/BTN_CLOSEMENU3|single line width|KMRP": {
+"at": "1920x540",
+"review": "unreviewed",
+"sizes": 2,
+"worst": 0.989
 },
 "unused HUD|mipc16x12.gui|root/BTN_CLOSEMENU3|text height|KMRP": {
 "at": "15360x8640",
@@ -5771,6 +5807,18 @@
 "sizes": 672,
 "worst": 26.0
 },
+"unused HUD|mipc16x12.gui|root/BTN_CLOSEMENU3|unbreakable word|KMRP": {
+"at": "1920x540",
+"review": "unreviewed",
+"sizes": 2,
+"worst": 0.989
+},
+"unused HUD|mipc16x12.gui|root/BTN_CLOSEMENU4|single line width|KMRP": {
+"at": "1920x540",
+"review": "unreviewed",
+"sizes": 2,
+"worst": 0.989
+},
 "unused HUD|mipc16x12.gui|root/BTN_CLOSEMENU4|text height|KMRP": {
 "at": "15360x8640",
 "review": "not loaded: a HUD file the game does not load at that size",
@@ -5783,6 +5831,18 @@
 "sizes": 672,
 "worst": 26.0
 },
+"unused HUD|mipc16x12.gui|root/BTN_CLOSEMENU4|unbreakable word|KMRP": {
+"at": "1920x540",
+"review": "unreviewed",
+"sizes": 2,
+"worst": 0.989
+},
+"unused HUD|mipc16x12.gui|root/BTN_CLOSEMENU5|single line width|KMRP": {
+"at": "1920x540",
+"review": "unreviewed",
+"sizes": 2,
+"worst": 0.989
+},
 "unused HUD|mipc16x12.gui|root/BTN_CLOSEMENU5|text height|KMRP": {
 "at": "15360x8640",
 "review": "not loaded: a HUD file the game does not load at that size",
@@ -5794,6 +5854,12 @@
 "review": "not loaded: a HUD file the game does not load at that size",
 "sizes": 672,
 "worst": 26.0
+},
+"unused HUD|mipc16x12.gui|root/BTN_CLOSEMENU5|unbreakable word|KMRP": {
+"at": "1920x540",
+"review": "unreviewed",
+"sizes": 2,
+"worst": 0.989
 },
 "unused HUD|mipc16x12.gui|root/BTN_EQU|text one line|KMRP": {
 "at": "1920x540",
@@ -5860,6 +5926,12 @@
 "review": "not loaded: a HUD file the game does not load at that size",
 "sizes": 1,
 "worst": 4.0
+},
+"unused HUD|mipc16x12.gui|root/LBL_ACTIONDESC|unbreakable word|KMRP": {
+"at": "1920x540",
+"review": "unreviewed",
+"sizes": 12,
+"worst": 23.305
 },
 "unused HUD|mipc16x12.gui|root/LBL_ARROW|text one line|KMRP": {
 "at": "15360x8640",
@@ -5952,10 +6024,10 @@
 "worst": 303.0
 },
 "unused HUD|mipc16x12.gui|root/LBL_NAME|runtime single line width|KMRP": {
-"at": "6884x3872",
+"at": "15360x8640",
 "review": "not loaded: a HUD file the game does not load at that size",
-"sizes": 61,
-"worst": 81.998
+"sizes": 670,
+"worst": 372.005
 },
 "unused HUD|mipc16x12.gui|root/LBL_QUEUE0|text one line|KMRP": {
 "at": "1920x540",
@@ -6528,16 +6600,16 @@
 "worst": 4.0
 },
 "unused HUD|mipc210x7.gui|root/LBL_ACTIONDESC|runtime text height|KMRP": {
-"at": "1299x974",
+"at": "3629x2722",
 "review": "not loaded: a HUD file the game does not load at that size",
-"sizes": 15,
-"worst": 11.0
+"sizes": 202,
+"worst": 33.0
 },
 "unused HUD|mipc210x7.gui|root/LBL_ACTIONDESC|unbreakable word|KMRP": {
-"at": "3997x2998",
+"at": "15360x8640",
 "review": "not loaded: a HUD file the game does not load at that size",
-"sizes": 316,
-"worst": 112.002
+"sizes": 547,
+"worst": 292.007
 },
 "unused HUD|mipc210x7.gui|root/LBL_ARROW|text one line|KMRP": {
 "at": "15360x8640",
@@ -6580,6 +6652,12 @@
 "review": "not loaded: a HUD file the game does not load at that size",
 "sizes": 671,
 "worst": 96.0
+},
+"unused HUD|mipc210x7.gui|root/LBL_CMBTMODEMSG|text height|KMRP": {
+"at": "800x600",
+"review": "unreviewed",
+"sizes": 5,
+"worst": 9.0
 },
 "unused HUD|mipc210x7.gui|root/LBL_HEALTHBG|text one line|KMRP": {
 "at": "15360x8640",
@@ -6638,20 +6716,20 @@
 "unused HUD|mipc210x7.gui|root/LBL_NAME|runtime single line width|KMRP": {
 "at": "15360x8640",
 "review": "not loaded: a HUD file the game does not load at that size",
-"sizes": 598,
-"worst": 993.995
+"sizes": 669,
+"worst": 1433.005
 },
 "unused HUD|mipc210x7.gui|root/LBL_NAME|runtime text height|KMRP": {
-"at": "3997x2998",
-"review": "not loaded: a HUD file the game does not load at that size",
-"sizes": 285,
-"worst": 65.0
-},
-"unused HUD|mipc210x7.gui|root/LBL_NAME|unbreakable word|KMRP": {
-"at": "3997x2998",
+"at": "6884x3872",
 "review": "not loaded: a HUD file the game does not load at that size",
 "sizes": 538,
-"worst": 175.002
+"worst": 101.0
+},
+"unused HUD|mipc210x7.gui|root/LBL_NAME|unbreakable word|KMRP": {
+"at": "15360x8640",
+"review": "not loaded: a HUD file the game does not load at that size",
+"sizes": 597,
+"worst": 533.007
 },
 "unused HUD|mipc210x7.gui|root/LBL_QUEUE1|text one line|KMRP": {
 "at": "6884x3872",
@@ -6875,6 +6953,12 @@
 "sizes": 1,
 "worst": 5.0
 },
+"unused HUD|mipc212x9.gui|root/LBL_ACTIONDESC|unbreakable word|KMRP": {
+"at": "1920x540",
+"review": "unreviewed",
+"sizes": 12,
+"worst": 23.305
+},
 "unused HUD|mipc212x9.gui|root/LBL_ARROW|text one line|KMRP": {
 "at": "15360x8640",
 "review": "not loaded: a HUD file the game does not load at that size",
@@ -6948,10 +7032,10 @@
 "worst": 2.0
 },
 "unused HUD|mipc212x9.gui|root/LBL_NAME|runtime single line width|KMRP": {
-"at": "6884x3872",
+"at": "15360x8640",
 "review": "not loaded: a HUD file the game does not load at that size",
-"sizes": 61,
-"worst": 81.998
+"sizes": 670,
+"worst": 372.005
 },
 "unused HUD|mipc212x9.gui|root/LBL_QUEUE1|text one line|KMRP": {
 "at": "15360x8640",
@@ -7199,6 +7283,12 @@
 "sizes": 1,
 "worst": 12.0
 },
+"unused HUD|mipc216x12.gui|root/LBL_ACTIONDESC|unbreakable word|KMRP": {
+"at": "1920x540",
+"review": "unreviewed",
+"sizes": 12,
+"worst": 23.305
+},
 "unused HUD|mipc216x12.gui|root/LBL_ARROW|text one line|KMRP": {
 "at": "15360x8640",
 "review": "not loaded: a HUD file the game does not load at that size",
@@ -7308,10 +7398,16 @@
 "worst": 1.0
 },
 "unused HUD|mipc216x12.gui|root/LBL_NAME|runtime single line width|KMRP": {
-"at": "6884x3872",
+"at": "15360x8640",
 "review": "not loaded: a HUD file the game does not load at that size",
-"sizes": 61,
-"worst": 81.998
+"sizes": 671,
+"worst": 372.005
+},
+"unused HUD|mipc216x12.gui|root/LBL_NAME|runtime text height|KMRP": {
+"at": "3440x1440",
+"review": "unreviewed",
+"sizes": 1,
+"worst": 9.0
 },
 "unused HUD|mipc216x12.gui|root/LBL_QUEUE0|text one line|KMRP": {
 "at": "1920x540",
@@ -7811,6 +7907,12 @@
 "sizes": 1,
 "worst": 9.0
 },
+"unused HUD|mipc8x6.gui|root/LBL_ACTIONDESC|unbreakable word|KMRP": {
+"at": "1920x540",
+"review": "unreviewed",
+"sizes": 12,
+"worst": 23.305
+},
 "unused HUD|mipc8x6.gui|root/LBL_ARROW|text one line|KMRP": {
 "at": "15360x8640",
 "review": "not loaded: a HUD file the game does not load at that size",
@@ -7878,10 +7980,10 @@
 "worst": 300.0
 },
 "unused HUD|mipc8x6.gui|root/LBL_NAME|runtime single line width|KMRP": {
-"at": "6884x3872",
+"at": "15360x8640",
 "review": "not loaded: a HUD file the game does not load at that size",
-"sizes": 61,
-"worst": 81.998
+"sizes": 670,
+"worst": 372.005
 },
 "unused HUD|mipc8x6.gui|root/LBL_QUEUE1|text one line|KMRP": {
 "at": "1920x540",

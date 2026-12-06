@@ -92,7 +92,6 @@ TESTS = {
     "Test-DpiCompatibility": ("full", ps("Test-DpiCompatibility"), [], ""),
     "Test-DriverCompatImports": ("quick", py("Test-DriverCompatImports"), [], ""),
     "Test-EngineFields": ("quick", py("Test-EngineFields"), [], ""),
-    "Test-FontAtlasScale": ("full", py("Test-FontAtlasScale"), [], ""),
     "Test-GameArt": ("full", py("Test-GameArt", STEAM_GAME), [STEAM_GAME], ""),
     "Test-GeneratedGuiGeometry": ("full", py("Test-GeneratedGuiGeometry"), [], ""),
     "Test-GuiAudit": ("full", py("Test-GuiAudit", "--skip-build", "--report", AUDIT_REPORT), [], ""),
