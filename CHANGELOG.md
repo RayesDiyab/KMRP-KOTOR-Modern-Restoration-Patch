@@ -222,6 +222,14 @@ update check in any case.
 
 ### Fixed
 
+- **X confirms the party selection, as on the Xbox (issue 111).** A adds or removes the
+  focused member and X presses OK from any focus. Until now OK was A, and only while OK held
+  the focus. The panel is a new `K1_OK_BUTTONS` row (`BTN_DONE`, `+0x28B0`), and its badge is
+  X (`kmrpx_ptyok`, was `kmrpa_ptyok`, shown always rather than on focus;
+  `K1ControllerBadgeShapes.inc` regenerated). This follows issue 49's decision, the original
+  Xbox controls everywhere. The Mac's controller patch has the old badge (handoff item 154).
+  **Tested:** `Test-ControllerPromptAssets`, `Test-ControllerKpatch` and `Test-BadgeShape`.
+  **Not yet seen in game.**
 - **A controller badge is dimmed while the game has its button disabled (issue 110).**
   Level-up's first screen disables Back (`CSWGuiLevelUpPanel::OnPanelAdded`, `0x006EE6C0`),
   and the game has never allowed backing out there, with a mouse either. But its B badge was

@@ -152,6 +152,7 @@ features** (Icon Size, HUD Size, Text Size, issue 92 and others): this document 
 | 151 | The PC HUD's combat queue in the game's order (issue 125) |
 | 152 | Mines joined to the grenades on the Xbox-style HUD (issue 113) |
 | 153 | A badge dimmed while its button is disabled (issue 110) |
+| 154 | X confirms the party selection (issue 111) |
 
 Items 46 and 47 are in the 1.5.1 group below (46: the controller events log; 47: a Linux
 pad's own key, Windows and Wine only).
@@ -2019,6 +2020,17 @@ while its button's enabled bit (bit 3 of the control's flags at `+0x44`, which
 (`KmrpPromptDimK1`). Level-up's first screen disables Back and its B was bright. **What the Mac
 needs:** the same check where the Mac syncs its badge labels. **How to check:** level up with a
 pad; B is dim on the first screen.
+
+
+## 154. X confirms the party selection (issue 111) (Windows 2026-12-06)
+
+Windows adds `{K1_PARTY_SELECT_PANEL_VTABLE, 0x28B0}` to `K1_OK_BUTTONS`
+(`K1NativeJoystick.cpp`), so X presses OK from any focus, and the badge is `kmrpx_ptyok` (X,
+shown always) in place of `kmrpa_ptyok` (A, on focus). **What the Mac needs:** the same row in
+the Mac's OK list and, in `macos/patches/kmrp-controller/prompts.cpp`, `{0x3400,
+"kmrpx_ptyok", Variant::None, ...}` (BTN_DONE); the badge comes from
+`build_controller_prompt_textures.py`. **How to check:** party select with a pad: A adds or
+removes, X confirms from any focus, B backs out.
 
 
 ## Windows-only changes from 1.5 to 1.6 (nothing for the Mac)

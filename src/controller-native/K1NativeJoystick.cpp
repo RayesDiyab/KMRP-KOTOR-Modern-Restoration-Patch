@@ -3385,10 +3385,16 @@ void PressDefaultK1(void* panel)
 // scroll, so A always went to the focused slot or upgrade and the pad could only add upgrades
 // and then cancel them with B. Assemble's click runs OnAssemble (0x006C6190), which tests the
 // press flag at +0x4C, finishes the upgrade and closes the screen.
+//
+// X is OK on the party selection (issue 111, 2026-12-06), as on the Xbox: A adds or removes
+// the focused member (BTN_ACCEPT) and X confirms the party from any focus. Until then OK was
+// A, and only while BTN_DONE held the focus, so the pad had to walk to it past the roster.
+// Issue 49's decision is the original Xbox controls everywhere.
 constexpr DefaultButtonK1 K1_OK_BUTTONS[] = {
     {K1_OPTIONS_GRAPHICS_ADVANCED_PANEL_VTABLE, 0x1DC4},   // Advanced Graphics
     {K1_OPTIONS_SOUND_ADVANCED_PANEL_VTABLE, 0x0DC8},   // Advanced Sound
     {K1_UPGRADE_PANEL_VTABLE, 0x2AA0},   // the workbench's Assemble
+    {K1_PARTY_SELECT_PANEL_VTABLE, 0x28B0},   // the party selection's OK (BTN_DONE, issue 111)
 };
 
 // Square is Cancel on character creation's two step lists, custom and quick (the

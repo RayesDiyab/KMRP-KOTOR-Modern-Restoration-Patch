@@ -253,10 +253,11 @@ PROMPT_TARGETS = (
     PromptTarget("scriptselect.gui", "BTN_Back", 3, "B", "kmrpb_scrback"),
 
     # Select Party Members. PARTY_SELECT implements 0x28 and nothing else, so
-    # only Cancel is unconditional; Add and OK answer to A while focused, which
-    # is what their FocusOnly binding in the module says.
+    # only Cancel is unconditional; Add answers to A. OK is X from any focus since
+    # 2026-12-06, as on the Xbox (issue 111: K1_OK_BUTTONS presses it); until then it
+    # was A while focused.
     PromptTarget("partyselection.gui", "BTN_ACCEPT", 38, "A", "kmrpa_ptyadd"),
-    PromptTarget("partyselection.gui", "BTN_DONE", 36, "A", "kmrpa_ptyok"),
+    PromptTarget("partyselection.gui", "BTN_DONE", 36, "X", "kmrpx_ptyok"),
     PromptTarget("partyselection.gui", "BTN_BACK", 37, "B", "kmrpb_ptyback"),
 
     PromptTarget("equip.gui", "BTN_EQUIP", 37, "A", "kmrpa_eqpequip"),

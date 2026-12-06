@@ -767,15 +767,16 @@ constexpr ControllerPromptBinding K1_SCRIPT_SELECT_PROMPTS[] = {
 // Add/Remove carries its badge permanently. It is not one option among three --
 // it is what the screen is for, and it acts on whichever portrait is
 // highlighted, so a badge that appears only when the button itself takes focus
-// reads as though the screen's main action had gone missing. OK is the one that
-// wants focus before it means anything; Cancel is always Cancel.
+// reads as though the screen's main action had gone missing. OK is X from any focus
+// since 2026-12-06 (issue 111, as on the Xbox; it was A while focused); Cancel is
+// always Cancel.
 //
 // Its caption swaps between "Add" and "Remove" in the panel's own code -- the
 // branch at 0x006BECD0 pushes 38455 or 38456 -- so both are declared and the
 // badge is placed against the wider, "Remove".
 constexpr ControllerPromptBinding K1_PARTY_SELECT_PROMPTS[] = {
     {0x38B8, "kmrpa_ptyadd",  PromptVariantK1::FocusFallback, nullptr, nullptr, "BTN_ACCEPT"},
-    {0x28B0, "kmrpa_ptyok",   PromptVariantK1::FocusOnly, nullptr, nullptr, "BTN_DONE"},
+    {0x28B0, "kmrpx_ptyok",   PromptVariantK1::None, nullptr, nullptr, "BTN_DONE"},   // X presses it (K1_OK_BUTTONS, issue 111)
     {0x36F4, "kmrpb_ptyback", PromptVariantK1::None, nullptr, nullptr, "BTN_BACK"},
 };
 
