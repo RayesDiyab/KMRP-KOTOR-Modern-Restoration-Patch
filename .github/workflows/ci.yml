@@ -42,6 +42,12 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+          cache: pip
+      # Test-ButtonRemap, Test-HudOptions and Test-RuntimeRelayout import pykotor through
+      # the tools. The job's first run on GitHub (2026-12-06) failed without it: the
+      # source-only check of F-07 ran on a machine that had the packages installed.
+      - name: Install the tools' Python packages
+        run: python -m pip install --disable-pip-version-check -r requirements.txt
       - name: Run the ci group
         run: python testing/run_regression.py --group ci --name ci
       - name: Show the logs of what failed
