@@ -170,6 +170,12 @@ registered with the game's resource manager through a private alias, as
 running is removed at the next start. Seen after a dozen starts of the scratch game:
 one folder, the running game's.
 
+The first unpack holds a lock (2026-12-06). Besides the game's thread, the movie-frame
+hook asks for the folder from the engine's movie thread (`0x00405B30`) during the
+startup movies, and two first unpacks at once wrote the same state, so the second's
+`CREATE_NEW` failed and marked the bank failed
+([crash audit](crash-audit-2026-12.md), C-09).
+
 **Correction, 2026-10-11: beside KMRP no folder was ever removed.** That count was of
 the controller patch alone. A stale folder was known by `kmrplayout.gui` inside it,
 and beside KMRP the module deletes its own `.gui` files (`LeaveLayoutsToKmrp`), so

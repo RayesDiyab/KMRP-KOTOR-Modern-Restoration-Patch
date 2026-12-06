@@ -130,6 +130,13 @@ that the engine lets run on.
 With no player creature, which means loading, the main menu or a module
 change, every layer is stopped and the health baseline forgotten.
 
+**While the engine's update stands still (2026-12-06).** On load screens and fades
+the player creature can still be found while the objects behind it are torn down
+and made again: `GetPlayerCreature` (`0x005F1420`) caches its pointer by object id
+only. In those frames the mixer reads no health, sabers or persistent states and
+forgets the health baseline, so a change across a load is no hit
+([crash audit](crash-audit-2026-12.md), C-08).
+
 ### Hooks
 
 Build: the clean executable, `build-inputs/swkotornopatch.exe`, 4,042,752

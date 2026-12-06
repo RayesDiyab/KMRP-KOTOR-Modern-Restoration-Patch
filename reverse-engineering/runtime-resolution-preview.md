@@ -316,6 +316,15 @@ metrics reload walked `0x7A4770` and reloaded nothing. The module now calls
 trace line is `font-metrics <reloaded>x<textures>`. The maintainer play-tested
 3440x1440 to 1920x1200 to 1440x1080 with readable text.
 
+**Since 2026-12-06 the reload cannot free a font's metrics.** The load frees its
+`CAurFontInfo` when it finds no `.txi` (`0x00422B80`) or one with no glyph
+coordinates (`0x00422C19`), and every font of that name still pointed at it. Each
+load is now given a fresh object (texture `+0x38` set to null first, as at
+creation). A load that found glyphs swaps its contents into the fonts' own object
+and the fresh one is freed; one that did not leaves the fonts the old size's
+metrics, counted in a second trace line, `font-metrics-kept`
+([crash audit](../docs/crash-audit-2026-12.md), C-07).
+
 Measured input facts for anyone driving the fixture: with x32dbg attached,
 injected keys reach the menus and injected clicks do not; detached, the reverse.
 

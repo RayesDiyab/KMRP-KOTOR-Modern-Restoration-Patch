@@ -719,6 +719,14 @@ Entry also refuses to land on a control that owns the direction keys: the
 Abilities screen remembers its ability list as its focused control, and resuming
 straight onto it handed every later up press to the list.
 
+**An empty ability list takes no direction (2026-12-06).** In the Powers or Feats
+view the screen's dispatcher (`0x006AE5F0`) hands every direction to
+`CSWGuiAbilityList::HandleInputEvent` (`0x006CDD80`), which never tests the list's
+count: up on an empty list reads element -1. `NavigateFocusK1` now spends the press
+when the view's list is empty (Powers at +0x3F78, Feats at +0x3F88; the view is
+`CGuiInGame` +0xBC0). Found by reading, not seen in play
+([crash audit](crash-audit-2026-12.md), C-02).
+
 ### Lists, and why standing down was standing down into nothing
 
 A retained direction event cannot reach a panel behind the strip. The strip is in
@@ -1280,6 +1288,13 @@ no store, and no null test, so nothing gates behaviour on the pointer and nothin
 frees it. `EnsurePadStateK1` allocates four slots with the engine's own
 `operator new` and only when the slot is null, leaving a real joystick's own
 block alone.
+
+**When the block is made (2026-12-06).** It was made only from the GUI frame, which
+runs after `GetEvents`. A new input object (after a movie) got its device count in
+the `GetEvents` entry hook (`NativeJoystickInitK1`, `0x005E24E0`) and was polled
+later in that same call, before the block existed, so in free look that one frame
+read the null base. The entry hook now makes the block in the call that raises the
+count ([crash audit](crash-audit-2026-12.md), C-03).
 
 **Rejected: detouring `GetLastState`.** The first attempt hooked `0x005E3951`
 with its parameter sourced from `EAX` and `exclude_from_restore = ["eax"]`. KPM

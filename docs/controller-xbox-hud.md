@@ -279,8 +279,12 @@ frame:
   the choice on to the next entry in the same direction.
 - **Puts the action's name in the box and the target's in the name bar.** The PC
   puts a target slot's action in the name bar (`UpdateNameLabel`, `0x00685CB0`);
-  the hook calls it again with no slot named and gives the action's name to
-  `SetActionDescription` (`0x00685560`).
+  the hook calls it again and gives the action's name to `SetActionDescription`
+  (`0x00685560`). For that call the named slot (+0x1AEB) is the focused one and that
+  slot's list count is 0, so the engine shows the target's name; both are put back
+  after. Until 2026-12-06 the hook named slot -1 instead, and the engine reads the
+  slot's buttons before it tests for a negative slot: memory before the menu, which
+  crashed a player's game ([crash audit](crash-audit-2026-12.md), C-01).
 - **Sizes the box to its text.** The Xbox file's 90 units are the box for three
   lines; with one line its top edge is at 364.6, not 326 (measured in the reference
   video). The engine keeps the description's bottom fixed and grows it upward, so

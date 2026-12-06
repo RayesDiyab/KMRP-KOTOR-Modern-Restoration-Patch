@@ -31,7 +31,9 @@ so this doesn't need re-discovering next session.
 > - *A size changed in the game swaps the font set.* A texture's TXI is parsed
 >   once, so the module reads every font's TXI again after a mode switch
 >   (`ReloadFontMetrics` in `K1RuntimeResolution.cpp`, the engine's own load at
->   `0x00422AF0`).
+>   `0x00422AF0`). Since 2026-12-06 each load is given a fresh metrics object, so a
+>   font with no `.txi` at the new size keeps its old metrics instead of freed ones
+>   ([crash audit](../docs/crash-audit-2026-12.md), C-07).
 > - *The stack-count operands are written in memory*, for the size the game runs
 >   at, by the same module (`FieldValue` in `K1RuntimeEngine.cpp`);
 >   `StackCountSites` makes them only for the installer's `--apply` output, and
