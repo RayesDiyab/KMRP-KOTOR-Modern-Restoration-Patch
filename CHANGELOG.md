@@ -222,6 +222,16 @@ update check in any case.
 
 ### Fixed
 
+- **A controller badge is dimmed while the game has its button disabled (issue 110).**
+  Level-up's first screen disables Back (`CSWGuiLevelUpPanel::OnPanelAdded`, `0x006EE6C0`),
+  and the game has never allowed backing out there, with a mouse either. But its B badge was
+  drawn at full brightness, promising a way back that does not exist. Every frame, a badge on
+  a label of its own now takes the shade Pazaak's badges already used (0.4) while its button's
+  enabled bit, the one `CSWGuiControl::SetEnabled` (`0x004176A0`) writes, is clear
+  (`SyncK1BadgeOverlays`, `K1XboxControls.cpp`). This applies to every screen, not only
+  level-up. **Tested:** the controller module builds. **Not yet seen in game:** level up with
+  a pad: B is dim on the first screen and bright from the second; Pazaak's Play and Flip dim
+  as before; badges on enabled buttons are unchanged.
 - **Mines can be chosen in combat on the Xbox-style HUD (issue 113).** The third place
   shows the target's grenades while it offers any and the character's mines otherwise, so in a
   fight the mines could not be reached. The mines are now joined to the end of the grenade

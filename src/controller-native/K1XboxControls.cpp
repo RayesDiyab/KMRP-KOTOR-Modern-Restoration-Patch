@@ -3691,9 +3691,17 @@ void SyncK1BadgeOverlays(void* panel)
         }
         std::uint32_t& drawn = *reinterpret_cast<std::uint32_t*>(
             static_cast<char*>(entry.label) + K1_BADGE_CONTROL_FLAGS);
-        const bool buttonDrawn = (*reinterpret_cast<const std::uint32_t*>(
-            static_cast<char*>(entry.button) + K1_BADGE_CONTROL_FLAGS) & 2u) != 0;
+        const std::uint32_t buttonFlags = *reinterpret_cast<const std::uint32_t*>(
+            static_cast<char*>(entry.button) + K1_BADGE_CONTROL_FLAGS);
+        const bool buttonDrawn = (buttonFlags & 2u) != 0;
         drawn = buttonDrawn ? (drawn | 2u) : (drawn & ~2u);
+        // Dim while the game has the button disabled (issue 110): CSWGuiControl::SetEnabled
+        // (0x004176A0) keeps the state in bit 3 of these flags, the bit GetIsSelectable
+        // (0x004189D0) reads, and every button's override calls it. Level-up's Back is
+        // disabled on its first screen (CSWGuiLevelUpPanel::OnPanelAdded, 0x006EE6C0), and
+        // its B was drawn at full brightness, promising a way back the game does not offer.
+        // The shade is Pazaak's (KmrpPromptDimK1), whose buttons are disabled the same way.
+        KmrpPromptDimK1(entry.button, (buttonFlags & 8u) == 0);
     }
 }
 

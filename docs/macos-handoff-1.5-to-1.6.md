@@ -151,6 +151,7 @@ features** (Icon Size, HUD Size, Text Size, issue 92 and others): this document 
 | 150 | The old HD font deleted; every style's size from a table |
 | 151 | The PC HUD's combat queue in the game's order (issue 125) |
 | 152 | Mines joined to the grenades on the Xbox-style HUD (issue 113) |
+| 153 | A badge dimmed while its button is disabled (issue 110) |
 
 Items 46 and 47 are in the 1.5.1 group below (46: the controller events log; 47: a Linux
 pad's own key, Windows and Wine only).
@@ -2008,6 +2009,16 @@ end of the target's grenade list while it has entries, with `JoinList`, as the m
 are joined. **What the Mac needs:** the same join where the Mac's Xbox HUD builds its lists, if
 it shares the place. **How to check:** in a fight with grenades and mines, the third place lists
 both and a mine is laid.
+
+
+## 153. A badge dimmed while its button is disabled (issue 110) (Windows 2026-12-06)
+
+Windows' `SyncK1BadgeOverlays` (`K1XboxControls.cpp`) now dims a badge label every frame
+while its button's enabled bit (bit 3 of the control's flags at `+0x44`, which
+`CSWGuiControl::SetEnabled`, `0x004176A0`, writes) is clear, with Pazaak's shade, 0.4
+(`KmrpPromptDimK1`). Level-up's first screen disables Back and its B was bright. **What the Mac
+needs:** the same check where the Mac syncs its badge labels. **How to check:** level up with a
+pad; B is dim on the first screen.
 
 
 ## Windows-only changes from 1.5 to 1.6 (nothing for the Mac)
