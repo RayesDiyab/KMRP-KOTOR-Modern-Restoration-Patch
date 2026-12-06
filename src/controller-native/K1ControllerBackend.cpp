@@ -196,8 +196,18 @@ void InitSdl()
     }
 #endif
     if (!lib) return; // Xbox remains available if SDL is absent or rejected.
-#define RESOLVE(name) p##name = reinterpret_cast<decltype(&name)>(GetProcAddress(lib, #name)); if (!p##name) { FreeLibrary(lib); return; }
+    // All or none: a library missing one function leaves no pointer into it once it is freed
+    // (audit F-14). Every call is behind sdlReady as well, which stays false then.
+    bool resolved = true;
+#define RESOLVE(name) p##name = reinterpret_cast<decltype(&name)>(GetProcAddress(lib, #name)); resolved = resolved && p##name;
+#define CLEAR(name) p##name = nullptr;
     SDL_FUNCTIONS(RESOLVE)
+    if (!resolved) {
+        SDL_FUNCTIONS(CLEAR)
+        FreeLibrary(lib);
+        return;
+    }
+#undef CLEAR
 #undef RESOLVE
     pSDL_SetHint(SDL_HINT_TIMER_RESOLUTION, "0");
     pSDL_SetHint(SDL_HINT_XINPUT_ENABLED, "0");

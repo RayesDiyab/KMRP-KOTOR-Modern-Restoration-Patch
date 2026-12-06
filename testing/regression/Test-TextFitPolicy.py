@@ -5,12 +5,16 @@ import re
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
+import sys  # noqa: E402
+sys.path.insert(0, str(ROOT / 'tools'))
+from vcvars import vcvarsall  # noqa: E402
+
 
 
 def main():
     out = ROOT / 'build/text-fit-policy-check'
     out.mkdir(parents=True, exist_ok=True)
-    vc = re.search(r'^set VC=(.+)$', (ROOT / 'src/controller-native/build_native_runtime.cmd').read_text(), re.M)[1].strip()
+    vc = vcvarsall()
     exe = out / 'text-fit-policy.exe'
     args = ['cl', '/nologo', '/O2', '/std:c++17', '/EHsc', '/W4', '/WX',
             str(ROOT / 'testing/regression/text_fit_policy_harness.cpp'),

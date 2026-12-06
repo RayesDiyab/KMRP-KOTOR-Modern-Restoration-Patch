@@ -16,6 +16,10 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
+import sys  # noqa: E402
+sys.path.insert(0, str(ROOT / 'tools'))
+from vcvars import vcvarsall  # noqa: E402
+
 SRC = ROOT / "src/controller-native"
 
 HARNESS = r'''
@@ -35,7 +39,7 @@ int wmain(int argc, wchar_t** argv)
 
 def compile_harness(out):
     build = (SRC / "build_controller_standalone.cmd").read_text(encoding="utf-8")
-    vc = re.search(r"^set VC=(.+)$", build, re.MULTILINE).group(1).strip()
+    vc = vcvarsall()
     source = out / "resource-folder.cpp"
     source.write_text(HARNESS, encoding="utf-8")
     exe = out / "resource-folder.exe"

@@ -14,12 +14,15 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tools'))
+from vcvars import vcvarsall  # noqa: E402
+
 SRC = ROOT / "src/controller-native"
 
 
 def main():
     build = (SRC / "build_controller_standalone.cmd").read_text(encoding="utf-8")
-    vc = re.search(r"^set VC=(.+)$", build, re.MULTILINE).group(1).strip()
+    vc = vcvarsall()
     with tempfile.TemporaryDirectory(dir=ROOT / "build", ignore_cleanup_errors=True) as temporary:
         out = Path(temporary)
         exe = out / "gameart-failure.exe"

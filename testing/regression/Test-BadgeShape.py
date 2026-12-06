@@ -20,6 +20,9 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tools'))
+from vcvars import vcvarsall  # noqa: E402
+
 SRC = ROOT / "src/controller-native"
 SHAPES = SRC / "K1ControllerBadgeShapes.inc"
 CONTROLS = SRC / "K1XboxControls.cpp"
@@ -66,7 +69,7 @@ def compile_harness(out):
     uniform = function(source, "void K1UniformBadge(")
     keeps = function(source, "bool K1BadgeKeepsShape(")
     build = (SRC / "build_controller_standalone.cmd").read_text(encoding="utf-8")
-    vc = re.search(r"^set VC=(.+)$", build, re.MULTILINE).group(1).strip()
+    vc = vcvarsall()
     path = out / "badge.cpp"
     path.write_text(HARNESS % (uniform, keeps), encoding="utf-8")
     exe = out / "badge.exe"

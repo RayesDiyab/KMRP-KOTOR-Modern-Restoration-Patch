@@ -29,20 +29,32 @@ unsigned framesSinceLook = 0;
 std::wstring queuedClassPath;
 std::atomic<unsigned> generation{0};
 
+// Long paths are held on the heap: 32,768 characters are 64 KB, and the callers run from the
+// per-frame preload and from every queued texture (audit F-12, 2026-12-05).
+constexpr unsigned kLongPath = 32768;
+// A path from KMRP's module (KmrpPreloadGuiPathK1, K1RuntimeAssets.cpp): a layout `name`.gui,
+// or with "" its asset folder. Empty when KMRP's module or the file is not there.
+std::wstring CorePath(const char* name) {
+    using PathFn = int(__cdecl*)(const char*, wchar_t*, unsigned);
+    HMODULE core = GetModuleHandleW(L"kmrp.dll");
+    auto path = core ? reinterpret_cast<PathFn>(GetProcAddress(core, "KmrpPreloadGuiPathK1")) : nullptr;
+    std::wstring out;
+    if (!path) return out;
+    out.assign(kLongPath, L'\0');
+    out.resize(path(name, &out[0], kLongPath) ? wcsnlen(out.c_str(), kLongPath) : 0);
+    return out;
+}
 std::wstring GameDirectory() {
-    wchar_t path[32768] = {};
-    GetModuleFileNameW(nullptr, path, 32768);
-    std::wstring out(path); const auto slash = out.find_last_of(L"\\/");
+    std::wstring out(kLongPath, L'\0');
+    out.resize(GetModuleFileNameW(nullptr, &out[0], kLongPath));
+    const auto slash = out.find_last_of(L"\\/");
     return slash == std::wstring::npos ? L"." : out.substr(0, slash);
 }
 bool Same(const ClassBoxK1& a, const ClassBoxK1& b) { return !std::memcmp(&a, &b, sizeof a); }
 bool File(const std::wstring& path) { return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES; }
 std::string CoreAssets() {
-    using PathFn = int(__cdecl*)(const char*, wchar_t*, unsigned);
-    HMODULE core = GetModuleHandleW(L"kmrp.dll");
-    auto path = core ? reinterpret_cast<PathFn>(GetProcAddress(core, "KmrpPreloadGuiPathK1")) : nullptr;
-    wchar_t assets[32768] = {};
-    return path && path("", assets, 32768) ? KmrpUtf8PathK1(assets) : std::string();
+    const std::wstring assets = CorePath("");
+    return assets.empty() ? std::string() : KmrpUtf8PathK1(assets);
 }
 
 void DecodeTexture(const std::string& game, const std::string& assets, const std::string& name) {
@@ -73,18 +85,13 @@ void KmrpControllerGuiMovieK1() {
     if (width <= 0 || height <= 0 || KmrpRuntimeAssetDirectory().empty()) return;
     // At a size already seen, a look at KMRP's path each half second or so, not each frame: it
     // can still change at this size, but it is a file query, and this runs every frame (audit
-    // THR-7). Nothing here is cleared, 64 KB of it.
+    // THR-7).
     {
         std::lock_guard<std::mutex> lock(stateLock);
         if (width == queuedWidth && height == queuedHeight && ++framesSinceLook < 30) return;
         framesSinceLook = 0;
     }
-    using PathFn = int(__cdecl*)(const char*, wchar_t*, unsigned);
-    HMODULE core = GetModuleHandleW(L"kmrp.dll");
-    auto corePath = core ? reinterpret_cast<PathFn>(GetProcAddress(core, "KmrpPreloadGuiPathK1")) : nullptr;
-    wchar_t classPath[32768];
-    classPath[0] = L'\0';
-    if (corePath) corePath("classsel", classPath, 32768);
+    const std::wstring classPath = CorePath("classsel");
     unsigned requested;
     {
         std::lock_guard<std::mutex> lock(stateLock);
@@ -100,9 +107,9 @@ void KmrpControllerGuiMovieK1() {
     struct Source { std::string name, path; };
     std::vector<Source> sources;
     for (const char* name : names) {
-        wchar_t live[32768] = {};
+        const std::wstring live = CorePath(name);
         std::wstring file = folder + L"\\" + std::wstring(name, name + std::strlen(name)) + L".gui";
-        if (corePath && corePath(name, live, 32768)) file = live;
+        if (!live.empty()) file = live;
         else {
             const std::wstring overrideFile = game + L"\\Override\\" + std::wstring(name, name + std::strlen(name)) + L".gui";
             if (File(overrideFile)) file = overrideFile;

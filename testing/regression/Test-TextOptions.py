@@ -11,6 +11,9 @@ from pykotor.resource.formats.erf import read_erf
 from pykotor.resource.formats.tpc import read_tpc, TPCTextureFormat
 
 ROOT=Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tools'))
+from vcvars import vcvarsall  # noqa: E402
+
 sys.path.insert(0,str(ROOT/'tools'))
 import build_native_assets as bank
 from build_scaled_fonts import FONT_RESREFS
@@ -43,7 +46,7 @@ def main():
             x,y,w,h=values[i:i+4];changed.extend([round(x*sx)+dx,round(y*sy)+dy,round(w*sx),round(h*sy)])
         rows.append(f'modified-gui-{index} '+' '.join(map(str,changed)))
     fixture=out/'graphics-fixtures.txt';fixture.write_text('\n'.join(rows)+'\n')
-    vc=re.search(r'^set VC=(.+)$',(ROOT/'src/controller-native/build_native_runtime.cmd').read_text(),re.M)[1].strip()
+    vc = vcvarsall()
     exe=out/'text-options.exe'
     args=['cl','/nologo','/O2','/std:c++17','/EHsc','/W3',str(ROOT/'testing/regression/text_options_harness.cpp'),
           '/Fo'+str(out/'harness.obj'),'/Fe'+str(exe),'/link','/BASE:0x10000000','/DYNAMICBASE:NO','user32.lib']

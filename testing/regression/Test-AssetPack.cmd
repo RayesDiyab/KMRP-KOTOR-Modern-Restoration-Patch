@@ -3,7 +3,8 @@ rem Builds the x86 programs Test-NativeAssetsBank.py and Test-AssetPrepare.py ru
 rem module's art pack decoder with a reader of a whole pack, and a stand-in for the
 rem installer's preparation, as the module and the installer are compiled (MSVC, x86).
 setlocal
-call "E:\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvarsall.bat" x86 >nul
+call "%~dp0..\..\tools\find_vcvars.cmd" || exit /b 1
+call "%VC%" x86 >nul
 if errorlevel 1 exit /b %errorlevel%
 pushd "%~dp0..\.."
 if not exist build\asset-pack-test mkdir build\asset-pack-test

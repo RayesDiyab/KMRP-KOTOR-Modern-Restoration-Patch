@@ -108,9 +108,20 @@ void Load() {
         }
     }
     if (!lib) { Log("SDL3: %s not loaded (%s); using GameController", path.c_str(), dlerror()); return; }
+    // All or none: a library missing one function leaves no pointer into it once it is closed
+    // (Windows audit F-14, 2026-12-05). Every call is behind loaded as well, which stays false.
+    const char* missing = nullptr;
 #define RESOLVE(name) p##name = reinterpret_cast<decltype(&name)>(dlsym(lib, #name)); \
-    if (!p##name) { Log("SDL3: %s missing; using GameController", #name); dlclose(lib); return; }
+    if (!p##name && !missing) missing = #name;
+#define CLEAR(name) p##name = nullptr;
     SDL_FUNCTIONS(RESOLVE)
+    if (missing) {
+        SDL_FUNCTIONS(CLEAR)
+        Log("SDL3: %s missing; using GameController", missing);
+        dlclose(lib);
+        return;
+    }
+#undef CLEAR
 #undef RESOLVE
     loaded = true;
     const int v = pSDL_GetVersion();

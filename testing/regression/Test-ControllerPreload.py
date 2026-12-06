@@ -1,3 +1,4 @@
+import sys
 """Exercise the actual controller preload callback and worker without KMRP or a renderer."""
 from pathlib import Path
 import argparse
@@ -6,6 +7,9 @@ import subprocess
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tools'))
+from vcvars import vcvarsall  # noqa: E402
+
 
 
 def function(source, signature):
@@ -35,7 +39,7 @@ def main():
                    .replace('// PRODUCTION_PRELOAD', source)
                    .replace('// PRODUCTION_HUD_SIZES', sizes), encoding='utf-8')
     build = (ROOT / 'src/controller-native/build_controller_standalone.cmd').read_text(encoding='utf-8')
-    vc = re.search(r'^set VC=(.+)$', build, re.M).group(1).strip()
+    vc = vcvarsall()
     exe = out / 'controller-preload.exe'
     c_args = ['cl', '/nologo', '/c', '/O2', '/MT', '/TC', '/DKMRP_EMBEDDED', '/D_CRT_SECURE_NO_WARNINGS',
               str(ROOT / 'macos/tools/kmrp-guiadapt.c'), str(ROOT / 'macos/tools/kmrp-gameart.c'), '/Fo' + str(out) + '/']

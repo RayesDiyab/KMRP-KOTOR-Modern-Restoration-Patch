@@ -19,12 +19,8 @@ rem build imports ten DLLs). /MT leaves KERNEL32.dll as the only import, as for
 rem kmrp-controller.module. The .vcxproj also links sqlite3.lib, which nothing
 rem in these sources calls; it is left out.
 setlocal
-set VC=E:\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvarsall.bat
-if not exist "%VC%" (
-    echo Could not find vcvarsall.bat at "%VC%".
-    echo Edit VC in this script to match your Visual Studio Build Tools install.
-    exit /b 1
-)
+rem The compiler: KMRP_VCVARS, the maintainer's Build Tools, or what vswhere finds.
+call "%~dp0..\..\tools\find_vcvars.cmd" || exit /b 1
 set ROOT=%~dp0..\..
 set KPM=%ROOT%\third_party\Kotor-Patch-Manager
 set P=%KPM%\src\KotorPatcher

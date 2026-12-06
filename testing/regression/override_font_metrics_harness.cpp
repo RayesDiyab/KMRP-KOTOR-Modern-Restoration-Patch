@@ -124,8 +124,24 @@ void TestOverrideFit() {
     std::cout<<"PASS: Override font fitted to its size (1024 to 410, coverage "<<kept<<"), UVs and the mod's files untouched, made once, a new copy for a new size or file; .tpc, no .txi, 24-bit, not larger and absent left to Override; Override's font names listed, the pairs KMRP can show, a new set number for a changed file.\n";
 }
 
+// A header that claims 32768 x 32768 at 32 bits: 2^32 bytes of pixels, which a 32-bit size_t
+// (this harness is built x86, as the module is) wraps to 0, so a size check in size_t passes
+// a 20-byte file. FitAtlas must refuse it, and an atlas whose new size overflows its header.
+void TestAtlasSizeOverflow() {
+    std::vector<unsigned char> tga(20,0);
+    tga[2]=2;tga[16]=32;tga[13]=0x80;tga[15]=0x80;
+    int newWidth=0;
+    assert(!FitAtlas(tga,0.5f,newWidth));
+    std::vector<unsigned char> tiny(18+16*16*4,255);
+    tiny[0]=0;tiny[1]=0;tiny[2]=2;tiny[12]=16;tiny[13]=0;tiny[14]=16;tiny[15]=0;tiny[16]=32;
+    assert(!FitAtlas(tiny,5000.0f,newWidth));   // 80,000 wide: more than the header's 16 bits
+    assert(FitAtlas(tiny,2.0f,newWidth)&&newWidth==32);
+    std::cout<<"PASS: FitAtlas refuses a header whose pixel size wraps 32 bits and a new size past 16 bits a side.\n";
+}
+
 int main(int argc,char** argv) {
     assert(argc==2);std::ifstream input(argv[1]);assert(input);
+    TestAtlasSizeOverflow();
     TestOverrideFit();
     for(const char* font:fontNames)assert(KmrpRuntimeIsFontK1(font));
     assert(KmrpRuntimeIsFontK1("FNT_CONSOLE"));

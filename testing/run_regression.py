@@ -14,6 +14,8 @@ says why it could not run.
 The groups: quick (no game files, under a minute or so each), full (needs the built resources
 or the game), settings (borrows the player's installer settings and puts them back, so it
 never runs at the same time as anything else), mac (needs macOS or the Mac executable).
+And ci: the quick tests that need nothing but a checkout and Visual Studio's C++ compiler,
+which .github/workflows/ci.yml runs on a clean Windows machine (SOURCE_ONLY).
 """
 from __future__ import annotations
 
@@ -55,12 +57,22 @@ def cmd(name):
     return ["cmd", "/d", "/c", str(REGRESSION / f"{name}.cmd")]
 
 
+def linux_appimage():
+    """The AppImage Test-LinuxDisplay tests by default, from the test's own reckoning of it."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("linux_display", REGRESSION / "Test-LinuxDisplay.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.default_appimage()
+
+
 def tool(name, *args):
     return [sys.executable, str(ROOT / "tools" / f"{name}.py"), *map(str, args)]
 
 
 # name: (group, command, what the test needs, note)
 TESTS = {
+    "Test-ApplierThreads": ("quick", py("Test-ApplierThreads"), [], ""),
     "Test-AbilityIcons": ("full", py("Test-AbilityIcons", ROOT / "build-inputs/swpc_tex_gui.erf"), [], ""),
     "Test-AssetPack": ("quick", cmd("Test-AssetPack"), [], ""),
     "Test-AssetPrepare": ("full", py("Test-AssetPrepare"), [], ""),
@@ -76,6 +88,7 @@ TESTS = {
     "Test-ControllerKpatch": ("quick", py("Test-ControllerKpatch"), [], ""),
     "Test-ControllerPreload": ("full", py("Test-ControllerPreload"), [STEAM_GAME], ""),
     "Test-ControllerPromptAssets": ("full", py("Test-ControllerPromptAssets"), [], ""),
+    "Test-CrashRecord": ("quick", py("Test-CrashRecord"), [], ""),
     "Test-DpiCompatibility": ("full", ps("Test-DpiCompatibility"), [], ""),
     "Test-DriverCompatImports": ("quick", py("Test-DriverCompatImports"), [], ""),
     "Test-EngineFields": ("quick", py("Test-EngineFields"), [], ""),
@@ -91,6 +104,8 @@ TESTS = {
     "Test-KmrpLayoutPatch": ("mac", None, [], "needs the Mac executable"),
     "Test-KpatchSource": ("quick", py("Test-KpatchSource"), [], ""),
     "Test-LargeAddressAware": ("full", ps("Test-LargeAddressAware"), [], ""),
+    # Runs the AppImage's own display probe in WSL; skipped until tools/build_linux_installer.ps1 made it.
+    "Test-LinuxDisplay": ("full", py("Test-LinuxDisplay"), [linux_appimage()], ""),
     "Test-LiveLayout": ("full", py("Test-LiveLayout"), [], ""),
     "Test-MacAppStore": ("mac", None, [], "needs the Mac package and executable"),
     "Test-MacAssets": ("mac", None, [], "needs the Mac bank"),
@@ -144,6 +159,19 @@ TESTS = {
 }
 
 
+# Quick tests that read only committed files and build only with the C++ compiler that
+# tools/find_vcvars.cmd finds: no build output, no game file. Each was run in a copy of the
+# repository with no build/ or dist/ (2026-12-05, audit F-07). `--group ci` runs these.
+SOURCE_ONLY = {
+    "Test-ActionSlotEvent", "Test-ApplierThreads", "Test-AssetPack", "Test-BadgeShape", "Test-ButtonRemap",
+    "Test-ClassModelTrace", "Test-CrashRecord", "Test-DisplayModePolicy", "Test-DriverCompatImports",
+    "Test-EngineAddresses", "Test-FontInfo", "Test-GuiModelPreload", "Test-HandPrototypes", "Test-HudOptions",
+    "Test-NativeTextLayout", "Test-OffscreenFrame", "Test-PadCarry", "Test-PictureKey", "Test-ResourceFolder",
+    "Test-RumbleMixer", "Test-RuntimeRelayout", "Test-TextFitPolicy", "Test-TextLayoutRows", "Test-TextRows",
+    "Test-WindowsKeyboardNavigation",
+}
+
+
 def shared_settings():
     """Tests that touch a file of the player's or a setting of the machine, which must run alone."""
     marks = ("Hide-KpmLauncherSettings", "Restore-TestNvidiaProfiles", "KPatchLauncher", "HKCU:", "settings.json")
@@ -187,7 +215,7 @@ def run(name, folder, timeout):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    parser.add_argument("--group", action="append", choices=("quick", "full", "settings", "mac", "build"))
+    parser.add_argument("--group", action="append", choices=("quick", "full", "settings", "mac", "build", "ci"))
     parser.add_argument("--only", nargs="+", metavar="TEST")
     parser.add_argument("--name", default=time.strftime("%Y%m%d-%H%M%S"))
     # Tests with their own folder run side by side. On 16 cores the quick group took 71 s with
@@ -213,7 +241,7 @@ def main():
         names = args.only
     else:
         groups = set(args.group or ("quick", "full", "settings", "mac"))
-        names = [n for n, row in TESTS.items() if row[0] in groups]
+        names = [n for n, row in TESTS.items() if row[0] in groups or ("ci" in groups and n in SOURCE_ONLY)]
     folder = ROOT / "build" / "test-results" / args.name
     folder.mkdir(parents=True, exist_ok=True)
     together = [n for n in names if TESTS[n][0] not in ("settings", "build") and n not in ONE_AT_A_TIME]

@@ -16,6 +16,9 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tools'))
+from vcvars import vcvarsall  # noqa: E402
+
 SRC = ROOT / "src/controller-native"
 sys.path.insert(0, str(ROOT / "tools"))
 
@@ -46,7 +49,7 @@ def layout(path, root, controls):
 
 def main():
     build = (SRC / "build_controller_standalone.cmd").read_text(encoding="utf-8")
-    vc = re.search(r"^set VC=(.+)$", build, re.MULTILINE).group(1).strip()
+    vc = vcvarsall()
     with tempfile.TemporaryDirectory(dir=ROOT / "build", ignore_cleanup_errors=True) as temporary:
         out = Path(temporary)
         for size, scale in (("1280x720", 1), ("1920x1080", 1.5)):

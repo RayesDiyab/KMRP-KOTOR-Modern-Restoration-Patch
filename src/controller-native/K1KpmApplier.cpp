@@ -53,6 +53,7 @@
 #include "K1EngineAddresses.h"
 #include "KmrpOptions.h"
 
+#include <algorithm>
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
@@ -234,16 +235,75 @@ bool GameHasWindow()
     return found;
 }
 
+// Whether the code just before `at` is a call: E8 rel32, or FF /2 in any of its lengths
+// (register, [register], disp8, SIB, disp32, absolute). A return address always follows one;
+// stale data on a stack seldom does. Reads the game's code as it is, before the runs.
+bool AfterCall(std::uint32_t at)
+{
+    const auto* code = reinterpret_cast<const std::uint8_t*>(static_cast<std::uintptr_t>(at));
+    if (code[-5] == 0xE8) return true;
+    for (const int back : {2, 3, 4, 6, 7})
+        if (code[-back] == 0xFF && ((code[1 - back] >> 3) & 7) == 2) return true;
+    return false;
+}
+
+// Whether a stopped thread's stack, from `esp` to the top of its committed region, holds a
+// return address strictly inside one of `runs`, after a call, where the run changes bytes from
+// there on: the thread is in a function that code KMRP changes has called, and would return
+// into bytes that are no longer the ones that called (audit F-02, 2026-12-05). Until then only
+// the instruction pointer was looked at. No heap; a page that cannot be read ends the scan.
+bool ReturnsIntoRun(std::uint32_t esp, const Run* const* runs, std::size_t count,
+                    std::uint32_t low, std::uint32_t high, std::uint32_t* where)
+{
+    MEMORY_BASIC_INFORMATION region{};
+    if (!VirtualQuery(reinterpret_cast<const void*>(static_cast<std::uintptr_t>(esp)), &region, sizeof region) ||
+        region.State != MEM_COMMIT) {
+        return false;
+    }
+    const std::uint32_t top =
+        static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(region.BaseAddress) + region.RegionSize);
+    __try {
+        for (std::uint32_t at = esp & ~3u; at < top - 3; at += 4) {
+            const std::uint32_t value = *reinterpret_cast<const std::uint32_t*>(static_cast<std::uintptr_t>(at));
+            if (value <= low || value >= high) {
+                continue;
+            }
+            for (std::size_t i = 0; i < count; ++i) {
+                const Run& run = *runs[i];
+                if (value <= run.va || value >= run.va + run.length) {
+                    continue;
+                }
+                const std::uint32_t offset = value - run.va;
+                if (std::memcmp(run.original + offset, run.final_.data() + offset, run.length - offset) != 0 &&
+                    AfterCall(value)) {
+                    *where = value;
+                    return true;
+                }
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+    return false;
+}
+
 // Every other thread of the game, suspended while the runs are written. Under
 // KPM's CD launch only the loader runs, but on Steam the game's main thread is
 // already executing, and could be inside a run as it changes. A thread stopped
-// with its instruction pointer strictly inside a run is let go, and the attempt
-// repeated a moment later. No heap use while threads are stopped: one of them may
-// hold the heap lock.
+// with its instruction pointer strictly inside a run, or (given `runs`) with a return
+// into one (ReturnsIntoRun), is let go, and the attempt repeated a moment later. No heap
+// use while threads are stopped: one of them may hold the heap lock.
 class OtherThreads {
 public:
-    bool Suspend(const std::vector<std::pair<std::uint32_t, std::uint32_t>>& ranges)
+    bool Suspend(const std::vector<std::pair<std::uint32_t, std::uint32_t>>& ranges,
+                 const std::vector<const Run*>* runs = nullptr)
     {
+        std::uint32_t low = 0xFFFFFFFFu, high = 0;
+        if (runs) {
+            for (const Run* run : *runs) {
+                low = (std::min)(low, run->va);
+                high = (std::max)(high, run->va + run->length);
+            }
+        }
         const DWORD self = GetCurrentThreadId();
         HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
         if (snap == INVALID_HANDLE_VALUE) {
@@ -272,13 +332,25 @@ public:
                 for (const auto& range : ranges) {
                     if (context.Eip > range.first && context.Eip < range.first + range.second) {
                         busy_ = true;
+                        busyThread_ = entry.th32ThreadID;
+                        busyAt_ = context.Eip;
                     }
+                }
+                std::uint32_t returnAt = 0;
+                if (!busy_ && runs && !runs->empty() &&
+                    ReturnsIntoRun(context.Esp, runs->data(), runs->size(), low, high, &returnAt)) {
+                    busy_ = true;
+                    busyThread_ = entry.th32ThreadID;
+                    busyAt_ = returnAt;
                 }
             }
         }
         CloseHandle(snap);
         return !busy_;
     }
+    // The last thread found busy and where: its instruction pointer, or the return address.
+    DWORD BusyThread() const { return busyThread_; }
+    std::uint32_t BusyAt() const { return busyAt_; }
     void Resume()
     {
         for (std::size_t i = 0; i < count_; ++i) {
@@ -295,6 +367,8 @@ private:
     HANDLE threads_[kMax]{};
     std::size_t count_ = 0;
     bool busy_ = false;
+    DWORD busyThread_ = 0;
+    std::uint32_t busyAt_ = 0;
 };
 
 bool WriteMemory(std::uint32_t va, const void* data, std::uint32_t n)
@@ -475,19 +549,22 @@ void Apply(std::uint32_t features, const std::vector<std::uint8_t>* embedded = n
     std::vector<const Run*> written;
     written.reserve(runs.size());            // no allocation while threads are stopped
     std::vector<std::pair<std::uint32_t, std::uint32_t>> ranges;
+    std::vector<const Run*> applied;
     for (const auto& run : runs) {
         if (wanted(run.feature)) {
             ranges.emplace_back(run.va, run.length);
+            applied.push_back(&run);
         }
     }
     const double startedMs = ProcessAgeMs();
     const bool hadWindow = GameHasWindow();
     OtherThreads others;
-    for (int attempt = 0; !others.Suspend(ranges); ++attempt) {
+    for (int attempt = 0; !others.Suspend(ranges, &applied); ++attempt) {
         others.Resume();
         if (attempt == 200) {
-            Log("a game thread stayed inside the code KMRP changes for 200 attempts. "
-                "Nothing applied.");
+            Log("a game thread (%lu, at %08X) stayed inside the code KMRP changes, or in a "
+                "function called from it, for 200 attempts. Nothing applied.",
+                others.BusyThread(), others.BusyAt());
             VirtualFree(block, 0, MEM_RELEASE);
             return;
         }

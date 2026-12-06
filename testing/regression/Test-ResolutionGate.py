@@ -27,6 +27,9 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tools'))
+from vcvars import vcvarsall  # noqa: E402
+
 SRC = ROOT / "src/controller-native"
 MODULE = ROOT / "build/native-runtime/kmrp-native.dll"
 PACK = ROOT / "build/native-runtime/kmrp-assets.pack"
@@ -78,7 +81,7 @@ REFUSED = [(639, 480), (640, 479), (32768, 720), (1280, 32768), (-1, 720), (1280
 
 def compile_harness(out):
     build = (SRC / "build_controller_standalone.cmd").read_text(encoding="utf-8")
-    vc = re.search(r"^set VC=(.+)$", build, re.MULTILINE).group(1).strip()
+    vc = vcvarsall()
     source = out / "gate.cpp"
     source.write_text(HARNESS, encoding="utf-8")
     exe = out / "gate.exe"

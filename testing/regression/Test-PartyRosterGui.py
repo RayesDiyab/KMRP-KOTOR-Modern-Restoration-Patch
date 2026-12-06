@@ -13,6 +13,10 @@ from pykotor.resource.formats.gff import read_gff, bytes_gff, GFFList
 from pykotor.common.misc import ResRef
 
 ROOT = Path(__file__).resolve().parents[2]
+import sys  # noqa: E402
+sys.path.insert(0, str(ROOT / 'tools'))
+from vcvars import vcvarsall  # noqa: E402
+
 OUT = ROOT / 'build/party-roster-check'
 
 def controls(gui):
@@ -36,7 +40,7 @@ def main():
     logging.disable(logging.DEBUG)
     OUT.mkdir(parents=True,exist_ok=True)
     build = (ROOT/'src/controller-native/build_native_runtime.cmd').read_text()
-    vc = re.search(r'^set VC=(.+)$',build,re.MULTILINE).group(1).strip()
+    vc = vcvarsall()
     exe = OUT/'party-roster-gui.exe'
     args=['cl','/nologo','/O2','/std:c++17','/EHsc','/W4','/I'+str(ROOT/'src/controller-native'),
           str(ROOT/'src/controller-native/K1PartyRosterGui.cpp'),str(ROOT/'testing/regression/party_roster_gui_harness.cpp'),

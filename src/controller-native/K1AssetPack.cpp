@@ -53,7 +53,8 @@ bool UnfilterTga(unsigned char* data, std::size_t size)
     const std::size_t start = 18 + static_cast<std::size_t>(data[0]);
     if ((bits != 24 && bits != 32) || !width || !height) return false;
     const std::size_t row = static_cast<std::size_t>(width) * channels;
-    if (start > size || row * height > size - start) return false;
+    // In 64 bits: 65,535 x 65,535 x 4 wraps a 32-bit size_t to a small number that passes.
+    if (start > size || static_cast<unsigned long long>(row) * height > size - start) return false;
     unsigned char* pixels = data + start;
     for (unsigned y = 0; y < height; ++y) {
         unsigned char* line = pixels + row * y;

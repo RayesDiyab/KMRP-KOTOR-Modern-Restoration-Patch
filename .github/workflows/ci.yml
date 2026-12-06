@@ -3,7 +3,8 @@
 # A full installer build still needs the game's own texture pack, which cannot
 # be committed. Since 2026-10-01 engine assembly needs no clean EXE or gold
 # snapshot; Test-WindowsEngineSource.py verifies that source-only path separately.
-# This workflow byte-compiles Python tools and checks relative documentation links.
+# This workflow byte-compiles Python tools, runs the regression tests that need only
+# the source and a C++ compiler on Windows, and checks relative documentation links.
 name: CI
 
 on:
@@ -28,6 +29,27 @@ jobs:
       # Pillow, numpy or any game file.
       - name: Byte-compile tools/
         run: python -m compileall -q tools
+
+  # The regression tests that need only the source and the C++ compiler
+  # (testing/run_regression.py, SOURCE_ONLY): harnesses built x86 from the module's own
+  # sources, as the module is. tools/find_vcvars.cmd finds the runner's Visual Studio
+  # with vswhere. Added 2026-12-05 (audit F-07); until then CI compiled no C++ at all.
+  windows-tests:
+    name: Source-only regression tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Run the ci group
+        run: python testing/run_regression.py --group ci --name ci
+      - name: Show the logs of what failed
+        if: failure()
+        shell: pwsh
+        run: |
+          Get-ChildItem build/test-results/ci -Filter *.log | ForEach-Object {
+            "==== $($_.Name)"; Get-Content $_.FullName -Tail 40 }
 
   links:
     name: Documentation links

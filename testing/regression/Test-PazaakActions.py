@@ -1,9 +1,13 @@
+import sys
 """Run the production Pazaak handlers against native-layout mock objects."""
 import re
 import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tools'))
+from vcvars import vcvarsall  # noqa: E402
+
 
 
 def main():
@@ -36,7 +40,7 @@ def main():
     cpp = out / 'pazaak-actions.cpp'
     cpp.write_text(template.replace('// PRODUCTION_HANDLERS', production), encoding='utf-8')
     build = (ROOT / 'src/controller-native/build_controller_standalone.cmd').read_text(encoding='utf-8')
-    vc = re.search(r'^set VC=(.+)$', build, re.M).group(1).strip()
+    vc = vcvarsall()
     exe = out / 'pazaak-actions.exe'
     args = ['cl', '/nologo', '/std:c++17', '/EHsc', '/W4', '/DKMRP_CONTROLLER_STANDALONE',
             str(cpp), '/Fo' + str(out) + '/', '/Fe' + str(exe)]

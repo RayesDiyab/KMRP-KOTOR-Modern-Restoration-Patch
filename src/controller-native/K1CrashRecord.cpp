@@ -33,8 +33,8 @@
 // which Windows hands the exception to instead.
 //
 // A module loaded after kmrp.dll may set a filter of its own. KmrpKeepCrashRecord, at every
-// movie window, takes first place back and calls that one after the record; the record says
-// which module it was.
+// movie window, takes first place back and keeps that one to call after the record, with the
+// one from before KMRP (g_replaced); the record says which module it was.
 #include "K1CrashRecord.h"
 #include "KmrpOptions.h"
 
@@ -53,7 +53,16 @@ namespace {
 
 LONG WINAPI RecordCrash(EXCEPTION_POINTERS* info);
 
-LPTOP_LEVEL_EXCEPTION_FILTER g_previous = nullptr;   // called after the record
+// The filters KMRP's has replaced, oldest first: the one before KMRP's (KmrpInstallCrashRecord)
+// and each that took first place since (KmrpKeepCrashRecord). After the record they are called
+// newest first, each once (CallReplaced). A filter that calls the one it replaced, which is
+// KMRP's, reaches KMRP's again on the crashing thread, which then calls the next one down.
+// Until 2026-12-05 only the newest was kept, and that second call returned at once, so a
+// filter from before KMRP was never called once another had replaced KMRP's (audit F-13).
+constexpr LONG kReplacedSize = 8;
+LPTOP_LEVEL_EXCEPTION_FILTER g_replaced[kReplacedSize] = {};
+LONG g_replacedCount = 0;
+LONG g_replacedToCall = 0;   // during a crash: how many of g_replaced are still to be called
 volatile LONG g_installed = 0;
 volatile LONG g_recording = 0;    // a crash is being recorded
 volatile LONG g_written = 0;      // the record has been taken, by the helper or by the crashing thread
@@ -452,16 +461,32 @@ bool HoldsLoaderLock()
            reinterpret_cast<std::uintptr_t>(lock->OwningThread) == GetCurrentThreadId();
 }
 
+// The replaced filters not yet called, newest first. One that returns anything but
+// EXCEPTION_CONTINUE_SEARCH has dealt with the crash, and the rest are left.
+LONG CallReplaced(EXCEPTION_POINTERS* info)
+{
+    while (g_replacedToCall > 0) {
+        const LPTOP_LEVEL_EXCEPTION_FILTER next = g_replaced[--g_replacedToCall];
+        if (!next || next == RecordCrash) continue;
+        const LONG result = next(info);
+        if (result != EXCEPTION_CONTINUE_SEARCH) return result;
+    }
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
 LONG WINAPI RecordCrash(EXCEPTION_POINTERS* info)
 {
     const DWORD thread = GetCurrentThreadId();
     if (InterlockedCompareExchange(&g_recording, 1, 0) != 0) {
         // Reached again from this thread: a filter KMRP calls after the record called KMRP's
-        // in turn. From another: a second crash while the first is recorded; give it time.
-        if (thread != g_recordingThread) Sleep(30000);
+        // in turn, so the next one down is called. From another: a second crash while the
+        // first is recorded; give it time.
+        if (thread == g_recordingThread) return CallReplaced(info);
+        Sleep(30000);
         return EXCEPTION_CONTINUE_SEARCH;
     }
     g_recordingThread = thread;
+    g_replacedToCall = g_replacedCount;
     g_info = info;
     g_thread = thread;
     g_stackBase = reinterpret_cast<std::uintptr_t>(reinterpret_cast<NT_TIB*>(NtCurrentTeb())->StackBase);
@@ -481,8 +506,18 @@ LONG WINAPI RecordCrash(EXCEPTION_POINTERS* info)
         } __except (EXCEPTION_EXECUTE_HANDLER) {
         }
     }
-    const LPTOP_LEVEL_EXCEPTION_FILTER previous = g_previous;
-    return previous && previous != RecordCrash ? previous(info) : EXCEPTION_CONTINUE_SEARCH;
+    return CallReplaced(info);
+}
+
+// `filter` kept to be called after the record, once, unless it is KMRP's or already kept.
+// Past kReplacedSize the newest takes the last place: the record names it either way.
+void KeepReplaced(LPTOP_LEVEL_EXCEPTION_FILTER filter)
+{
+    if (!filter || filter == RecordCrash) return;
+    for (LONG i = 0; i < g_replacedCount; ++i)
+        if (g_replaced[i] == filter) return;
+    if (g_replacedCount < kReplacedSize) g_replaced[g_replacedCount++] = filter;
+    else g_replaced[kReplacedSize - 1] = filter;
 }
 
 }  // namespace
@@ -490,8 +525,7 @@ LONG WINAPI RecordCrash(EXCEPTION_POINTERS* info)
 void KmrpInstallCrashRecord()
 {
     if (InterlockedExchange(&g_installed, 1)) return;
-    const LPTOP_LEVEL_EXCEPTION_FILTER previous = SetUnhandledExceptionFilter(RecordCrash);
-    if (previous != RecordCrash) g_previous = previous;
+    KeepReplaced(SetUnhandledExceptionFilter(RecordCrash));
 }
 
 void KmrpKeepCrashRecord()
@@ -499,7 +533,7 @@ void KmrpKeepCrashRecord()
     if (!g_installed) return;
     const LPTOP_LEVEL_EXCEPTION_FILTER current = SetUnhandledExceptionFilter(RecordCrash);
     if (!current || current == RecordCrash) return;
-    g_previous = current;
+    KeepReplaced(current);
     HMODULE module = nullptr;
     if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                             reinterpret_cast<LPCWSTR>(current), &module) ||

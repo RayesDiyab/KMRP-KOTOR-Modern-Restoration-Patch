@@ -57,6 +57,8 @@
 #include <array>
 #include <list>
 #include <map>
+#include <memory>
+#include <new>
 #include <set>
 #include <vector>
 #include <string>
@@ -197,6 +199,35 @@ void RemoveStale(const std::wstring& parent, const std::wstring& build)
     }
 }
 
+// The old caches removed on a thread of their own, at background priority: the per-launch
+// folders in %TEMP% of builds before 2026-10-19 (each with the font atlas every size has), and
+// RemoveStale's. The game calls Initialize from DllMain, under the loader lock, and the first
+// start after an update can have a whole build's cache to delete. A thread made in DllMain
+// starts only once the lock is let go. Until 2026-12-05 both ran there (audit F-01). Nothing
+// waits for the sweep: it skips this run's own folders (Running), and a sweep cut short by the
+// process ending is finished by the next start.
+struct StaleSweep { std::wstring temp, parent, build; };
+
+DWORD WINAPI SweepStale(void* argument)
+{
+    const std::unique_ptr<StaleSweep> sweep(static_cast<StaleSweep*>(argument));
+    SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
+    if (!sweep->temp.empty())
+        KmrpRemoveStaleCaches(sweep->temp, L"KMR*.tmp", L"dialogfont16x16.txi", kLockSuffix, L".reserved.txt");
+    RemoveStale(sweep->parent, sweep->build);
+    return 0;
+}
+
+void SweepStaleLater(const std::wstring& temp, const std::wstring& parent, const std::wstring& build)
+{
+    auto* sweep = new (std::nothrow) StaleSweep{temp, parent, build};
+    if (!sweep) return;
+    if (HANDLE thread = CreateThread(nullptr, 64 * 1024, SweepStale, sweep, STACK_SIZE_PARAM_IS_A_RESERVATION, nullptr))
+        CloseHandle(thread);
+    else
+        SweepStale(sweep);   // no thread: as before, here
+}
+
 // Bytes of the pack from `offset`, as many as `out` holds.
 bool ReadAt(HANDLE file, std::uint32_t offset, std::vector<unsigned char>& out)
 {
@@ -266,8 +297,7 @@ bool Initialize()
         return false;
     }
     wchar_t temp[MAX_PATH]{};
-    // The per-launch caches of builds before 2026-10-19, each with the font atlas every size has.
-    if (GetTempPathW(MAX_PATH, temp)) KmrpRemoveStaleCaches(temp, L"KMR*.tmp", L"dialogfont16x16.txi", kLockSuffix, L".reserved.txt");
+    GetTempPathW(MAX_PATH, temp);
     // The cache, under %LOCALAPPDATA% (or %TEMP% where that is not set), named after
     // the pack, so a new build starts a new one (RemoveStale removes the old).
     wchar_t local[MAX_PATH];
@@ -290,7 +320,8 @@ bool Initialize()
     // run reads a lock it can delete as "that game is gone" (Running).
     runLock = CreateFileW((root + L"\\run-" + Pid() + kLockSuffix).c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
                           FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, nullptr);
-    RemoveStale(parent, build);
+    // After the run lock, so that the sweep sees this run as running.
+    SweepStaleLater(temp, parent, build);
     store = root + L"\\store";
     cache = root + L"\\art-" + Pid();
     fontsView = root + L"\\fonts-" + Pid();
@@ -706,10 +737,16 @@ bool FitAtlas(std::vector<unsigned char>& tga, float factor, int& newWidth)
     if (tga.size() < 18 || tga[1] != 0 || tga[2] != 2 || tga[16] != 32) return false;
     const size_t offset = 18 + tga[0];
     const int width = tga[12] | (tga[13] << 8), height = tga[14] | (tga[15] << 8);
-    if (width <= 0 || height <= 0 || tga.size() < offset + static_cast<size_t>(width) * height * 4) return false;
+    // In 64 bits: the atlas can be a player's file in Override, and 65,535 x 65,535 x 4 wraps
+    // this module's 32-bit size_t to a small number that would pass.
+    if (width <= 0 || height <= 0 ||
+        tga.size() < offset + static_cast<unsigned long long>(width) * height * 4) return false;
     newWidth = (std::max)(1, static_cast<int>(std::lround(width * factor)));
     const int newHeight = (std::max)(1, static_cast<int>(std::lround(height * static_cast<double>(newWidth) / width)));
     if (newWidth == width && newHeight == height) return true;
+    // The header holds 16 bits a side, and the work planes must fit the address space.
+    if (newWidth > 0xFFFF || newHeight > 0xFFFF ||
+        static_cast<unsigned long long>(newWidth) * newHeight * 4 > (64ull << 20)) return false;
     const size_t pixels = static_cast<size_t>(width) * height;
     // White letters (the baked atlases) need only their alpha resampled; an atlas with
     // colour in it (fnt_galahad14, the original's own letters with their dark edge) has

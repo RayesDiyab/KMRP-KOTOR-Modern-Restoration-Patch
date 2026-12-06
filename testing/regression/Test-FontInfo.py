@@ -13,6 +13,9 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tools'))
+from vcvars import vcvarsall  # noqa: E402
+
 SRC = ROOT / "src/controller-native"
 ALLOWED = {"K1CaptionInk.h": 1, "K1TextLayout.cpp": 1, "K1FontInfo.h": 1}
 
@@ -32,7 +35,7 @@ def main():
             print(f"FAIL {name} no longer matches: the pattern above has stopped working")
             failed = True
     build = (SRC / "build_controller_standalone.cmd").read_text(encoding="utf-8")
-    vc = re.search(r"^set VC=(.+)$", build, re.MULTILINE).group(1).strip()
+    vc = vcvarsall()
     with tempfile.TemporaryDirectory(dir=ROOT / "build", ignore_cleanup_errors=True) as temporary:
         out = Path(temporary)
         exe = out / "font-info.exe"

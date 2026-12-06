@@ -23,6 +23,9 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tools'))
+from vcvars import vcvarsall  # noqa: E402
+
 SRC = ROOT / "src/controller-native"
 GENERATED = ROOT / "build/native-runtime/NativeEngine.generated.h"
 INSTALLER = ROOT / "build/kmrp/kmrp-reference.exe"
@@ -63,7 +66,7 @@ def exact_tie(kind, base, height):
 
 def compile_harness(out):
     build = (SRC / "build_controller_standalone.cmd").read_text(encoding="utf-8")
-    vc = re.search(r"^set VC=(.+)$", build, re.MULTILINE).group(1).strip()
+    vc = vcvarsall()
     source = out / "fields.cpp"
     source.write_text(HARNESS, encoding="utf-8")
     exe = out / "fields.exe"

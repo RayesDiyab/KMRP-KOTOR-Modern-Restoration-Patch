@@ -159,6 +159,41 @@ update check in any case.
 
 ### Fixed
 
+- **Fixes from the December 2026 code audit** (`docs/audit-2026-12-findings.md`, F-01 to
+  F-17). Each was rechecked against the current source before it was changed, and every other
+  place with the same pattern was searched for.
+  - **Steam start:** the in-memory applier also waits while a paused thread will *return*
+    into a run it is about to write, not only while it is inside one (F-02). It reads each
+    paused thread's stack for return addresses into the runs, checked as following a call.
+    `Test-ApplierThreads.py` parks a real thread in a function called from a stand-in run.
+  - **Start-up under the loader lock:** the removal of old cache folders in `%TEMP%` moved
+    out of `DllMain` to a background thread (F-01, partly; the rest is listed in the tracker).
+  - **Crash record:** a filter that replaced KMRP's and was then replaced again is no longer
+    skipped; every replaced filter is called once, newest first (F-13). `Test-CrashRecord.py`
+    has a `chained` case with three filters.
+  - **Size checks done in 64 bits:** the pack's TGA filter (F-16) and the font atlas fit, which
+    now also refuses an atlas wider or taller than 65,535 px or larger than 64 MB.
+  - **Four 64 KB path buffers on the stack** of a function the controller module calls every
+    frame are now heap strings (F-12).
+  - **SDL loaded all or none:** a `kmrp-sdl3.dll` missing a function leaves no pointer into it
+    after it is freed (F-14; it was unreachable). The Mac copy has the same change, item 149
+    of the Mac handoff.
+  - **Symbols:** both modules are built with `/Z7` and linked with `/DEBUG`, `/OPT:REF`,
+    `/OPT:ICF` and `/PDBALTPATH`, so the DLLs stay reproducible; the build copies their PDBs
+    and maps to `dist\symbols\<version>\` (F-06, PDB part).
+  - **Build tools found in one place:** `tools/find_vcvars.cmd` (`KMRP_VCVARS`, then this
+    PC's Build Tools, then `vswhere`) replaces the path written into two module builds, four
+    test scripts, `toolchain_identity.cmd`, the KPM runtime build, the Linux installer script
+    and 30 Python tests (`tools/vcvars.py`).
+  - **Tests in CI:** `run_regression.py --group ci` runs the 25 tests that need only the
+    source and a compiler, and a new `windows-tests` job runs it (F-07). The runner had no row
+    for `Test-CrashRecord` and stopped at once; it now lists it, `Test-LinuxDisplay` and
+    `Test-ApplierThreads` (F-17). `runtime_relayout_harness.cpp` checks that a second change
+    to the same size lands where the first did (F-04).
+  - **Docs:** the controller module's README describes the folder as it is (F-09); its old
+    module hash history moved to `docs/history/controller-module-hashes.md`.
+  - **Not yet seen in game:** the Steam start, the cache sweep and the PDB build.
+
 - **A solid black bar behind the HUD's top-right buttons at 4:3 sizes.** `lbl_mileftbot.tga`
   draws a box behind each of the eight menu buttons (Equipment to Options), with gaps
   between them. At every 4:3 size it drew one solid bar instead, which showed black between

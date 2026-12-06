@@ -15,13 +15,16 @@ import sys
 import time
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tools'))
+from vcvars import vcvarsall  # noqa: E402
+
 OUT = ROOT / 'build/crash-record-check'
 NAME = 'crash_record_harness.exe'
 
 
 def build() -> Path:
     OUT.mkdir(parents=True, exist_ok=True)
-    vc = re.search(r'^set VC=(.+)$', (ROOT / 'src/controller-native/build_native_runtime.cmd').read_text(), re.M)[1].strip()
+    vc = vcvarsall()
     exe = OUT / NAME
     args = ['cl', '/nologo', '/O2', '/std:c++17', '/EHsc', '/MT', '/W4', '/WX',
             '/I' + str(ROOT / 'src/controller-native'),
@@ -92,6 +95,7 @@ def main():
         ('thread', av, ['reading 0x00000000', f'started at 0x', f' {NAME}+0x']),
         ('overflow', overflow, ['a stack overflow']),
         ('replaced', av, ["Another module set a crash handler after KMRP's:", NAME]),
+        ('chained', av, ["Another module set a crash handler after KMRP's:", NAME]),
         ('block', av, ["KMRP's engine block+0x10 (0x0086D010 in KMRP's standalone swkotor.exe)", 'KMRP\'s engine block: 0x']),
         ('execute', av, ['running code at 0x00000000', 'at 0x00000000  no memory there']),
         ('loader-lock', av, ['reading 0x00000000', f'  {NAME}+0x']),
@@ -106,6 +110,13 @@ def main():
         assert took < 10, f'{mode}: {took:.1f} s to end'
         if mode == 'replaced':
             assert (folder / 'other-filter.txt').exists(), 'the handler set after KMRP\'s was not called'
+        if mode == 'chained':
+            # The filter from before KMRP and both set after it, each called once, though
+            # each later one calls KMRP's, the filter it replaced (audit F-13).
+            for name in ('before-filter.txt', 'later-filter.txt', 'last-filter.txt'):
+                called = folder / name
+                assert called.exists(), f'chained: {name[:-4]} was not called'
+                assert called.stat().st_size == 1, f'chained: {name[:-4]} was called {called.stat().st_size} times'
         if mode == 'thread':
             main_thread = re.search(r'Thread: (\d+), started at 0x[0-9A-F]+ (\S+)', record)
             assert main_thread and main_thread[2].startswith(NAME + '+0x'), f'thread start not named:\n{record}'

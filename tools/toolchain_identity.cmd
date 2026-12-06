@@ -4,8 +4,7 @@ rem vcvarsall selects, the include and library paths it sets, the four environme
 rem cl and link read for extra options, and where cl and link are, whose files the build
 rem then hashes.
 setlocal
-set VC=E:\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvarsall.bat
-if not exist "%VC%" exit /b 1
+call "%~dp0..\tools\find_vcvars.cmd" || exit /b 1
 call "%VC%" x86 >nul 2>nul
 if errorlevel 1 exit /b %errorlevel%
 echo tools=%VCToolsVersion%

@@ -10,6 +10,9 @@ import capstone
 from pykotor.resource.formats.erf import read_erf
 from pykotor.resource.type import ResourceType
 ROOT=Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tools'))
+from vcvars import vcvarsall  # noqa: E402
+
 sys.path.insert(0,str(ROOT/'tools'))
 import build_native_kpatch as package
 from build_scaled_fonts import FONT_RESREFS, raw_txi, SCALED_FIELDS
@@ -76,7 +79,7 @@ def main():
                 shared=f32(f32(f32(field((ROOT/'assets/hd-fonts'/f'{name}.txi').read_text(),'fontheight'))*3.0)/6.0)
                 lines.append(' '.join([name,str(height),*[str(field(original,key))for key in SCALED_FIELDS],size.split('x')[1],str(shared)]))
     fixture=out/'metrics.txt';fixture.write_text('\n'.join(lines)+'\n')
-    vc=re.search(r'^set VC=(.+)$',(ROOT/'src/controller-native/build_native_runtime.cmd').read_text(),re.M)[1].strip()
+    vc = vcvarsall()
     exe=out/'override-font-metrics.exe'
     args=['cl','/nologo','/O2','/Gy','/std:c++17','/EHsc','/W3','/I'+str(ROOT/'build/native-runtime'),'/I'+str(ROOT/'src/controller-native'),str(ROOT/'testing/regression/override_font_metrics_harness.cpp'),'/Fo'+str(out/'harness.obj'),'/Fe'+str(exe),'/link','/OPT:REF','user32.lib','bcrypt.lib','crypt32.lib']
     cmd=out/'build.cmd';cmd.write_text('@echo off\ncall "'+vc+'" x86 >nul\nif errorlevel 1 exit /b %errorlevel%\n'+subprocess.list2cmdline(args)+'\nexit /b %errorlevel%\n',newline='\r\n')

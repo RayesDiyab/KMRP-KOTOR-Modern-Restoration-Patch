@@ -36,8 +36,9 @@ $items = foreach ($line in [System.IO.File]::ReadAllLines($list)) {
 # kmrp-prepare.exe, which makes the art ahead under Proton (src/installer-linux/prepare,
 # ProtonArt.cs): a 32-bit Windows program, compiled here with the C compiler the modules use,
 # for the windowed subsystem, so Proton opens no console window for it.
-$vc = ([regex]::Match((Get-Content -Raw -LiteralPath (Join-Path $projectRoot "src\controller-native\build_native_runtime.cmd")),
-    '(?m)^set VC=(.+)$').Groups[1].Value).Trim().Trim('"')
+$vc = (& cmd /d /c (Join-Path $projectRoot "tools\find_vcvars.cmd") print | Select-Object -Last 1)
+if ($LASTEXITCODE -ne 0 -or -not $vc) { throw "tools\find_vcvars.cmd found no vcvarsall.bat" }
+$vc = $vc.Trim()
 $prepareOut = Join-Path $out "prepare"
 New-Item -ItemType Directory -Force -Path $prepareOut | Out-Null
 $prepareSource = Join-Path $projectRoot "src\installer-linux\prepare\kmrp-prepare.c"

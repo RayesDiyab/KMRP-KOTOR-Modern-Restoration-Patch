@@ -1,9 +1,13 @@
+import sys
 """Exercise preview preload priority and hidden-render state restoration."""
 from pathlib import Path
 import re
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tools'))
+from vcvars import vcvarsall  # noqa: E402
+
 
 
 def main():
@@ -87,7 +91,7 @@ int main(){
     cpp = out / 'gui-model-preload.cpp'
     cpp.write_text(harness.replace('// PRODUCTION', production), encoding='utf-8')
     build = (ROOT / 'src/controller-native/build_controller_standalone.cmd').read_text(encoding='utf-8')
-    vc = re.search(r'^set VC=(.+)$', build, re.M).group(1).strip()
+    vc = vcvarsall()
     exe = out / 'gui-model-preload.exe'
     args = ['cl', '/nologo', '/O2', '/std:c++17', '/EHsc', '/Isrc/controller-native', str(cpp),
             '/Fo' + str(out) + '/', '/Fe' + str(exe)]

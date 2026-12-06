@@ -4,18 +4,17 @@ rem KMRP's controller support with its own files embedded, and nothing else of K
 rem (no interface scaling, no engine recipe, no memory or movie fixes). Packaged by
 rem tools\build_controller_kpatch.py as "KOTOR 1 Native Controller Mod + Xbox HUD.kpatch".
 setlocal
-set VC=E:\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvarsall.bat
-if not exist "%VC%" exit /b 1
+call "%~dp0..\..\tools\find_vcvars.cmd" || exit /b 1
 call "%VC%" x86 >nul
 if errorlevel 1 exit /b %errorlevel%
 pushd "%~dp0..\.."
 pwsh -NoProfile -ExecutionPolicy Bypass -File tools\prepare_sdl3.ps1
 if errorlevel 1 exit /b %errorlevel%
 if not exist build\controller-standalone mkdir build\controller-standalone
-cl /nologo /O2 /fp:strict /MT /TC /DKMRP_EMBEDDED /D_CRT_SECURE_NO_WARNINGS /c ^
+cl /nologo /Z7 /O2 /fp:strict /MT /TC /DKMRP_EMBEDDED /D_CRT_SECURE_NO_WARNINGS /c ^
   macos\tools\kmrp-guiadapt.c /Fobuild\controller-standalone\kmrp-preload-gui.obj
 if errorlevel 1 exit /b %errorlevel%
-cl /nologo /O2 /fp:strict /MT /TC /DKMRP_EMBEDDED /D_CRT_SECURE_NO_WARNINGS /c ^
+cl /nologo /Z7 /O2 /fp:strict /MT /TC /DKMRP_EMBEDDED /D_CRT_SECURE_NO_WARNINGS /c ^
   macos\tools\kmrp-gameart.c /Fobuild\controller-standalone\kmrp-preload-texture.obj
 if errorlevel 1 exit /b %errorlevel%
 rem build_kmrp.ps1 names its Python in KMRP_PYTHON; vcvars may put another first on PATH.
@@ -26,9 +25,14 @@ if errorlevel 1 exit /b %errorlevel%
 if errorlevel 1 exit /b %errorlevel%
 rc /nologo /Ibuild\controller-standalone /fobuild\controller-standalone\controller-assets.res build\controller-standalone\controller-assets.rc
 if errorlevel 1 exit /b %errorlevel%
+rem Debug information (audit F-06, 2026-12-05): /Z7 puts it in each object, and the link
+rem writes a PDB beside the DLL. /OPT:REF /OPT:ICF keep what the link did without /DEBUG,
+rem and /PDBALTPATH records the PDB's name alone, not this folder, so /Brepro still gives
+rem the same bytes on any machine. The PDB and the map are what a crash record's
+rem minidump is read with (docs/crash-record.md).
 rem /MP compiles the sources on every core at once (2026-10-27); each source compiles
 rem the same as alone and /Brepro keeps the output byte for byte the same.
-cl /nologo /MP /Brepro /std:c++17 /O2 /fp:strict /EHsc /MT /LD /DKMRP_CONTROLLER_STANDALONE ^
+cl /nologo /Z7 /MP /Brepro /std:c++17 /O2 /fp:strict /EHsc /MT /LD /DKMRP_CONTROLLER_STANDALONE ^
   /Ibuild\controller-standalone /Isrc\controller-native /Ibuild\deps\SDL3-3.4.16\include ^
   src\controller-native\K1ControllerStandalone.cpp src\controller-native\K1Xpress.cpp ^
   src\controller-native\K1NativeJoystick.cpp src\controller-native\K1ControllerBackend.cpp ^
@@ -42,7 +46,7 @@ cl /nologo /MP /Brepro /std:c++17 /O2 /fp:strict /EHsc /MT /LD /DKMRP_CONTROLLER
   build\controller-standalone\kmrp-preload-gui.obj build\controller-standalone\kmrp-preload-texture.obj ^
   build\controller-standalone\controller-assets.res ^
   /Fobuild\controller-standalone\ /Febuild\controller-standalone\kmrp-controller.dll ^
-  /link /Brepro user32.lib gdi32.lib bcrypt.lib ^
+  /link /Brepro /DEBUG /OPT:REF /OPT:ICF /PDBALTPATH:%%_PDB%% user32.lib gdi32.lib bcrypt.lib ^
   /DEF:build\controller-standalone\controller-exports.def /INCREMENTAL:NO ^
   /MAP:build\controller-standalone\kmrp-controller.map
 set RESULT=%errorlevel%

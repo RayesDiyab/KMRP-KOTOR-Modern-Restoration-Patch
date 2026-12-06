@@ -146,6 +146,7 @@ features** (Icon Size, HUD Size, Text Size, issue 92 and others): this document 
 | 145 | X is Assemble on the workbench (issue 104) |
 | 146 | Equipment rows no longer grow on every slot change (issue 106) |
 | 147 | Check: a crash on character creation's Feats page (issue 107, Mac only) |
+| 149 | SDL loaded all or none (audit F-14) |
 
 Items 46 and 47 are in the 1.5.1 group below (46: the controller events log; 47: a Linux
 pad's own key, Windows and Wine only).
@@ -1935,6 +1936,21 @@ has it. The Mac places the PC HUD from the same table (`macos/patches/kmrp-asset
 includes `K1PcHudLayout.h`), so the boxes fit it there too. **How to check:** at a
 4:3 size such as 1600x1200, the eight buttons stand on separate boxes with the game showing
 between them, and at 50% and 100% HUD Size the boxes stay under the buttons.
+
+## 149. SDL loaded all or none (Windows 2026-12-05, audit F-14)
+
+When `kmrp-sdl3.dll` lacked one of the functions KMRP uses, the loader stopped at it and freed
+the library, but the pointers it had already filled still pointed into the freed library.
+Nothing called them, since every call is behind a flag that stays false, so it was latent.
+Windows' `K1ControllerBackend.cpp` now resolves every function, and if any is missing clears
+them all before freeing the library.
+
+**Made on the Mac, not built or run:** the same change in
+`macos/patches/kmrp-controller/backend_sdl.cpp` (`Load`: `missing`, `CLEAR`); the log line
+still names the first missing function. A syntax-only clang compile on Windows with stub
+`dlfcn.h`, `unistd.h` and `mach-o/dyld.h` raised nothing in the changed lines (only
+`CLOCK_MONOTONIC`, which the stubs leave out). **How to check:** nothing changes with the
+shipped `kmrp-sdl3.dylib`: the log still says `SDL3 3.4.16 loaded from ...` and a pad works.
 
 ## Windows-only changes from 1.5 to 1.6 (nothing for the Mac)
 

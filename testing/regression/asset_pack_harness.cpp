@@ -74,6 +74,11 @@ int Fail(const char* what)
 
 int main(int argc, char** argv)
 {
+    // A filtered TGA whose header claims 32768 x 32768 at 32 bits: 2^32 bytes of pixels, which
+    // the module's 32-bit size_t wraps to 0. The filter must refuse it, not write past 20 bytes.
+    unsigned char wrapping[20] = {};
+    wrapping[2] = 2; wrapping[13] = 0x80; wrapping[15] = 0x80; wrapping[16] = 32;
+    if (KmrpPack::Unfilter(1, wrapping, sizeof wrapping)) return Fail("a TGA whose size wraps 32 bits was un-filtered");
     if (argc < 2) return Fail("usage: asset_pack_harness PACK [IDENTITY]");
     std::vector<unsigned char> file;
     if (FILE* in = std::fopen(argv[1], "rb")) {

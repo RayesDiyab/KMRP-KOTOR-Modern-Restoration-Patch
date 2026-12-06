@@ -34,14 +34,49 @@ LONG WINAPI OtherFilter(EXCEPTION_POINTERS*)
     return EXCEPTION_EXECUTE_HANDLER;
 }
 
+// Filters for "chained": one set before KMRP's, and two set after it that each call the one
+// they replaced, as the C runtime's does. All three must be called, each once, after the record.
+LPTOP_LEVEL_EXCEPTION_FILTER g_beforeLater = nullptr, g_beforeLast = nullptr;
+
+void Touch(const wchar_t* name)
+{
+    wchar_t path[MAX_PATH];
+    if (!KmrpGamePath(path, name)) return;
+    // Appended, so a filter called twice leaves two bytes.
+    HANDLE file = CreateFileW(path, FILE_APPEND_DATA, 0, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return;
+    DWORD wrote = 0;
+    WriteFile(file, "x", 1, &wrote, nullptr);
+    CloseHandle(file);
+}
+
+LONG WINAPI BeforeFilter(EXCEPTION_POINTERS*)
+{
+    Touch(L"before-filter.txt");
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
+LONG WINAPI LaterFilter(EXCEPTION_POINTERS* info)
+{
+    Touch(L"later-filter.txt");
+    return g_beforeLater ? g_beforeLater(info) : EXCEPTION_CONTINUE_SEARCH;
+}
+
+LONG WINAPI LastFilter(EXCEPTION_POINTERS* info)
+{
+    Touch(L"last-filter.txt");
+    return g_beforeLast ? g_beforeLast(info) : EXCEPTION_CONTINUE_SEARCH;
+}
+
 }  // namespace harness
 
 int main(int argc, char** argv)
 {
     // No "has stopped working" window: the exception still reaches the filter first.
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
-    KmrpInstallCrashRecord();
     const char* const mode = argc > 1 ? argv[1] : "";
+    if (!std::strcmp(mode, "chained")) SetUnhandledExceptionFilter(harness::BeforeFilter);
+    KmrpInstallCrashRecord();
     if (!std::strcmp(mode, "read")) {
         return harness::Deeper(nullptr);
     } else if (!std::strcmp(mode, "write")) {
@@ -53,6 +88,12 @@ int main(int argc, char** argv)
         return harness::Recurse(argc);
     } else if (!std::strcmp(mode, "replaced")) {
         SetUnhandledExceptionFilter(harness::OtherFilter);
+        KmrpKeepCrashRecord();
+        return harness::Deeper(nullptr);
+    } else if (!std::strcmp(mode, "chained")) {
+        harness::g_beforeLater = SetUnhandledExceptionFilter(harness::LaterFilter);
+        KmrpKeepCrashRecord();
+        harness::g_beforeLast = SetUnhandledExceptionFilter(harness::LastFilter);
         KmrpKeepCrashRecord();
         return harness::Deeper(nullptr);
     } else if (!std::strcmp(mode, "block")) {

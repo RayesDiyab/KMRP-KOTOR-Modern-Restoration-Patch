@@ -511,8 +511,11 @@ $moduleOutputs = @(
     (Join-Path $kpmConfigDir "kmrp.hooks.toml"), (Join-Path $kpmConfigDir "kmrp-controller.hooks.toml"),
     (Join-Path $kpmConfigDir "high-fps-fixes.hooks.toml"), (Join-Path $kpmConfigDir "k1-marked-empty-containers.hooks.toml"),
     (Join-Path $kpmConfigDir "k1-modern-driver-compatibility.hooks.toml"),
-    (Join-Path $controllerDist $controllerName), (Join-Path $controllerDist "verification.json"))
-$toolchain = @(& cmd.exe /d /c (Join-Path $projectRoot "tools\toolchain_identity.cmd") 2>$null)
+    (Join-Path $controllerDist $controllerName), (Join-Path $controllerDist "verification.json"),
+    (Join-Path $nativeDir "kmrp-native.pdb"), (Join-Path $nativeDir "kmrp-native.map"),
+    (Join-Path $projectRoot "build\controller-standalone\kmrp-controller.pdb"),
+    (Join-Path $projectRoot "build\controller-standalone\kmrp-controller.map"))
+$toolchain =@(& cmd.exe /d /c (Join-Path $projectRoot "tools\toolchain_identity.cmd") 2>$null)
 if ($LASTEXITCODE -ne 0) { throw "tools\toolchain_identity.cmd failed" }
 $compilerFiles = New-Object System.Collections.Generic.List[string]
 foreach ($line in $toolchain) {
@@ -650,6 +653,16 @@ Invoke-Tool -Exe $Python -Label "Modern Driver Compatibility" -FailureMessage "T
 $moduleState = $moduleFingerprint + " " + (Get-InputFingerprint -Paths $moduleOutputs)
 Set-Content -LiteralPath $moduleStamp -Value $moduleState -Encoding ascii
 Complete-Step
+}
+# The two modules' PDBs and maps, kept by version: a minidump from a player's crash record
+# (docs/crash-record.md) is read against the PDB of the exact DLL they ran (audit F-06,
+# 2026-12-05). Copied whether or not the step above ran, so a cached build has them too.
+$symbolDir = Join-Path $distDir "symbols\$patchVersion"
+New-Item -ItemType Directory -Force -Path $symbolDir | Out-Null
+foreach ($symbolFile in @((Join-Path $nativeDir "kmrp-native.pdb"), (Join-Path $nativeDir "kmrp-native.map"),
+        (Join-Path $projectRoot "build\controller-standalone\kmrp-controller.pdb"),
+        (Join-Path $projectRoot "build\controller-standalone\kmrp-controller.map"))) {
+    Copy-Item -LiteralPath $symbolFile -Destination $symbolDir -Force
 }
 
 # ---------------------------------------------------------------- 7. the installer

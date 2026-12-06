@@ -1,7 +1,8 @@
 @echo off
 rem Builds the x86 program Test-Xpress.py runs: the modules' decoder with the test's main.
 setlocal
-call "E:\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvarsall.bat" x86 >nul
+call "%~dp0..\..\tools\find_vcvars.cmd" || exit /b 1
+call "%VC%" x86 >nul
 if errorlevel 1 exit /b %errorlevel%
 pushd "%~dp0..\.."
 if not exist build\xpress-test mkdir build\xpress-test

@@ -109,12 +109,14 @@ process, which can include paths and other text. A player sends the files only b
 | --- | --- | --- |
 | The module loads | `SetUnhandledExceptionFilter`, first thing in `DllMain`, keeping the filter it replaces | `KmrpInstallCrashRecord`, `K1RuntimeEngine.cpp` |
 | KMRP's engine block is applied | the block's address and size, to name addresses in it | `KmrpCrashRecordBlock`, `InitializeEngineAt` |
-| Every movie window opens | `SetUnhandledExceptionFilter` again. If another module's filter has taken first place, KMRP's goes back in front and calls that one after the record | `KmrpKeepCrashRecord`, `NativeMovieWindowOpenK1` |
+| Every movie window opens | `SetUnhandledExceptionFilter` again. If another module's filter has taken first place, KMRP's goes back in front and keeps that one to call after the record | `KmrpKeepCrashRecord`, `NativeMovieWindowOpenK1` |
 
 Windows calls the top-level filter when an exception reaches the end of a thread with
 nothing to handle it, which is a crash, before it ends the process. After the record, KMRP
-calls the filter it replaced, if any, or returns `EXCEPTION_CONTINUE_SEARCH`. Windows Error
-Reporting and Event Viewer's "Application Error" entry are therefore unchanged.
+calls the filters it replaced, newest first, each once: the one from before KMRP and every one
+that took first place since (up to eight). It stops at the first that returns anything but
+`EXCEPTION_CONTINUE_SEARCH`, and returns `EXCEPTION_CONTINUE_SEARCH` when there is none left.
+Windows Error Reporting and Event Viewer's "Application Error" entry are therefore unchanged.
 
 The game's own C runtime has a filter too: LIBCMT's `__CxxUnhandledExceptionFilter`
 (`0x007058A8` in the public decompilation, `matching/crt_libcmt.csv`). It handles uncaught
@@ -123,9 +125,11 @@ Manager loads KMRP after the game's runtime has started, so KMRP's filter comes 
 calls the runtime's. On a CD install KMRP loads before the runtime starts, so the runtime's
 filter replaces KMRP's and calls it. The first movie then puts KMRP's back in front, and
 the record says "Another module set a crash handler after KMRP's: ...swkotor.exe". A filter
-that calls KMRP's in turn reaches it again on the same thread. That second call returns at
-once rather than recording twice. The order on a CD install was worked out from the code;
-it has not been watched in a CD game.
+that calls KMRP's in turn reaches it again on the same thread. That second call does not
+record again; it calls the next replaced filter down. Until 2026-12-05 it returned at once,
+and only the newest replaced filter was kept, so the filter from before KMRP was never called
+once another had replaced KMRP's (audit F-13, the `chained` case below). The order on a CD
+install was worked out from the code; it has not been watched in a CD game.
 
 **Who writes.** The record is written by a new thread while the crashing thread waits, up
 to 30 s. That way a stack overflow still has stack to write with. Two cases change this:
@@ -172,6 +176,7 @@ Measured on 2026-11-15 (Windows 11, 32-bit build, VS 2022 Build Tools):
 | `thread`: the same read on a second thread | its start named in the program | 0.3 s | 103 KB |
 | `overflow`: unbounded recursion | "a stack overflow" | 0.6 s | 1,133 KB |
 | `replaced`: another filter set after KMRP's, then `KmrpKeepCrashRecord` | the record names it, and it ran afterwards (it writes a file) | 0.3 s | 98 KB |
+| `chained` (2026-12-05): a filter set before KMRP's, then two set after it, each followed by `KmrpKeepCrashRecord`; both later ones call the filter they replaced | all three ran, each once (each appends a byte to its own file). Against the code before 2026-12-05 the one from before KMRP did not run | 0.3 s | 98 KB |
 | `block`: a crash 16 bytes into a stand-in engine block | "KMRP's engine block+0x10 (0x0086D010 in KMRP's standalone swkotor.exe)" | 0.4 s | 103 KB |
 | `execute`: a call to address 0 | "running code at 0x00000000", "no memory there" | 0.3 s | 103 KB |
 | `loader-lock`: the read while holding the loader lock (`LdrLockLoaderLock`) | the record written, no minidump, and the reason given | 0.0 s | none |

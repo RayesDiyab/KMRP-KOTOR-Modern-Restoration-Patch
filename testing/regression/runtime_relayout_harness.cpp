@@ -117,6 +117,16 @@ int wmain(int, wchar_t** argv)
     Check(Is(moved, {20, 120, 100, 40}), "the engine's addition returns to its pixels");
     Check(Is(ok, {20, 340, 100, 40}), "Container: OK at its file's width, no widening left");
 
+    // And forth again: the second pass at 1920x1080 lands where the first did, so nothing
+    // accumulates over changes of size (audit F-04, 2026-12-05). The same size answered twice
+    // in a row is no test of this: KmrpRuntimeLayoutDimensions returns at once for it.
+    Size(manager, 1920, 1080, L"1920x1080");
+    Check(KmrpRuntimeLayoutDimensions(manager, 1920, 1080), "forth again");
+    Check(Is(ok, {30, 510, 150, 60}) && Is(give, {240, 510, 150, 60}) && Is(list, {30, 60, 840, 420}),
+          "Container: the second 1920x1080 pass matches the first");
+    Check(Is(moved, {30, 180, 150, 60}), "the engine's addition scaled once, not twice");
+    Check(At<Extent>(container, 4).width == 900 && At<Extent>(options, 4).width == 900, "the panels as in the first pass");
+
     KmrpPanelDestroyedK1(broken);
     KmrpPanelDestroyedK1(container);
     KmrpPanelDestroyedK1(options);
