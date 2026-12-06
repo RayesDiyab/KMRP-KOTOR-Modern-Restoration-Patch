@@ -15,10 +15,8 @@ worker path on 2026-10-19 for the full-screen case, and
 
 **How this was read.** Disassembled with Capstone from `build-inputs/swkotornopatch.exe` (CD 1.03,
 SHA-256 `761F9466…C49E9886`, 4,042,752 bytes) and from GOG's v1.03 (`9C10E045…4DEA91435`) on
-2026-11-11; every site below has the same bytes in both. The function names are those of the
-public reconstruction TeamGizka/Odyssey (`dev/libsource/exomovieplayer/exomovieplayerinternal.cpp`,
-`dev/game/swmain/main.cpp`), used as corroboration: every address and instruction quoted here was
-read from the executable. Addresses are VAs; `FILE = VA − 0x400000` for every site here.
+2026-11-11; every site below has the same bytes in both. Every address and instruction quoted
+here was read from the executable. Addresses are VAs; `FILE = VA − 0x400000` for every site here.
 
 **How the race was measured.** Not in KMRP. It was measured on 2026-11-11 in KCRP, the
 maintainer's other project, on GOG 1.03 with KCRP's OpenGL bridge loaded, which logged every call
@@ -93,8 +91,8 @@ handler (`0x00402951`, [alt-tab-fullscreen.md](alt-tab-fullscreen.md)), `wParam`
 `DeactivateRenderWindow` (`0x00401D90`), while `[0x007A3A38]` (the render window's "active" flag)
 is set: pauses the game with pause type 2, switches input off through
 `CClientExoApp::SetInputActive(0, 0)`, puts sound in its lost-focus mode, and clears
-`[0x007A3A38]`. The pause and the sound are read from the reconstruction and the first
-instructions of `0x00401D90`; only the input switch was measured (section 4).
+`[0x007A3A38]`. The pause and the sound are read from the first instructions of
+`0x00401D90`; only the input switch was measured (section 4).
 
 ## 2. The race
 

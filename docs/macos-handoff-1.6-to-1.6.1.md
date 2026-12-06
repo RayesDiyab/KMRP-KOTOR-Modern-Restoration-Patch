@@ -111,7 +111,7 @@ report gives no crash log, macOS version, Mac model or list of other mods, and i
 reproduced. Nothing like it has been reported from Windows or Linux.
 
 **Not reproduced, read on Windows only.** No Mac and no `KOTOR_Exe` were at hand, so this is
-a reading of `macos/` against Windows' code and the reconstructed `CSWGuiFeatsCharGen`
+a reading of `macos/` against Windows' code and the game's `CSWGuiFeatsCharGen`
 (`OnPanelAdded`, Windows `0x006F2F30`). The cause is not known.
 
 What opening Feats in character creation does, in order: `OnPanelAdded` shows the Feats

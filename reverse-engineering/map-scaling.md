@@ -109,8 +109,8 @@ Three things follow, and all three matter:
 * the result is an **integer in a 440x256 space**, and that rounding is the only
   place precision is lost.
 
-**Corroboration.** reone (`src/libs/game/gui/map.cpp`, clean-room, no
-decompilation) computes the same transform from the `.are` `Map` struct:
+**Corroboration.** reone (`src/libs/game/gui/map.cpp`, clean-room)
+computes the same transform from the `.are` `Map` struct:
 `scaleX = (mapPt1.x − mapPt2.x) / (worldPt1.x − worldPt2.x)`, then
 `(world.x − worldPt1.x) · scaleX + mapPt1.x`. It also confirms the `NorthAxis`
 branches: cases 0 and 1 pass through, **cases 2 and 3 swap the axes**.

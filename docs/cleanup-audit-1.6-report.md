@@ -115,8 +115,8 @@ record; each rollback step in its own try; report what was left. Verify: small v
 **PAD-1 Y and B press handlers that refuse the press (issues 88, 90).** `K1NativeJoystick.cpp:3077-3089`,
 called at `:2905,:2909`. `PressHudButtonK1` calls `0x0068B050` and `0x0068B0A0` directly. Both begin by
 testing `[button+0x4C]` and exit if it is 0 (read by the lead reviewer). Only
-`CSWGuiControl::HandleInputEvent` sets it (`0x004187AE`), and the constructor does not (reconstruction,
-`gui_control.cpp:421`). The HUD comes from a plain `operator new`, so the result is whatever the heap
+`CSWGuiControl::HandleInputEvent` sets it (`0x004187AE`), and the constructor does not (read from the
+game's code). The HUD comes from a plain `operator new`, so the result is whatever the heap
 held, for that HUD's life. A mouse click sets it, and the Xbox HUD parks Clear All off screen. The function
 returns true even when declined. Likelihood high. Code path confirmed; that it explains the reports
 is strongly suspected, as the live value is unmeasured. Fix: press through vtable `+0x3C` with

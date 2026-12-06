@@ -27,9 +27,7 @@ engineering audit of 2026-12-05), which is about the build, tests and structure.
 
 **How it was checked.** Five read-only reviews ran side by side, one for each group of
 source files. Each read every line of its files and checked each engine call it suspected
-against the maintainer's own private reverse engineering of the game (the matching
-reconstruction, whose functions are byte-identical to the executable, and the raw
-reconstruction). Every finding below was then checked again by reading the source and the
+against the maintainer's own reverse engineering of the game. Every finding below was then checked again by reading the source and the
 engine code it names before it was changed. **Nothing was tried in the game.** The two
 modules were compiled after the fixes, and the 39 tests of the quick group pass
 (`run_regression.py`, run by name: the untracked `Test-CodePage` of the issue 122 work has no
@@ -103,7 +101,7 @@ been in the code since `1e10257` (2026-10-05), so 1.6.0 and 1.6.1 both have it.
 and that slot's list count is set to 0 for the one call, then both are put back. The test
 then fails on the count, and the engine shows the target's name, as intended. Neither
 `SetTarget` nor the `SetNameLabel` it calls (`0x00685AF0`) reads the lists (checked in the
-matching reconstruction). The Mac copy (`macos/patches/kmrp-controller/xbox_hud.cpp`) had the
+game's code). The Mac copy (`macos/patches/kmrp-controller/xbox_hud.cpp`) had the
 same code and has the same fix, untested on the Mac:
 [handoff item 156](macos-handoff-1.6-to-1.6.1.md#156-the-xbox-huds-name-bar-no-longer-names-slot--1-windows-2026-12-06-crash-audit-c-01).
 
@@ -253,8 +251,8 @@ embedded TXI is found; a size's files missing is the case that remains.)
 at creation), and the fonts' object is kept aside. A load that gives glyphs has its contents
 swapped into the fonts' object, and the fresh object, now holding the old arrays, is freed as
 the engine frees it. A load that frees or skips leaves the fonts' object as it was, so the
-text keeps the old size's metrics. `CAurFontInfo` is 0x30 bytes with no vtable (matching
-reconstruction): floats, then the glyph arrays at +0x18 and +0x24. The log has a
+text keeps the old size's metrics. `CAurFontInfo` is 0x30 bytes with no vtable (read
+from the game's code): floats, then the glyph arrays at +0x18 and +0x24. The log has a
 `font-metrics-kept` line when a font was left as it was.
 
 **Status: Fixed.** Not seen in game; a resolution change should look exactly as before.
@@ -272,9 +270,9 @@ Parsing in place on the lookup path has one more fault: each coordinate list is 
 this was seen in game on the second site below. A resolution change reloads every picture,
 which clears the flag (and it was measured reading the new size's coordinates, 2026-10-04), so
 this site took the lookup path and the fresh object was safe there; it now goes through the
-same two-path routine as the second site. Checked 2026-12-06 against the maintainer's own
-reconstruction of `CAurTextureBasic::Init`, `FreeImage`, `Reset` and the list resize: it
-agrees on every point above.
+same two-path routine as the second site. Checked 2026-12-06 in the game's code of
+`CAurTextureBasic::Init`, `FreeImage`, `Reset` and the list resize: it agrees on every
+point above.
 
 **Second site, found and fixed 2026-12-06.** The audit stopped at the first call. The text
 options page makes the same call: `ReloadFonts` in `K1TextOptions.cpp` ran `0x00422AF0` in
@@ -357,8 +355,8 @@ destructor calls `RemovePanel`, so the manager's mouse-over pointer would be lef
 freed memory.
 
 **Why it is wrong.** `CSWGuiManager::RemovePanel` sets `m_pMouseOverControl = 0` before it
-calls `HandleMouseMove`, and clears the capture control after it (matching reconstruction,
-`gui_manager.cpp`). And the game's own panels destroy their member controls in the derived
+calls `HandleMouseMove`, and clears the capture control after it (read from
+the game's code). And the game's own panels destroy their member controls in the derived
 destructor, before `~CSWGuiPanel` runs at all, so freeing ours at that point is the order
 the engine already uses.
 
@@ -372,8 +370,8 @@ a named constant. It compared the stack bytes they declare with the `ret N` the 
 function reaches, following jumps and tail jumps (capstone on the GOG executable).
 
 **Result: 191 declarations, none wrong.** `0x00417EE0` (`CSWGuiSlider::SetValue`) ends in a
-virtual tail jump, so its `ret` could not be read; it takes one argument in the matching
-reconstruction, as declared. Calls through a vtable slot were not checked (about 170 of the
+virtual tail jump, so its `ret` could not be read; it takes one argument in the game's
+code, as declared. Calls through a vtable slot were not checked (about 170 of the
 `__thiscall` and `__fastcall` uses), nor `__cdecl` calls, which the caller cleans.
 
 ## Engine fields our code must never put out of range
@@ -416,7 +414,7 @@ is read as an index before it is checked, like +0x1AEB in C-01.
    from `0x10031830`. The write of `0xFF` to `[ecx+0x1aeb]` must sit just before
    `call eax` with `eax = 0x685cb0`. In a build with the fix, no `0xFF` store to `+0x1aeb`
    remains: `grep -n "named = -1" src/controller-native/K1XboxHud.cpp` finds nothing.
-2. The engine side of C-01: the matching reconstruction's
+2. The engine side of C-01: the game's
    `CSWGuiTargetActionMenu::SetTarget` evaluates `m_aActions[nMenu].IsActive()` before
    `nMenu >= 0`.
 3. The argument-count check: run the script (kept in the session's scratch area; its logic

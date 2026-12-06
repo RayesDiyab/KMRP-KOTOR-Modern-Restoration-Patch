@@ -235,8 +235,8 @@ object, not from globals:
 The scale is a **per-object field**, and the 440/256 here are range tests. The
 function returns a success flag; the caller skips the note entirely when it is 0.
 
-**3. Corroboration.** reone (`src/libs/game/gui/map.cpp`, clean-room, no
-decompilation) computes the same transform from the `.are` `Map` struct:
+**3. Corroboration.** reone (`src/libs/game/gui/map.cpp`, clean-room)
+computes the same transform from the `.are` `Map` struct:
 
 ```cpp
 scaleX = (_mapPoint1.x - _mapPoint2.x) / (_worldPoint1.x - _worldPoint2.x);

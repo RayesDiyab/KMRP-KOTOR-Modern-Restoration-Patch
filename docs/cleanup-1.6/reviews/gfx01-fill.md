@@ -15,7 +15,7 @@ source read), **measured** (a value taken from a file or log), **reported** (a p
 `6C 74 E8 30...` on disk, so `.text` is encrypted there and Ghidra sees no procedures (measured).
 That the Steam image equals GOG here once decrypted is **suspected**: K1DC's table says one address
 table covers all three, and KMRP's 82 guarded runs apply on Steam, but no guard covers this routine.
-Other sources: the public decompilation, the maintainer's own private reverse engineering, `git`.
+Other sources: the maintainer's own reverse engineering, `git`.
 
 ## Short answer
 
@@ -73,7 +73,7 @@ What `+0x4BC` means was not decoded, so whether this ever runs is unknown. CLAUD
 
 ### The thread
 
-Read at `0x00401A30`-`0x00401BAD`. The decompilation agrees.
+Read at `0x00401A30`-`0x00401BAD`.
 
 | Step | Address | Detail |
 | --- | --- | --- |

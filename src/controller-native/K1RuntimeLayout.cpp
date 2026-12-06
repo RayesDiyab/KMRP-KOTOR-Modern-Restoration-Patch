@@ -532,8 +532,8 @@ extern "C" void __cdecl KmrpListAddRowsK1(void* list, void** slot)
 
 // The Icon Size slider's icons (issue 80, kmrp-iconsize.h), drawn by the engine at the
 // slider's size from the icon files there are (KMRP's, a mod's or the game's), so nothing is
-// made per size. Read from swkotor1-reconstruction (matching/src/d/gui_parts_load.cpp,
-// matching/include/l/sw_gui_in_game_abilities.h, src/units/0880 gui_m48_controls.cpp):
+// made per size. Read from the game's code: the row classes' constructors and SetExtent
+// routines below:
 //
 //   CSWGuiInGameSkillEntry (vtable 0x00755ED0), a skill row: SetExtent (0x006AB8E0, slot +04)
 //     puts its three icon borders on a square as tall as the row at its left (the 42 the

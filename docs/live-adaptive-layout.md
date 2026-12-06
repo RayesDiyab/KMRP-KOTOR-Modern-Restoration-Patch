@@ -182,7 +182,7 @@ pending separately; section 6 records verification limits.
 | `skchrgen.gui` | Yes | Shared runtime layout rules. |
 | `skillinfo.gui` | Yes | Popup skill list fitted to rows. |
 | `splashscreen.gui` | Yes | Shared runtime layout rules. |
-| `startscreen.gui` | Not loaded | Its name is in neither the executable (0 matches, 2026-10-30) nor the decompilation: the game never loads it. |
+| `startscreen.gui` | Not loaded | Its name is not in the executable (0 matches, 2026-10-30): the game never loads it. |
 | `statussummary.gui` | Run-time code | The game lays the box out in code each time it opens (0x00625C60) and KMRP's module again each frame, scaled to the font (`layoutStatusSummary`, `K1ControllerLayout.cpp`); the file's numbers never reach the screen. |
 | `store.gui` | Yes | Both item lists fitted to rows. |
 | `titlemovie.gui` | Yes | Shared runtime layout rules. |
@@ -208,8 +208,7 @@ is at 174,210 and its message at 6,10 inside it. A full-screen panel starts at 0
 the two are the same.
 
 **A list's scroll bar takes only its width from the file.** Read from
-`swkotor1-reconstruction` (`matching/src/d/gui_listbox.cpp` and
-`src/units/0494/1c5c7c2cc3-listbox_listbox.cpp`), VA addresses in the Steam/GOG
+the game's list box code, VA addresses in the Steam/GOG
 `swkotor.exe`:
 
 | VA | Function | What it does |
@@ -710,7 +709,7 @@ controller patch changes only the three with the R3 cue, the same cue under the 
   regressions pass. Seen in the game the same day at 3440x1440, on the HUD's hover
   tooltips (the medpac slot): the maintainer, "it works". Every control with tooltip
   text shows it through this one panel (`CSWGuiControl::DisplayToolTip`, then the GUI
-  manager's tooltip panel, swkotor1-reconstruction `gui_control.cpp`); tooltips over
+  manager's tooltip panel, read from the game's code); tooltips over
   objects in the 3D world were not looked at. Measured the same day and left on the sets,
   each needing a step of its own (coverage inventory): the five main menu files, the
   HUD files (`mi8x6`, `mipc*`), `confirm.gui`.

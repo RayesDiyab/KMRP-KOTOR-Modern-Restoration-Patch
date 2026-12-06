@@ -97,7 +97,7 @@ void __fastcall SetMax(void* s,void*,int n){At<int>(s,0x70)=n;}
 void __fastcall SetValue(void* s,void*,int n){At<int>(s,0x74)=n;}
 void __fastcall Reset(void* self,void*){++resets;At<unsigned>(self,0x58)=0;At<void*>(self,0x40)=nullptr;At<unsigned char>(self,0xE0)=0;At<unsigned char>(self,0xE6)=0;}
 void __fastcall DestroyInfo(void*,void*){++infoDestroyed;}
-// The engine's TXI load (swkotor1-reconstruction, init_00422af0). With the texture's
+// The engine's TXI load (CAurTextureBasic::Init, 0x00422AF0). With the texture's
 // TXI-loaded flag (+0xE6) set it parses its stored TXI into +0x38 as it is: never a new
 // object, so a null there is the crash seen in game (ParseField on a null this,
 // 2026-12-06), and no coordinates, so a new object is left with none (all text gone,

@@ -459,7 +459,7 @@ void SetPreviewPictures() {
 }
 // An image of every picture the page has shown, kept for the session. A border's image is
 // made by name when its fill is set (CSWGuiBorderParams::SetFillImage, 0x00414C00, through
-// NewCAurGUIImage, 0x0045A260, the swkotor1-reconstruction project) and released when the
+// NewCAurGUIImage, 0x0045A260) and released when the
 // page closes, so the game loaded the preview's textures again as it first drew the page,
 // at every opening: that frame took 363 to 427 ms, the page's own making 1 to 3 (the
 // maintainer's log, 2026-10-28). One more image of the same name keeps each loaded.

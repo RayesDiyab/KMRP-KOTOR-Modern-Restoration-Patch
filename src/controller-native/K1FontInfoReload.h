@@ -8,8 +8,8 @@
 // The engine's TXI load, 0x00422AF0 (texture, name), parses into the CAurFontInfo at
 // texture+0x38 in place, the object every CAurFont of that name points at. Which path it
 // takes depends on the texture's TXI-loaded flag, texture+0xE6 (texture_is_txi_loaded,
-// vtable +0x34; swkotor1-reconstruction, texture.cpp, init_00422af0, and the maintainer's
-// own reconstruction of CAurTextureBasic, checked 2026-12-06). Every load sets that flag
+// vtable +0x34; CAurTextureBasic::Init, 0x00422AF0, read from the game's code on
+// 2026-12-06). Every load sets that flag
 // at its end (vtable +0xA4, also when no .txi was found). FreeImage (0x0041F570) clears
 // it, and that runs from the texture's reset (0x00420670) and from every load of the
 // texture's picture (0x0041F6A0).

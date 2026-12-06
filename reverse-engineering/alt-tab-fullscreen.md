@@ -136,7 +136,7 @@ again at each return, which only a new window or context makes.
 
 - **Rejected: the window's `WM_SIZE`.** `0x00402868` is the window procedure's `WM_SIZE`
   (message 5 goes to `0x0040284D` in its jump table at `0x00403368`/`0x0040338C`; `case 5`
-  in the reconstruction's `message_00402800`): for the render window sized `SIZE_MAXIMIZED`
+  of the procedure at `0x00402800`): for the render window sized `SIZE_MAXIMIZED`
   (`wParam == 2` at `0x00402861`) it stores that 2. The guess was that Windows restores the
   window maximized, and a third hook made that store only outside full screen. It changed
   nothing, and the trace below shows that store never ran: no `WM_SIZE` hook call in five
@@ -146,8 +146,7 @@ again at each return, which only a new window or context makes.
   `0x00403800`, why the offscreen buffer was made again, and every swap for five seconds)
   showed `WM_ACTIVATEAPP` arriving twice. The game has two windows sharing the procedure:
   the render window (`g_hRenderWindow`, `0x007A39D8`) and the outer window (`g_hWindow`,
-  `0x007A39D4`, both named in swkotor1-reconstruction's `app_window.cpp`, read at
-  `ac462c8`). The procedure asks for the rebuild for either (`0x00402A59` jumps past `+0x1C`
+  `0x007A39D4`, both read from the game's code). The procedure asks for the rebuild for either (`0x00402A59` jumps past `+0x1C`
   to `0x00402A66` for any window but the render window). The hook kept the render window's
   return at tick 104526812 and, treating any other window as not its business, made the
   store for the outer window's 47 ms later; `ReInitAurora` followed from the main loop

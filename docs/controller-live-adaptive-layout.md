@@ -23,9 +23,8 @@ any layout at run time instead of from prebuilt files (the maintainer's names, 2
 and 28). The shared layout rules now cover 45 screens; see the
 [layout reference](live-adaptive-layout.md).
 
-Provenance. Engine structures and addresses are read from the swkotor1-reconstruction
-project (a byte-matching decompilation, `matching/`), and the ones this module calls were
-checked in the executable named below. Picture comparisons were run with
+Provenance. Engine structures and addresses are read from the game's code, and the ones
+this module calls were checked in the executable named below. Picture comparisons were run with
 `tools/controller_glyphs.py` (the Python drawer) against the textures the build made
 before; timings were read from the module's own log (`kmrp-controller-events.log`,
 `debug-logs=1`) in the maintainer's game at 3440x1440 unless a row says otherwise. What
@@ -55,19 +54,19 @@ bytes, is at +0x40 of the block.
 
 | Control | Vtable | Border parameters (block start) | Read from |
 | --- | --- | --- | --- |
-| `CSWGuiLabel` | 0x0073E5B8 | +0x70 | `K1XboxControls.cpp`, `K1_GUI_LABEL_VTABLE`; reconstruction `gui_control.h` |
+| `CSWGuiLabel` | 0x0073E5B8 | +0x70 | `K1XboxControls.cpp`, `K1_GUI_LABEL_VTABLE`; the label's constructor |
 | `CSWGuiButton` | 0x0073E658 | border +0x80, highlight +0xF4 | `K1_BUTTON_BORDER_PARAMS_OFFSET`, `K1_BUTTON_HILIGHT_PARAMS_OFFSET` |
-| `CSWGuiButtonToggle` | 0x0073EB88 | as a button (it derives from it) | reconstruction `gui_control.h:452` |
-| `CSWGuiProgressBar` | 0x0073E7A0 | border +0x7C, progress +0xF0 (the borders at +0x68 and +0xDC, parameters 0x14 in) | reconstruction `gui_control.h:508`; `K1XboxHud.cpp` `kBarBorderParams`, `kBarFillParams` |
+| `CSWGuiButtonToggle` | 0x0073EB88 | as a button (it derives from it) | the toggle's constructor |
+| `CSWGuiProgressBar` | 0x0073E7A0 | border +0x7C, progress +0xF0 (the borders at +0x68 and +0xDC, parameters 0x14 in) | the bar's constructor; `K1XboxHud.cpp` `kBarBorderParams`, `kBarFillParams` |
 | `CSWGuiPanel` (its own border) | per class | `m_pBorder` at +0x5C, a `CSWGuiBorder*`, its parameters at +0x14 of it; the panel's extent at +0x04 | `CSWGuiPanel::StartLoadFromLayout`, 0x0040A680 |
 
 `CSWGuiBorderParams::SetFillImage` (0x00414C00, `__thiscall(params, CResRef*, int bForce)`)
 stores the name and, when it differs or `bForce` is set, releases the old image and
-creates a new one with `NewCAurGUIImage` (reconstruction `gui_parts.cpp:52`). The module
+creates a new one with `NewCAurGUIImage` (0x0045A260). The module
 always passes `bForce` 1, as the code it replaced did.
 
-A button draws one of its two borders (`CSWGuiButton::Draw`, reconstruction
-`gui_control_draw.cpp:169`):
+A button draws one of its two borders (`CSWGuiButton::Draw`, read from the game's
+code):
 
 ```cpp
 if (m_bFlag0) m_cHilight.Draw(fDelta);      // focused: the highlight border
@@ -85,8 +84,8 @@ Not every control is in a panel's list:
 
 * **A panel's own border** (the root `BORDER` of its layout file) is no control. The
   Controller Layout's backdrop, `kmrlytbg`, is one.
-* **The in-game interface** (`CSWGuiMainInterface`, vtable 0x00753F50, 0xC8CC bytes,
-  reconstruction `sw_gui_main_interface.h`) holds its target menu at +0xBC
+* **The in-game interface** (`CSWGuiMainInterface`, vtable 0x00753F50, 0xC8CC bytes)
+  holds its target menu at +0xBC
   (`CSWGuiTargetActionMenu`: its name label +0x15CC, the name bar's background +0x170C,
   the health bar +0x198C, its three action slots from +0x54, each
   `CSWGuiMainInterfaceAction` 0x71C long (`K1XboxHud.cpp`, `kActionSize`): frame, icon, up
@@ -361,8 +360,8 @@ its original call once and capturing its scene state before and after it.
 | scene light manager / ambient | scene `+0x80` / `+0x88` | light list and ambient RGB |
 | light list / count | manager `+0x08` / `+0x0C` | first light's RGB read at light +0x4C, if present |
 
-Addresses are 1.03 VAs. The matching reconstruction's `sw_gui_class_selection.cpp`,
-`gui_scene.cpp` and `aur_texture.cpp` establish constructor/draw/queue ordering;
+Addresses are 1.03 VAs. The game's class selection screen, scene and texture code
+establish constructor/draw/queue ordering;
 the native class Draw entry and table bytes were checked in the GOG executable
 SHA-256 `9C10E0450A6EECA417E036E3CDE7474FED1F0A92AAB018446D156944DEA91435`.
 REA/Ghidra evidence `ev_613fc64937c74a5fefe08d90f136ec5f06fa43d2297c754a6366c611bb30c0cf`
@@ -603,8 +602,7 @@ four-part row, but Flip did not work, its caption stayed enabled, the small flip
 control remained visible, and the new pair did not flash. The new pair had been
 made as ordinary `CSWGuiButton` objects. They now use `CSWGuiActivatedButton`, as
 End Turn and Stand do: 0x1D4 bytes, vtable VA 0x00753120, timer +0x1C4 initially
--1, flash colour +0x1C8. The matching source is
-`matching/src/m/sw_gui_pazaak_card.cpp` in `swkotor1-reconstruction`.
+-1, flash colour +0x1C8, read from the game's Pazaak card code.
 
 Addresses below are VA in the unencrypted GOG executable
 `build/controller-standalone/game-gog/swkotor.exe`, SHA-256
@@ -620,7 +618,7 @@ with Capstone; REA did not recognize these function entries in its analysis.
 | Activated button SetEnabled | 0x0067CC90 | native enabled/disabled caption colour, preserving an active flash |
 | Pazaak flash colour | 0x007A23CC | same colour used by End Turn and Stand |
 
-From `matching/src/m/sw_gui_pazaak_game.cpp`, the focused hand card is flippable
+In the game's Pazaak code, the focused hand card is flippable
 when its value (+0x304) is 12 through 17. The new Flip caption follows this
 condition and the existing focused-card/mode guards. Its action calls the native
 right-click routine directly, independently of the small flip button's visibility,

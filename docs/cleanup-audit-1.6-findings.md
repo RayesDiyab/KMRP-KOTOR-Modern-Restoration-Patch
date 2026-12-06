@@ -177,7 +177,7 @@ timing, registers and behaviour really match, and the game's behaviour does not 
 ## F10. `0x0040BE70` and `0x005F18F6`: not the same job (closed, keep)
 
 **Corrected 2026-11-01.** This finding first said the two hooks have one job and proposed
-removing `0x0040BE70`, from a log count and a text search of the private reconstruction. The
+removing `0x0040BE70`, from a log count and a text search of the maintainer's notes. The
 maintainer asked why, and the technical documents had not been read. Read now, with every
 caller listed from `build-inputs/swkotornopatch.exe` (the Steam file's code is packed): direct
 calls found by a scan of `.text`, and no pointer to the function anywhere in the file.
@@ -256,7 +256,7 @@ not yet say enough.
 | Hook | What is missing |
 | --- | --- |
 | `0x0040C24E`, `0x0041A9D0`, `0x0041CE20` | `windows-keyboard-navigation.md` and CHANGELOG record the Windows keyboard repair as not verified on a physical keyboard, and nothing later says otherwise. To be tried in a game. |
-| `0x00419A20` | No document mentions it, and no reconstruction marker names the function. The handler forgets a control, so it is read as the control's destructor; that is not established. |
+| `0x00419A20` | No document mentions it, and nothing names the function. The handler forgets a control, so it is read as the control's destructor; that is not established. |
 | `0x0045BAC0`, `0x0045BC70`, `0x0041A3E0` | One table row each in a progress record. |
 | `0x004A8380`, `0x004A847C` | A guard against a double free that no one has reproduced in play. |
 | `0x005DDE32` | The ownership analysis is KPM's and was not re-derived here. |

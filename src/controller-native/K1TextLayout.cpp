@@ -608,7 +608,7 @@ extern "C" void __cdecl KmrpTextStringWrapK1(void* object,int* width) {
 // before it) whose rectangle holds its middle and that shows a stretched fill of its
 // own, else the panel's picture (its border at +0x5C, the parameters 0x14 into it: the
 // fill's name at +0x40, the fill style's low two bits at +0x1C, 2 stretched;
-// CSWGuiBorderParams, the swkotor1-reconstruction project). A control has no art of
+// CSWGuiBorderParams). A control has no art of
 // its own when its border has no corner, edge or fill (+0x20, +0x30, +0x40). Only a
 // stretched picture is read; tiled and centred ones are left.
 //

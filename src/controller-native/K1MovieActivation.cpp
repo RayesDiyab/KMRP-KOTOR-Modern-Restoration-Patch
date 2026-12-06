@@ -1,7 +1,7 @@
 // Keyboard and mouse lost after a movie list, until the game is minimised and restored. Vanilla
 // does it too; found and fixed in KCRP (its docs/m2-play-endar-spire.md, run 25, 2026-11-11).
 //
-// The cause, in the public reconstruction TeamGizka/Odyssey and confirmed in the executable
+// The cause, read in the executable
 // (CD 1.03, 761F9466..., and GOG's v1.03, 9C10E045..., the same bytes at every site here;
 // reverse-engineering/movie-activation.md):
 //

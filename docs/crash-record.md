@@ -119,7 +119,7 @@ that took first place since (up to eight). It stops at the first that returns an
 Windows Error Reporting and Event Viewer's "Application Error" entry are therefore unchanged.
 
 The game's own C runtime has a filter too: LIBCMT's `__CxxUnhandledExceptionFilter`
-(`0x007058A8` in the public decompilation, `matching/crt_libcmt.csv`). It handles uncaught
+(`0x007058A8` in the 1.03 executable). It handles uncaught
 C++ exceptions and passes everything else to the filter it replaced. On Steam, KOTOR Patch
 Manager loads KMRP after the game's runtime has started, so KMRP's filter comes first and
 calls the runtime's. On a CD install KMRP loads before the runtime starts, so the runtime's

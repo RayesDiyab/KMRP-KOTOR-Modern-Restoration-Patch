@@ -2370,7 +2370,7 @@ void K1FinishSweep()
 // A panel's own border, the root BORDER of its layout file (the Controller Layout's
 // backdrop, kmrlytbg): CSWGuiPanel::m_pBorder at +0x5C, a CSWGuiBorder whose parameters
 // start at +0x14, filling the panel's extent (+0x04) (CSWGuiPanel::StartLoadFromLayout,
-// 0x0040A680, in the swkotor1-reconstruction project). Not a control, so missed until
+// 0x0040A680). Not a control, so missed until
 // 2026-10-27, when the backdrop stopped being carried and showed white. True when it shows
 // one of the patch's pictures.
 bool K1PanelPicture(void* panel, bool queue)
@@ -2397,8 +2397,8 @@ void K1ControlPictures(void* control, bool queue)
         offsets[1] = K1_BUTTON_HILIGHT_PARAMS_OFFSET;
     } else if (vtable == 0x0073E7A0) {
         // CSWGuiProgressBar (vtable 0x0073E7A0): its border at +0x68 and its progress at
-        // +0xDC, each CSWGuiBorder's parameters 0x14 in (the swkotor1-reconstruction
-        // project; K1XboxHud.cpp's kBarBorderParams and kBarFillParams). The HUD's health
+        // +0xDC, each CSWGuiBorder's parameters 0x14 in (the bar's constructor;
+        // K1XboxHud.cpp's kBarBorderParams and kBarFillParams). The HUD's health
         // and Force bars. The engine draws as much of the progress as the value fills.
         offsets[0] = 0x7C;
         offsets[1] = 0xF0;
@@ -2438,8 +2438,8 @@ void K1SweepRuntimePictures(void* manager)
         for (int i = 0; i < count; ++i) {
             if (controls[i]) K1ControlPictures(controls[i], false);
         }
-        // The in-game interface (CSWGuiMainInterface, vtable 0x00753F50, 0xC8CC bytes, the
-        // swkotor1-reconstruction project) holds its target menu (+0xBC, the name bar's
+        // The in-game interface (CSWGuiMainInterface, vtable 0x00753F50, 0xC8CC bytes,
+        // its constructor) holds its target menu (+0xBC, the name bar's
         // background and the target's three slots) and its three party members (+0x1F88,
         // the portraits' frames) inside itself, and their controls are in no panel's list:
         // the Xbox HUD's frames there stayed white (the maintainer, 2026-10-28). Every

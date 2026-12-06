@@ -2115,7 +2115,7 @@ extern "C" int __cdecl ResolveResolutionConfirmK1(void* panel, int* event, int* 
     // ran twice: the second pop took Graphics Options off the modal stack without the
     // flags its own Close sets, the Options screen showed, and the pad went on moving an
     // unseen focus on Graphics behind it, with Graphics' badges left where they were (the
-    // maintainer, 2026-10-28; read from the swkotor1-reconstruction project and level 2's
+    // maintainer, 2026-10-28; read from the game's code and level 2's
     // menu snapshots, which showed the badges painting Options while the pad moved on
     // Graphics). A mouse click on OK reaches only the button, once, and is unchanged.
     constexpr int kNothing = 0x7FFF;

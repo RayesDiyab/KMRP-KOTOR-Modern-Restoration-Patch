@@ -10,7 +10,7 @@ Read-only. Nothing in the repo or a game folder changed, the game was not starte
 nothing in `build/` was run (K1DC's clone there was read with `git show`). **No part of this is verified on AMD.**
 Nothing was run on NVIDIA either: every result is static.
 
-Labels: **measured** (read out of a game file or binary here), **source** (read in a reconstruction or source
+Labels: **measured** (read out of a game file or binary here), **source** (read in the game's code or a source
 tree, not run), **suspected** (fits, no direct evidence).
 
 Files: scene data and scripts in the `i78` folder beside this file (`lst/`, `rooms.txt`, `census.jsonl`,
@@ -88,7 +88,7 @@ every skin read by the corrected second census, about 1,800 of 2,832 models when
 
 ## 4. Engine paths
 
-All **source** unless marked, `swkotor1-reconstruction`, address as GOG 1.03.
+All **source** unless marked, read from the game's code, address as GOG 1.03.
 
 **Skin drawing, `RenderSkinnedVP` 0x0048A520.** The bone loop runs over the bonemap (57), skips -1, writes
 `index * 3 + 0x12`. Five programs are chosen by gates; on AMD at 1.2.0 `get_ati_fragment_shaders_disabled` is 0, so the

@@ -24,8 +24,8 @@ build. The slow screen was the workbench (upgrade screen), whose KMRP art includ
    `CreateTexture` (0x00424980), in `GLU32.dll` (17 to 29%) and `msvcrt.dll` (66 to 75%):
    the branch that calls `gluBuild2DMipmaps` for an uncompressed texture with mipmaps.
 3. **Why that branch.** `CreateTexture` uses `GL_GENERATE_MIPMAP_SGIS` only when
-   `AurSGIMipmapAvailable` (0x0045F910) returns true. That function (from the public
-   swkotor1-reconstruction, `glcaps.cpp`):
+   `AurSGIMipmapAvailable` (0x0045F910) returns true. That function (read from the
+   game's code):
 
    ```c
    if (g_nGLExtensions & mask_ATI_fragment_shader)   // 0x007BB85C & [0x0078E4D0]

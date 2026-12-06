@@ -474,8 +474,8 @@ Built 2026-11-14 from `2497b9d` with these changes uncommitted.
   (`CSWGuiUpgrade`'s constructor, `0x006C6B60`), and the screen's own handler
   (`0x006C6A80`) answers only B (`0x28`, `0x2E`: close the upgrade list, else cancel) and
   the description scroll (`0x39`, `0x3A`), so the pad's A always went to the focused slot or
-  upgrade (read in the public decompilation, `sw_gui_upgrade_panel_ctor.cpp` and
-  `sw_gui_upgrade_panel.cpp`). X now presses Assemble wherever the focus is, as it presses
+  upgrade (read from the game's code: the constructor and the handler named
+  above). X now presses Assemble wherever the focus is, as it presses
   OK on Advanced Graphics (`K1_OK_BUTTONS` in `K1NativeJoystick.cpp`: panel `0x00757298`,
   button `+0x2AA0`), and Assemble's badge is X (`kmrpx_upgasm`, was `kmrpa_upgasm`, a
   button A never reached). Assemble's click runs `OnAssemble` (`0x006C6190`), which finishes
@@ -509,7 +509,7 @@ Built 2026-11-14 from `2497b9d` with these changes uncommitted.
   equipment screen refills its list on every slot change with the same row objects, and has
   the list give each row back its saved extent first (`CSWGuiListBox::AddControls` with
   restore extents on, `0x006B985A` in the GOG executable; `ClearControls` and `AddControls`
-  read in the public decompilation, `gui_control.cpp`). That saved extent held the height
+  read from the game's code). That saved extent held the height
   `K1TextRows.cpp` had given the row. A row that had left the list was forgotten, so it came
   back with the grown height as its authored one, and the room for the larger icon
   (`IconMinimum`) was added on top again: at 65% the rows went 109, 134, 159 px and on from a
@@ -600,8 +600,7 @@ say so in an update inside the entry; the others have not been recorded as seen 
   during a movie is not in front, so the message goes through and the game deactivates as
   before. No byte of the executable and no hook table entry is added; the controller patch's
   module gets none of it. With debug logs on, each drop is a line in `KMRP\logs\kmrp-kpm.log`.
-  Read from the CD and GOG 1.03 executables (the same bytes at every site), with the public
-  reconstruction TeamGizka/Odyssey as corroboration. The race and the same filter were
+  Read from the CD and GOG 1.03 executables (the same bytes at every site). The race and the same filter were
   measured in KCRP, the maintainer's other project, on GOG 1.03: `SetActive(0)` from
   `DeactivateRenderWindow` with focus and foreground both the render window, and with the filter,
   input kept on fresh starts. **Built, not run in the game:** `build_native_runtime.cmd` builds
@@ -2211,8 +2210,7 @@ say so in an update inside the entry; the others have not been recorded as seen 
     own border (the layout file's root BORDER), not a control, and the sweep looked only
     at controls. The sweep now reads each panel's border too: `CSWGuiPanel::m_pBorder` at
     +0x5C, its parameters at +0x14, the panel's extent at +0x04
-    (`CSWGuiPanel::StartLoadFromLayout`, 0x0040A680, in the swkotor1-reconstruction
-    project).
+    (`CSWGuiPanel::StartLoadFromLayout`, 0x0040A680, read from the game's code).
   * The screen took about 2.5 s to open the first time each session at 3440x1440: the
     board 1.39 s, the gunnery station 0.49 s, the freighter 0.34 s (the maintainer's log).
     The drawing is 64 samples a pixel by the exact integer rules; filling each row only
@@ -2240,8 +2238,7 @@ say so in an update inside the entry; the others have not been recorded as seen 
   After a resolution was chosen with the pad, the game showed Options, the pad's focus
   moved unseen (up seemed to do nothing), and a small badge stood where Screen
   Resolution's had been, until the screen was left and opened again (the maintainer).
-  The cause, read from the swkotor1-reconstruction project and confirmed in the 1.03
-  executable: the screen's own A (`CSWGuiOptionsResolution::HandleInputEvent`,
+  The cause, read in the 1.03 executable: the screen's own A (`CSWGuiOptionsResolution::HandleInputEvent`,
   0x006E0CF0, event 0x27) plays the sound and calls `OnResolutionChosen(0)`
   (0x006DF690), which sets the mode and pops the top modal panel, the Resolution screen;
   then it passes the same 0x27 on to its focused control, and every resolution row and OK

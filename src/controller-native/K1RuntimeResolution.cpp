@@ -419,7 +419,7 @@ extern "C" int __cdecl KmrpFullscreenReturnK1(void* const* windowSlot)
         return 0;
     };
     // The game has two windows, and both get WM_ACTIVATEAPP: the render window (0x007A39D8)
-    // and the outer one (g_hWindow, 0x007A39D4, in the reconstruction). The procedure asks
+    // and the outer one (g_hWindow, 0x007A39D4). The procedure asks
     // for the rebuild for either, the render window after its +0x1C (0x00402A53 jumps past
     // the call for the other). The first version of this hook kept only the render window's
     // and let the outer window's through, which rebuilt everything all the same: seen in the

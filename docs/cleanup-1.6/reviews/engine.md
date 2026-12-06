@@ -34,4 +34,4 @@ CHANGELOG.md:103, binary-inventory.md:472, build_technical_reconstruction_doc.py
 font.md:85 (CSWGuiButton::SetStyle); K1RuntimeResolution.cpp:215 (0x005F5AB0); K1TextRows.cpp:47,67; kpm_relocations.py:4-13,38; build_windows_engine.py:6; InstallCore.cs:520-524; macos/WINDOWS-PARITY.md:195.
 
 ## Unverified
-K1DC's calls (source absent); Steam load timing; Proton hot-patch form; load order KMRP/K1DC on SwapBuffers slot; reconstruction coverage for P8; mipc210x7 vs mipc28x6 diff; CenteringWidth in C#; #26,#27 firing today.
+K1DC's calls (source absent); Steam load timing; Proton hot-patch form; load order KMRP/K1DC on SwapBuffers slot; engine-code coverage for P8; mipc210x7 vs mipc28x6 diff; CenteringWidth in C#; #26,#27 firing today.
