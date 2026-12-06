@@ -1805,6 +1805,12 @@
 "sizes": 612,
 "worst": 27.0
 },
+"panel|upgrade.gui|root/LB_DESC_LS/SCROLLBAR|scrollbar inside|KMRP": {
+"at": "15360x8640",
+"review": "not applicable: since ae5629e (2026-11-14) gold's LB_DESC_LS starts 18 px lower and its bar did not move, so the live layout's bar starts above the list; the engine reads only a bar's width from the file and places it at the list's edge (SetScrollBarExtent 0x004181F0); K1RuntimeLayout.cpp keeps a file's bar only for kFileBars (computer.LB_REPLIES)",
+"sizes": 672,
+"worst": 54.0
+},
 "panel|upgrade.gui|root/LB_DESC_LS/SCROLLBAR|scrollbar side|KMRP": {
 "at": "1023x767",
 "review": "rounding: at most one pixel, between neighbours at these sizes",
