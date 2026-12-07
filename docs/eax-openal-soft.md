@@ -1,7 +1,8 @@
 # EAX without DSOAL: findings and plan (issue 117)
 
 **Kind:** plan, from research done on 2026-12-07. Steps 1 and 2 are built (sections 7 and 8), on master since 2026-12-07 as an
-experimental feature: off by default, no installer ships `soft_oal.dll`, and nobody has listened yet. Each claim
+experimental feature: off by default and no installer ships `soft_oal.dll`. The maintainer heard it working
+on 2026-12-07 (section 8). Each claim
 says how it was found: **read** (in a game file, the executable or a web page named on the
 same line), **measured** (by a script, named), or **inferred** (reasoning from what was
 read, not tested). Held to [`documentation-standard.md`](documentation-standard.md).
@@ -280,8 +281,10 @@ Dantooine's Enclave uses 12 and 2, Taris, Tatooine and the Star Forge planet man
 
 **Not done or not checked.**
 
-- **Nobody has listened.** Whether it sounds right, and close to DSOAL, needs ears
-  (section 6 step 3).
+- **Heard working, not compared.** The maintainer listened on 2026-12-07 in the same GOG
+  test game (dist build of 2912b20, `soft_oal.dll` 1.25.2, `EAX=3`, both keys on, normal
+  volumes) on the Dantooine save and reported "eax works". Not done: a side-by-side with
+  DSOAL, and other areas than Dantooine (section 6 step 3).
 - The Advanced Sound panel's EAX row was not opened; the ini value was set by hand.
 - IMA ADPCM files fail to load (logged); none were met in these scenes.
 - Obstruction's scale and Miles's own distance falloff are guesses.

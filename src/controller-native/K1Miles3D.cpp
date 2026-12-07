@@ -1,5 +1,5 @@
 // The game's 3D sound calls into Miles: written down, and given EAX on OpenAL Soft (issue 117,
-// docs/eax-openal-soft.md). Diagnostic and experimental: kept on a branch.
+// docs/eax-openal-soft.md). Diagnostic and experimental: off unless turned on.
 //
 // Off unless configs\kmrp.ini has, in [Sound],
 //

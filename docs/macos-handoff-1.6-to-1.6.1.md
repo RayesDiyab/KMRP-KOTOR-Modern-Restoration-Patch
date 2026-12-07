@@ -768,7 +768,7 @@ nothing beyond a rebuild. It cannot be seen without the game's debug mode.
 
 | Change | Commit | Why not the Mac |
 | --- | --- | --- |
-| Experimental, off by default: EAX without DSOAL through OpenAL Soft, and a trace of the game's Miles 3D calls (issue 117, `K1Miles3D.cpp`, `docs/eax-openal-soft.md`) | 083b43d | the Windows game's `mss32.dll` imports; the Mac port has its own sound code. Nobody has listened yet |
+| Experimental, off by default: EAX without DSOAL through OpenAL Soft, and a trace of the game's Miles 3D calls (issue 117, `K1Miles3D.cpp`, `docs/eax-openal-soft.md`) | 083b43d | the Windows game's `mss32.dll` imports; the Mac port has its own sound code. Heard working on Windows on 2026-12-07 |
 | Display Mode on Advanced Graphics: Fullscreen, Borderless Window, Windowed (issue 95, `K1DisplayMode.cpp`, hook `0x005F1956`); the controller patch sends Left and Right to a focused button with its own `0x2F`/`0x30` events, so the pad steps that row | 4929f6c | Windows window styles and the Windows mode switch. The Mac game's window is the Mac port's own, and the Mac's controller code has no such row to step |
 | The controller drift check reads the export lists the modules link; `exports.def` documented as the upstream copy | 4a043fa | Windows build tooling |
 | Comments and names corrected after the December engine-contact read (camera, movie, panel, rumble, HUD, hook tables), and notes on the resource tables and font line steps | 4a043fa | comments, no change in behaviour |

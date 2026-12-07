@@ -172,7 +172,7 @@ update check in any case.
     Alt-Tab in each mode, the pad on the row, a Steam copy, and a display smaller than the
     game's size. At the desktop's own size a Windowed game's frame does not fit: Windows
     shortens the client to 3440x1421 and the bottom edge is under the taskbar.
-- **Experimental, not tested by ear yet: EAX without DSOAL (issue 117).** Off by default and
+- **Experimental: EAX without DSOAL (issue 117).** Off by default and
   not offered by the installer. `src/controller-native/K1Miles3D.cpp` takes the game's 26
   Miles 3D calls. With `[Sound] miles-trace=1` in `configs\kmrp.ini` it writes them to
   `KMRP\logs\kmrp-miles.log` and changes nothing. With `[Sound] openal-eax=1` the game is
@@ -181,7 +181,8 @@ update check in any case.
   room's EAX settings in one call. Measured in the GOG test game with EAX=3: the game took
   KMRP's EAX 3 provider, every sound load and EAX call succeeded, and OpenAL Soft's own
   recording of a Dantooine walk rang 610 ms after the last step against 60 ms with its reverb
-  turned down. **Nobody has listened to it.** The plan and the results are in
+  turned down. Heard working by the maintainer on 2026-12-07, in the same test game on
+  Dantooine; not yet compared with DSOAL. The plan and the results are in
   [`docs/eax-openal-soft.md`](docs/eax-openal-soft.md), sections 7 and 8.
 - **Which KOTOR Patch Manager patches go with KMRP (issue 127).**
   [`docs/kpm-compatibility.md`](docs/kpm-compatibility.md) lists every patch in KPM's
