@@ -13,6 +13,9 @@ inline bool KmrpRuntimeDimensions(int width, int height)
 void KmrpInstallModeListFilter();
 // K1OffscreenFrame.cpp: the frame drawn offscreen, shown when finished.
 void KmrpInstallOffscreenFrame();
+// K1Miles3D.cpp: the game's 3D sound calls written down ([Sound] miles-trace=1) and given
+// EAX on OpenAL Soft ([Sound] openal-eax=1); nothing without either.
+void KmrpInstallMilesTrace();
 // Where the display has no mode of swkotor.ini's size, the game starts at the
 // display's own size, not at 800x600.
 void KmrpSettleSavedDisplayMode();

@@ -68,7 +68,7 @@ Mac's own code needs the change.
 | 165 | The credits at the game's size and place (issue 103) | uncommitted | Port |
 | 166 | The minimap's arrow sized and centred on the Xbox-style HUD (issue 66) | uncommitted | Port |
 | 167 | The map arrow and markers at the game's proportions: the minimap's arrow 32/120 of its window on both HUDs, the Map screen's markers (H // 2) / 256 (issue 66) | uncommitted | Port |
-| 179 | The debug menus' panel fits the screen (`debug.gui`, live layout table remade) | uncommitted | Shared |
+| 179 | The debug menus' panel fits the screen (`debug.gui`, live layout table remade) | 39e9bf0 | Shared |
 
 **Not yet fixed on Windows**, so nothing for the Mac yet: issues 66 (map arrow size), 103
 (credits), 119 (portrait tooltip), 118 (Pazaak End Turn), 120 (mouse and pad), 112 (second
@@ -745,7 +745,8 @@ nothing beyond a rebuild. It cannot be seen without the game's debug mode.
 
 | Change | Commit | Why not the Mac |
 | --- | --- | --- |
-| Display Mode on Advanced Graphics: Fullscreen, Borderless Window, Windowed (issue 95, `K1DisplayMode.cpp`, hook `0x005F1956`); the controller patch sends Left and Right to a focused button with its own `0x2F`/`0x30` events, so the pad steps that row | uncommitted | Windows window styles and the Windows mode switch. The Mac game's window is the Mac port's own, and the Mac's controller code has no such row to step |
+| Experimental, off by default: EAX without DSOAL through OpenAL Soft, and a trace of the game's Miles 3D calls (issue 117, `K1Miles3D.cpp`, `docs/eax-openal-soft.md`) | the experimental EAX commit of 2026-12-07 | the Windows game's `mss32.dll` imports; the Mac port has its own sound code. Nobody has listened yet |
+| Display Mode on Advanced Graphics: Fullscreen, Borderless Window, Windowed (issue 95, `K1DisplayMode.cpp`, hook `0x005F1956`); the controller patch sends Left and Right to a focused button with its own `0x2F`/`0x30` events, so the pad steps that row | 4929f6c | Windows window styles and the Windows mode switch. The Mac game's window is the Mac port's own, and the Mac's controller code has no such row to step |
 | The controller drift check reads the export lists the modules link; `exports.def` documented as the upstream copy | uncommitted | Windows build tooling |
 | Comments and names corrected after the December engine-contact read (camera, movie, panel, rumble, HUD, hook tables), and notes on the resource tables and font line steps | uncommitted | comments, no change in behaviour |
 | The controller module fills only the joystick the engine asks for (no change in play: the engine asks for device 0 alone) | uncommitted | the Windows DirectInput buffer hook; the Mac reads pads through SDL |

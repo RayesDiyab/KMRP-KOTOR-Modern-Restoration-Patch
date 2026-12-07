@@ -217,6 +217,8 @@ BOOL WINAPI DllMain(HINSTANCE module, DWORD reason, LPVOID)
         // already has an awareness, from that value or a manifest.
         SetProcessDPIAware();
         InitializeEngine();
+        // Off unless configs\kmrp.ini asks for it (K1Miles3D.cpp, issue 117).
+        KmrpInstallMilesTrace();
         KmrpInstallModeListFilter();
         KmrpInstallOffscreenFrame();
         KmrpSettleSavedDisplayMode();

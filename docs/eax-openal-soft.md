@@ -1,6 +1,7 @@
 # EAX without DSOAL: findings and plan (issue 117)
 
-**Kind:** plan, from research done on 2026-12-07. Nothing here is built yet. Each claim
+**Kind:** plan, from research done on 2026-12-07. Steps 1 and 2 are built (sections 7 and 8), on master since 2026-12-07 as an
+experimental feature: off by default, no installer ships `soft_oal.dll`, and nobody has listened yet. Each claim
 says how it was found: **read** (in a game file, the executable or a web page named on the
 same line), **measured** (by a script, named), or **inferred** (reasoning from what was
 read, not tested). Held to [`documentation-standard.md`](documentation-standard.md).
@@ -194,3 +195,97 @@ The 26 (measured): `AIL_3D_room_type`, `AIL_3D_sample_offset`, `AIL_3D_sample_st
    between rooms of different `EnvAudio`, and it sounds close to the DSOAL recording.
 
 Steps 2 and 3 need someone listening; step 1 does not.
+
+## 7. Step 1 done: the trace (2026-12-07; first on the branch `eax-miles-trace`)
+
+`src/controller-native/K1Miles3D.cpp` (first named `K1MilesTrace.cpp`) takes the 26 import
+slots from `DllMain` when
+`configs\kmrp.ini` has `[Sound] miles-trace=1`, writes the calls to
+`KMRP\logs\kmrp-miles.log` and passes every argument and return value through unchanged.
+Without the key nothing is installed. Run in KMRP's test game (GOG 1.03, this PC's sound
+device, no DSOAL), a save on the Ebon Hawk loaded and the player walked about for 30 seconds:
+
+| What | Measured |
+| --- | --- |
+| Slots taken | 26 of 26 |
+| Providers | Miles listed seven. "DirectSound3D Software Emulation", "Dolby Surround" and "Miles Fast 2D Positional Audio" opened; "DirectSound3D Hardware Support" and the three "Creative Labs EAX" did not (error 8). The game kept Miles Fast 2D (EAX 0) |
+| Voices | 16 allocated at start |
+| Room | `AIL_set_3D_room_type(p, 0)` once at start, then the 21 preferences from row 0 of `0x0074C610`, each pointer exactly `0x0074C610 + 4 + field`; no room change while walking on this provider |
+| Preference names | as section 1.3, seen live: "EAX3 room LF " (trailing space) at `+0x14`, "EAX2 room HF" at both `+0x10` and `+0x1C`, "EAX3 room LF" at `+0x20`, and "EAX decay time" at `+0x18`. Not sent as preferences: the environment at `+0x00` (it goes to `AIL_set_3D_room_type`) and the reflections and reverb pan vectors (`+0x2C` to `+0x37`, `+0x40` to `+0x4B`) |
+| Listener | opened, set and closed again for each position and each orientation: four open and close pairs a frame (1,206 in 5 seconds) |
+| Sound files | 68 of 68 were PCM WAV, 1 channel, 22,050 Hz, 16 bit (footsteps); no ADPCM in this scene |
+| Distances | max 8, min 4 for footsteps; once max 30, min 3 |
+| Loop count | 1 (play once) every time |
+| Volume | a float, 0.44 to 0.60 seen |
+| Playback rate | an integer in Hz, 19,863 to 28,198: the game varies the pitch of each step |
+| Obstruction | a float, 0 to 0.4, set even with EAX off |
+| Effects level | 0 (EAX off, as section 1.3 says) |
+| Status | polled about 180 times a second; 4 while playing, 2 when done |
+
+So for step 2: the OpenAL path needs only 16-bit mono PCM at first, a per-voice pitch
+(`AL_PITCH` = rate / file rate), gain from the float volume, and distances as
+`AL_REFERENCE_DISTANCE` (min) and `AL_MAX_DISTANCE` (max) until Miles's own falloff is
+measured. The listener's per-frame open and close must cost nothing. The room changes and
+the effects level are only sent on the EAX path, so they still need one recording with DSOAL
+(or with step 2's fake providers in place).
+
+## 8. Step 2 done: KMRP's EAX providers on OpenAL Soft (2026-12-07; first on the branch `eax-miles-trace`)
+
+**What is built.** The same file, `src/controller-native/K1Miles3D.cpp`, with a second key:
+`[Sound] openal-eax=1` in `configs\kmrp.ini`. With it, after Miles's own providers
+`AIL_enumerate_3D_providers` names three more of KMRP's, called exactly as
+`SoundProvider.2da` rows 1 to 3 ("Creative Labs EAX (TM)", "... EAX 2 (TM)", "... EAX 3
+(TM)"). Opening one loads `KMRP\soft_oal.dll` (OpenAL Soft 1.25.2, 32-bit) from the game
+folder, opens the default device, and succeeds only if `EAX3.0` is present and `EAXSet` is
+found. Calls on KMRP's handles go to OpenAL; calls on Miles's handles go to Miles unchanged.
+
+| Miles call | On KMRP's provider |
+| --- | --- |
+| allocate, release | one OpenAL source per voice, up to 64 |
+| set file | PCM WAV only (8 or 16 bit, mono or stereo) into an OpenAL buffer; anything else fails the load and is logged |
+| resume, stop, end, status | play, pause, stop; status reads the source state (playing 4, paused 8, otherwise 2) |
+| offset, loop count | `AL_BYTE_OFFSET`; loop count 0 sets `AL_LOOPING` |
+| playback rate, volume | `AL_PITCH` = rate / the file's rate; `AL_GAIN` = the float volume |
+| distances, rolloff | `AL_REFERENCE_DISTANCE` = min, `AL_MAX_DISTANCE` = max, inverse distance clamped |
+| position, orientation | the source or listener, Z negated back (the game flips it for Miles) |
+| listener open and close | a fixed handle; free |
+| room type | stored and returned, so the engine's "not 0 and not -1" test sees the room |
+| provider preference | on "EAX2 environment size" (the row's first field sent), the whole 0x70-byte row goes to `EAXSet(EAX 3.0 listener, ALLPARAMETERS)` in one call: the row is laid out as EAX 3's reverb properties |
+| effects level | the source's EAX room level, `2000 * log10(level)` mB (0 is -10000, silent) |
+| obstruction | the source's EAX obstruction, `-10000 * value` mB: a first guess, not measured |
+
+All 26 slots or none: if one is missing, the providers are not offered.
+
+**How the engine drives the room (read in the executable).** `CExoSoundInternal::Render`
+(`0x005D9590`) compares the room environment the area asked for with the one last sent and,
+when they differ, sends the new table row (`0x005D66D0`). Each voice gets
+`AIL_set_3D_sample_effects_level(0.6)` only when EAX is in use and the room type is neither 0
+nor -1; otherwise 0. So environment 0 is dry by design, with real EAX too. Every room of the
+Ebon Hawk (`ebo_m12aa`) has `EnvAudio` 0, which is why step 1 saw no room change there;
+most other areas set rooms (measured by a one-off script reading every module's ARE:
+Dantooine's Enclave uses 12 and 2, Taris, Tatooine and the Star Forge planet many others).
+
+**Measured in KMRP's test game** (GOG 1.03, KMRP and the controller patch, no DSOAL,
+`swkotor.ini` `EAX=3`, both keys on, music and voice volume 0):
+
+| What | Result |
+| --- | --- |
+| Providers | Miles's seven as before (its three EAX ones fail, error 8); then KMRP's three open. The game took "Creative Labs EAX 3 (TM)" (`0x4B4D5003`) |
+| `swkotor.ini` | still `EAX=3` after the game closed |
+| Voices | 16 OpenAL sources; 41 of 41 sound loads succeeded on the Ebon Hawk, every later one on Dantooine too |
+| EAX calls | no `EAXSet` failed in any run |
+| Room changes | Dantooine save: row 12 sent on loading, row 19 when walking into the next room; effects level 0.6 on every voice |
+| Audible output | OpenAL Soft's wave writer (`ALSOFT_CONF` naming a file with `drivers=wave`) records only what went through OpenAL. Ebon Hawk: footsteps exactly while walking (two walks, 4 s and 2 s), silence standing still, different left and right levels |
+| Reverb | the same Dantooine walk twice, reverb output at -24 dB (`[reverb] boost=-24`) and normal. After the last step in room 12, the dry run fell 40 dB in 60 ms, the normal run in 610 ms; the level 0.2 to 1.0 s after the step was -62.5 dB against -37.7 dB. That ringing is the room's reverb |
+
+**Not done or not checked.**
+
+- **Nobody has listened.** Whether it sounds right, and close to DSOAL, needs ears
+  (section 6 step 3).
+- The Advanced Sound panel's EAX row was not opened; the ini value was set by hand.
+- IMA ADPCM files fail to load (logged); none were met in these scenes.
+- Obstruction's scale and Miles's own distance falloff are guesses.
+- The 2D voices (music, dialogue, interface) stay on Miles, so two sound engines share the
+  device. Fine in these runs; not measured for latency.
+- Shipping needs `soft_oal.dll` in the installer and its LGPL notice (section 3), and a
+  setting for players. The Mac build has none of this.
