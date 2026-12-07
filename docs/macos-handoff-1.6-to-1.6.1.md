@@ -697,6 +697,41 @@ tooltip panel at every size. The root is now 3440x1440, and `macos/tools/kmrp-li
 was made again: one row changed. **What the Mac needs:** nothing beyond a rebuild, since
 the Mac reads the same table. Then check that a portrait's tooltip shows at 3024x1964.
 
+## 178. The App Store tool moves addresses passed as hook parameters (Mac tool changed, 2026-12-07, issue 108)
+
+A player with the Mac App Store's game crashed before the main menu, every time, in
+`mp3-playback-fix.dylib` (`PreferLooseMp3+198`, under `K2LooseMp3`), and the game started
+once they removed that module. The music fix's first hook
+(`macos/third_party/kpm-patches/MP3PlaybackFix/kotor1-steam-aspyr-macos.hooks.toml`) passes
+`source = "const:0x100022696"`, Steam's `DOS2MacPath`. `macos/tools/appstore/make_runtime.py`
+moved the hook to the App Store's `0x100173B42` but wrote its parameters out unchanged, so the
+module called Steam's address inside the App Store's game.
+
+The tool now:
+
+- moves a `const:` parameter that lies inside the game's image through the same map as
+  everything else, and prints it (`parameter const:0x100022696 -> ...`); a constant outside
+  the image (`const:0`, `const:0x50`) stays;
+- stops with a problem when a hook's parameters read the frame (`rbp-...`, `rsp-...`) and the
+  App Store's instruction at that hook uses another frame offset. The old check compared only
+  mnemonics and sizes, so `lea rdi, [rbp-0x440]` and `lea rdi, [rbp-0x450]` matched.
+
+A stand-in test on Windows checked both (the frame helper on the hook's real bytes, the
+constant through a stand-in map). `Test-MacAppStore.py` now also fails when a `const:`
+parameter that is an address of Steam's game reaches an App Store hook list unchanged.
+**What the Mac needs:** run `macos/build.sh` with
+`--appstore-exe`, check that the output shows `parameter const:0x100022696 -> 0x...` and no
+"reads the frame" problem, then start the App Store game with KMRP to the main menu and play
+a scene with music. If the frame check stops the build, the App Store build keeps the
+candidate in another slot: read `InitializeSource` in that build and give the App Store its
+own hooks file rather than turning the check off.
+
+The reporter's second finding, the menus at 1024x768 in the top left after deleting the
+module, is most likely a result of the deleting: the patch config still names the module's
+hooks, and the log line "KMRP's module was not told" says `kmrp.dylib` was not among the
+loaded images. Ask the reporter to check it again on a build with this fix and the module
+in place.
+
 ## Windows-only changes from 1.6.0 to 1.6.1 (nothing for the Mac)
 
 | Change | Commit | Why not the Mac |

@@ -92,6 +92,14 @@ def main() -> int:
             if [(h["type"], len(h["original_bytes"]), h.get("function")) for h in hooks] != \
                [(h["type"], len(h["original_bytes"]), h.get("function")) for h in steam_hooks]:
                 failures.append(f"{name}: {patch['id']} has other hooks than Steam's list")
+            for hook, steam_hook in zip(hooks, steam_hooks):
+                # A constant parameter that is an address of Steam's game must not reach the App
+                # Store's list unchanged: MP3PlaybackFix's DOS2MacPath did, and the game crashed
+                # loading music (issue 108).
+                for p, sp in zip(hook.get("parameters", []), steam_hook.get("parameters", [])):
+                    source = sp.get("source", "")
+                    if source.startswith("const:") and int(source[6:], 0) >= BASE and p.get("source") == source:
+                        failures.append(f"{name}: {patch['id']} {hook['address']:#x}: {source} is Steam's address")
             for hook in hooks:
                 at, original = hook["address"] - BASE, bytes(hook["original_bytes"])
                 if exe[at:at + len(original)] != original:

@@ -735,6 +735,17 @@ Built 2026-11-14 from `2497b9d` with these changes uncommitted.
   destroyed (`KmrpGrantedPopupForgetK1`), so a popup freed at the end of character creation is
   never read again. The Mac change is built only on the Mac (macOS handoff item 176); the
   Windows module was seen to start and run.
+- **The Mac App Store game crashed before the main menu (issue 108).** The music fix's first
+  hook passes the game's `DOS2MacPath` to its module as a constant, `const:0x100022696`, an
+  address of the Steam game. `macos/tools/appstore/make_runtime.py`, which moves every hook
+  to the App Store's `KOTOR_Exe`, moved the hook's address but copied its parameters as they
+  were, so the module called that Steam address in the App Store game and crashed in
+  `PreferLooseMp3` while the first music loaded. A constant that is an address of the game is
+  now moved through the same map; small numbers stay. The tool also stops on a hook whose
+  parameters read the stack frame (`rbp-0x440`) when the App Store's instruction there uses
+  another frame slot, which its instruction-shape check could not see. Only this one hook
+  passes an address. Not built: the App Store package is made on the Mac (macOS handoff
+  item 178).
 ## [1.6.0] -- 2026-11-13
 
 **The released files.** Three installers, published on the `v1.6.0` release:

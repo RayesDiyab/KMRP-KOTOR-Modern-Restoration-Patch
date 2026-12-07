@@ -43,6 +43,16 @@ def shape(code: bytes, address: int):
     return [(i.mnemonic, i.size) for i in MD.disasm(code, address)]
 
 
+def frame(code: bytes, address: int):
+    """The rbp- and rsp-relative memory operands of each instruction, in order."""
+    out = []
+    for ins in MD.disasm(code, address):
+        for op in ins.operands:
+            if op.type == x86.X86_OP_MEM and op.mem.base in (x86.X86_REG_RBP, x86.X86_REG_RSP):
+                out.append((op.mem.base, op.mem.disp))
+    return out
+
+
 def rebase(code: bytes, old: int, new: int, m: Map, notes: list) -> bytes:
     """Replacement bytes written for `old`, made right at `new`."""
     out = bytearray(code)
@@ -163,9 +173,33 @@ def main():
                         continue
                     value = to
                 lines.append(f"{key} = {toml(value)}")
+            # A parameter read from the hook's frame (`rbp-0x440`) is right only if the App
+            # Store's instruction there uses the same frame: shape() compares mnemonics and sizes,
+            # so a LEA of another slot of the same length would pass it.
+            if frame(original, old) != frame(there, new) and any(
+                    p.get("source", "").startswith(("rbp", "rsp")) for p in hook.get("parameters", [])):
+                print(f"  {patch['id']} {old:#x} -> {new:#x}: its parameters read the frame, which differs:"
+                      f" {original.hex()} / {there.hex()}")
+                problems += 1
+                continue
             for parameter in hook.get("parameters", []):
                 lines.append("[[patches.hooks.parameters]]")
                 for key, value in parameter.items():
+                    if key == "source" and isinstance(value, str) and value.startswith("const:"):
+                        # `const:0x100022696` (MP3PlaybackFix's DOS2MacPath) is an address of
+                        # Steam's game. Copied as it was until 2026-12-07, the App Store's game
+                        # called into the middle of another function and crashed while loading
+                        # music (issue 108). Small numbers (`const:0`, an offset) stay.
+                        number = int(value[6:], 0)
+                        if m.section(number) != "?":
+                            to, why = m.to(number)
+                            if to is None:
+                                print(f"  {patch['id']} {old:#x}: parameter {value}: {why}")
+                                problems += 1
+                                to = number
+                            else:
+                                print(f"  {patch['id']} {old:#x}: parameter {value} -> {to:#x} ({why})")
+                            value = f"const:{to:#x}"
                     lines.append(f"{key} = {toml(value)}")
         print(f"{patch['id']}: {len(hooks)} hooks, {same} with the same original bytes, {moved} with an operand that moved")
         if patch.get("dll"):
