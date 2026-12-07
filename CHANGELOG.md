@@ -717,6 +717,28 @@ update check in any case.
     and `Test-NativeAssetsBank.py` pass. That last test's share of set files left to the
     helper is now "more than half" instead of "more than 60%": the shared texture took 62
     left-out files from the sets, 61% before and 58% after. **Not yet seen in game.**
+  - **Issue 128 (2026-12-07):** a player at 3840x2160 saw each box beside its button
+    rather than behind it. The fix above is the answer: with 1.6's per-size texture placed
+    at their HUD (4K, HUD Size about 65%), the boxes drift from 8 to 10 px left at the first
+    buttons to 6 to 10 px right at the last, which is the drift in their screenshot. With
+    the shared texture, the KPM test game at 3440x1440 and HUD Size 97% (the same pixel
+    size as 4K at 65%: buttons 116 px wide, 145.6 px apart) shows the black 3 px past each
+    frame on both sides of every button.
+
+- **The shapes behind the four action slots now sit centred on them (issue 128).**
+  `lbl_mimidbot.tga`, which `LBL_MOULDING3` stretches behind `BTN_ACTION0` to `3`, draws
+  one dark capsule per slot. Its art had gaps of 30, 24 and 30 texture pixels, made for the
+  game's own spacing; the module places the slots evenly (74 px wide, 94 px apart on a
+  356 px strip, from the same 3440x1440 HUD), so the shapes sat off their slots by -1.7,
+  +1.6, -0.6 and +2.7 px at 3440x1440 and 50%, about twice that at 4K with a larger HUD.
+  - **Fix:** `tools/fit_action_strip_texture.py` moves each shape, whole and unchanged
+    (byte for byte, checked), to centre it on its slot, to the nearest texture pixel
+    (moves 1, -2, 0 and -3 of 384). `Test-HudOptions.py` runs it with `--check`, and the
+    build stops if the committed copy is not centred (`prepare_universal_resources.py`).
+  - **Tested in game:** the KPM test game at 3440x1440, HUD Size 97%, the texture put in
+    its Override for the run. Before, the black reached 2 to 5 px past slot 4's right edge;
+    after, none, and the columns just outside slot 1's left, slot 2's right and slot 4's
+    right edges are as bright as the open background beside them. Not yet in a build.
 
 - **Linux AppImage on a Steam Deck: "This display reports no resolution KMRP can use"
   (issue 102).** The Deck's panel is a portrait 800x1280 that SteamOS turns to 1280x800; the

@@ -31,6 +31,7 @@ from build_controller_layout import (DIALOG_BADGE_TAG, add_confirm_badge,
                                      build_art as build_controller_layout_art,
                                      build_gui as build_controller_layout_gui)
 import build_menubg_texture
+import fit_action_strip_texture
 from analyze_resolution_guis import geometry as resolution_geometry
 from derive_resolution_gui_set import DERIVED_GUI_SETS, derive_gui_set, derive_resolution
 from build_scaled_fonts import FONT_RESREFS
@@ -1615,6 +1616,12 @@ def main() -> int:
     if (args.gold_override / MENUBG_TEXTURE_NAME).read_bytes() != build_menubg_texture.expected_texture():
         raise ValueError(f"{MENUBG_TEXTURE_NAME} is not drawn from {build_menubg_texture.SOURCE.name}: "
                          "run tools/build_menubg_texture.py")
+    # lbl_mimidbot.tga, the shapes behind the four action slots, the same way
+    # (issue 128): each centred on its slot of that HUD.
+    action_strip = args.gold_override / fit_action_strip_texture.TEXTURE.name
+    if any(fit_action_strip_texture.shifts(action_strip.read_bytes())):
+        raise ValueError(f"{action_strip.name} is not centred on {fit_action_strip_texture.SOURCE.name}'s "
+                         "action slots: run tools/fit_action_strip_texture.py")
     # The hex icon frames behind list-row item icons are a TILED fill sized to the
     # row's icon box. That box is now scaled per resolution (RowSizeGroups in
     # KmrpPatcher.cs), so 56px art tiles 2x2 at 1440p and draws four

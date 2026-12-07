@@ -91,6 +91,7 @@ Mac's own code needs the change.
 | 177 | The gold tooltip panel fits the screen (issue 119) | c8043c4 | Shared |
 | 178 | The App Store tool moves addresses passed as hook parameters (issue 108) | 88b0a4c | Ported (Mac tool): build and test |
 | 179 | The debug menus' panel fits the screen (`debug.gui`, live layout table remade) | 39e9bf0 | Shared |
+| 180 | The shapes behind the four action slots centred on them (`lbl_mimidbot.tga`, issue 128) | not committed yet | Shared |
 
 **Not fixed on Windows**, so nothing for the Mac yet (2026-12-07): issue 120 (mouse and pad;
 the README now points at Steam Input's layout, no code change), and the gameplay reports
@@ -763,6 +764,22 @@ root of (790, 300, 3440, 840), past the gold screen's right edge, so the game sk
 panel. It now has the game's own shape in the centred 4:3 area: root (1063, 300, 1320, 840).
 `macos/tools/kmrp-livelayout-table.h` was made again (four rows). **What the Mac needs:**
 nothing beyond a rebuild. It cannot be seen without the game's debug mode.
+
+## 180. The shapes behind the four action slots centred on them (Windows 2026-12-07, issue 128)
+
+`assets/override-3440x1440/lbl_mimidbot.tga`, which `LBL_MOULDING3` stretches behind the
+mouse and keyboard HUD's four action slots, had its four dark capsules spaced for the game's
+own slots (gaps of 30, 24 and 30 texture pixels), while the HUD table places the slots evenly
+(74 px wide, 94 px apart on a 356 px strip). The shapes sat off their slots by up to 2.7 px at
+3440x1440 and 50%, and about twice that at 4K with a larger HUD Size.
+`tools/fit_action_strip_texture.py` moved each shape, unchanged, to centre it on its slot
+(1, -2, 0 and -3 texture pixels); `Test-HudOptions.py` runs its `--check`.
+
+**For the Mac:** the texture ships in the common files, and the Mac places the PC HUD from the
+same table (`macos/patches/kmrp-assets/pc_hud.cpp` includes `K1PcHudLayout.h`), so a package
+built from this commit has it; no code changes. **How to check:** at HUD Size 100%, the dark
+capsule behind each action slot ends inside the slot's blue outline on both sides, the fourth
+slot's right side included.
 
 ## Windows-only changes from 1.6.0 to 1.6.1 (nothing for the Mac)
 
