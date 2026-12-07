@@ -243,6 +243,14 @@ def verify_runtime_lookup_patch() -> None:
         raise AssertionError(
             "Prompt visibility needs the recentre-vs-real-movement discriminator; "
             "without it every menu transition clears the artwork")
+    # The quiet second and a half after a change of screen size must not begin on the
+    # first size seen, which is where the game started: it held the change to the mouse
+    # for up to 1.5 s at the main menu (issue 132).
+    if "const bool first = screenWidth == 0 && screenHeight == 0;" not in patch or \
+            "if (!first) {" not in patch:
+        raise AssertionError(
+            "The mouse filter takes the starting screen size for a change of size again, "
+            "so the mouse is ignored for 1.5 s at the main menu (issue 132)")
     for name, value in RUNTIME_OBJECT_OFFSETS.items():
         declaration = f"{name} = {value};"
         if declaration not in patch:

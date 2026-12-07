@@ -5023,6 +5023,14 @@ bool MouseIsBeingUsedK1(int mouseX, int mouseY)
     // to be on the mouse after every change of resolution made with the pad, and
     // the badges were gone until the pad's next press (seen that day on Options
     // and Graphics Options, 1920x1080 to 1680x1050).
+    //
+    // The first size seen is where the game started, not a change: it is only noted.
+    // Taken for a change until 2026-12-07, it began the quiet second and a half on
+    // the first move the game reported, which comes as the main menu opens, so a
+    // player who skipped the movies and went straight to the mouse moved it for over
+    // a second with no pointer and the pad's badges still up (issue 132, measured at
+    // 3440x1440: 441 ms after the movies were skipped with the pad, 593 ms after a
+    // click, 31 to 42 ms since).
     {
         static int screenWidth = 0, screenHeight = 0;
         static DWORD changed = 0;
@@ -5030,10 +5038,13 @@ bool MouseIsBeingUsedK1(int mouseX, int mouseY)
         const int width = *reinterpret_cast<const int*>(K1_SCREEN_WIDTH);
         const int height = *reinterpret_cast<const int*>(K1_SCREEN_HEIGHT);
         if (width != screenWidth || height != screenHeight) {
+            const bool first = screenWidth == 0 && screenHeight == 0;
             screenWidth = width;
             screenHeight = height;
-            changed = now;
-            quiet = true;
+            if (!first) {
+                changed = now;
+                quiet = true;
+            }
         }
         if (quiet) {
             if (now - changed < 1500) {

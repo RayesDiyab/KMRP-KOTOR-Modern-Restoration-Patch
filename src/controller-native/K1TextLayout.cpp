@@ -104,6 +104,11 @@ struct StringState {
     // The middle, on screen, of the art its control is drawn on (ArtCaptions), or
     // INT_MIN: its letters go there instead of its box's middle.
     int artMiddle = INT_MIN;
+    // The panel and control ArtCaptions last placed it on art for, and the control's place
+    // in the panel's list (ArtFollows); no panel when it was not placed on art.
+    void* artPanel = nullptr;
+    void* artControl = nullptr;
+    int artIndex = -1;
 };
 std::map<void*, StringState> strings;
 unsigned generation = 1;
@@ -731,11 +736,36 @@ int BarMiddle(const ArtPicture& p, const Rect& behind, const Rect& at) {
         return INT_MIN;
     return static_cast<int>(std::lround(centre));
 }
+// What control `i` of `panel`, at `at`, is drawn on: the picture's name and the rectangle it
+// is stretched over. False when it is drawn on no stretched picture.
+bool ArtBehind(void* panel, void** array, int i, const Rect& at, std::string& name, Rect& behind) {
+    name.clear();
+    for (int j = i - 1; j >= 0; --j) {
+        void* const under = array[j];
+        if (!under || At<std::uintptr_t>(under, 0) != K1_GUI_LABEL_VTABLE) continue;
+        const Rect r = At<Rect>(under, 4);
+        const int mx = at.left + at.width / 2, my = at.top + at.height / 2;
+        if (mx < r.left || mx >= r.left + r.width || my < r.top || my >= r.top + r.height) continue;
+        const char* const p = static_cast<char*>(under) + 0x70;
+        if ((At<unsigned>(const_cast<char*>(p), 0x1C) & 3u) != 2u || ResRef(p + 0x40).empty()) continue;
+        name = ResRef(p + 0x40);
+        behind = r;
+        return true;
+    }
+    char* const panelBorder = At<char*>(panel, 0x5C);
+    if (panelBorder) {
+        char* const p = panelBorder + 0x14;
+        if ((At<unsigned>(p, 0x1C) & 3u) == 2u) {
+            name = ResRef(p + 0x40);
+            behind = At<Rect>(panel, 4);
+        }
+    }
+    return !name.empty();
+}
 void ArtCaptions(void* panel) {
     void** const array = At<void**>(panel, 0x20);
     const int count = At<int>(panel, 0x24);
     if (!array || count <= 0 || count > 4096) return;
-    char* const panelBorder = At<char*>(panel, 0x5C);
     for (int i = 0; i < count; ++i) {
         void* const control = array[i];
         if (!control) continue;
@@ -749,30 +779,12 @@ void ArtCaptions(void* panel) {
         if (found == strings.end()) continue;
         int& artMiddle = found->second.artMiddle;
         artMiddle = INT_MIN;
+        found->second.artPanel = nullptr;
         if (OwnArt(static_cast<char*>(control) + params)) continue;
         const Rect at = At<Rect>(control, 4);
-        // What it is drawn on.
         std::string name;
         Rect behind{};
-        for (int j = i - 1; j >= 0 && name.empty(); --j) {
-            void* const under = array[j];
-            if (!under || At<std::uintptr_t>(under, 0) != K1_GUI_LABEL_VTABLE) continue;
-            const Rect r = At<Rect>(under, 4);
-            const int mx = at.left + at.width / 2, my = at.top + at.height / 2;
-            if (mx < r.left || mx >= r.left + r.width || my < r.top || my >= r.top + r.height) continue;
-            const char* const p = static_cast<char*>(under) + 0x70;
-            if ((At<unsigned>(const_cast<char*>(p), 0x1C) & 3u) != 2u || ResRef(p + 0x40).empty()) continue;
-            name = ResRef(p + 0x40);
-            behind = r;
-        }
-        if (name.empty() && panelBorder) {
-            char* const p = panelBorder + 0x14;
-            if ((At<unsigned>(p, 0x1C) & 3u) == 2u) {
-                name = ResRef(p + 0x40);
-                behind = At<Rect>(panel, 4);
-            }
-        }
-        if (name.empty()) continue;
+        if (!ArtBehind(panel, array, i, at, name, behind)) continue;
         ArtPlace& place = artPlaces[control];
         if (place.name != name || !Same(place.behind, behind) || !Same(place.control, at) || !place.read) {
             place.name = name;
@@ -782,6 +794,9 @@ void ArtCaptions(void* panel) {
             place.middle = picture ? BarMiddle(*picture, behind, at) : INT_MIN;
             place.read = picture != nullptr;     // else asked again once it is uploaded
         }
+        found->second.artPanel = panel;
+        found->second.artControl = control;
+        found->second.artIndex = i;
         artMiddle = place.middle;
         // Listed after the control it follows, so that one's is up to date.
         const auto like = captionsLike.find(control);
@@ -792,8 +807,42 @@ void ArtCaptions(void* panel) {
     }
 }
 
+// A caption follows its art at its next draw, not at the next GUI frame. ArtCaptions runs
+// from the GUI frame (KmrpTextLayoutFrameK1), and the load screen is drawn again and again
+// inside the one frame that loads the area: it is placed on its .gui's picture
+// (load_default), the game then shows the area's own picture (load_ebo_m12aa for the Ebon
+// Hawk), whose bars stand a few rows lower, and its hint and "Loading" stayed on the old
+// bars until the load ended and then dropped (issue 130, measured 2026-12-07 at 3440x1440:
+// 6 and 3 px, 3.1 s after they were first drawn). At each draw of a caption placed on art,
+// what its control is drawn on is looked at again (a few rectangle tests), and its panel is
+// placed anew when that changed or its picture has been uploaded since. A panel draws its
+// picture before its controls, so a new picture is uploaded by its captions' draw.
+bool PictureReady(const std::string& name) {
+    for (const ArtPicture& p : artPictures) if (p.name == name) return p.read;
+    return false;
+}
+void ArtFollows(StringState& state) {
+    void* const panel = state.artPanel;
+    if (!panel || panels.find(panel) == panels.end()) return;
+    void** const array = At<void**>(panel, 0x20);
+    const int count = At<int>(panel, 0x24);
+    if (!array || state.artIndex < 0 || state.artIndex >= count || count > 4096 ||
+            array[state.artIndex] != state.artControl) return;
+    const auto place = artPlaces.find(state.artControl);
+    if (place == artPlaces.end()) return;
+    const Rect at = At<Rect>(state.artControl, 4);
+    std::string name;
+    Rect behind{};
+    ArtBehind(panel, array, state.artIndex, at, name, behind);
+    const ArtPlace& was = place->second;
+    if (was.name == name && Same(was.behind, behind) && Same(was.control, at) &&
+            (was.read || !PictureReady(name))) return;
+    ArtCaptions(panel);
+}
+
 static void ForgetArtPlace(void* control) {artPlaces.erase(control);captionsLike.erase(control);}
 #else
+static void ArtFollows(StringState&) {}
 static void ForgetArtPlace(void*) {}
 #endif
 
@@ -870,6 +919,7 @@ extern "C" void __cdecl KmrpTextStringDrawK1(void* object) {
     // Reinstall only this instance's verified final widths immediately before
     // drawing, including cache hits, without another wrap or shared-font write.
     if(found!=strings.end())DrawWidths(object,found->second);
+    if(found!=strings.end())ArtFollows(found->second);
     if(found!=strings.end())CentreLetters(object,found->second);
 }
 extern "C" void __cdecl KmrpTextListDrawK1(void* list) {KmrpTextRowsK1(list);}
