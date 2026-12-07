@@ -64,6 +64,45 @@ int KmrpMerge2da(const char *name, const unsigned char *base, size_t base_size, 
                  size_t *out_size, char **notes, int counts[4]);
 void KmrpMergeFree(void *p);
 
+/* kmrp-roomreverb.c: KMRP Reverb's measurements, from Override or chitin.key. */
+typedef struct {
+    float floor_area, floor_z;   /* walkable floor, m2, and its median height */
+    float box[4];                /* x from, x to, y from, y to: the floor's box, 1.5 m wider */
+    float cover, ceiling;        /* the ceiling's share of the floor, and its height */
+    float height, volume, surface;
+    float absorption;            /* the empty room's surfaces, each by its material, m2 */
+    float openings;              /* the doorways into the layout's other rooms, m2 (absorbing all) */
+    int closed;                  /* 1: a room with a ceiling, measured; 0: open */
+    int floor, wall;             /* the commonest floor material, and the walls' (KmrpReverbMaterialName) */
+} KmrpRoomShape;
+/* placeables.2da's modelname and label. */
+typedef struct { char model[17]; char label[64]; } KmrpPlaceableRow;
+/* The room model RESREF placed at POSITION: 0 measured (closed or open), 1 its files cannot be read. */
+int KmrpMeasureRoom(const char *game, const char *key_path, const char *resref, const float position[3],
+                    KmrpRoomShape *out);
+/* A placeable model's absorption in m2 (its faces by material; LABEL, placeables.2da's, names
+ * the material first), or below 0 when it cannot be read; its commonest material in *MATERIAL. */
+double KmrpPlaceableAbsorption(const char *game, const char *key_path, const char *model, const char *label,
+                               int *material);
+/* placeables.2da's rows into ROWS (up to ROOM): the rows read, -1 for none. */
+int KmrpPlaceableRows(const char *game, const char *key_path, KmrpPlaceableRow *rows, int room);
+/* The map (kmrp-reverb-map.h, the game's own files measured by tools/build_reverb_map.py): the
+ * room model RESREF at POSITION, 0 found; a placeable model's absorption, below 0 when not there. */
+int KmrpReverbMapRoom(const char *resref, const float position[3], KmrpRoomShape *out);
+double KmrpReverbMapModel(const char *model, int *material);
+const char *KmrpReverbMaterialName(int material);
+/* A room's doorway: a straight run of its walkmesh's edges into one other room of the layout,
+ * its two ends (x, y; the walkmesh is in the area's coordinates) and TO, the layout's index of
+ * the room across, which is also the area's room record's (kmrp-doorway-blend.h). */
+#ifndef KMRP_DOORWAY_DEFINED
+typedef struct { float a[2], b[2]; int to; } KmrpDoorway;
+#define KMRP_DOORWAY_DEFINED
+#endif
+/* The room model RESREF's doorways, up to ROOM into OUT: how many, -1 when its walkmesh cannot be read. */
+int KmrpMeasureDoorways(const char *game, const char *key_path, const char *resref, KmrpDoorway *out, int room);
+/* The map's doorways of the room model RESREF at POSITION: how many (*OUT the first), -1 when the map lacks it. */
+int KmrpReverbMapDoorways(const char *resref, const float position[3], const KmrpDoorway **out);
+
 #ifdef __cplusplus
 }
 #endif

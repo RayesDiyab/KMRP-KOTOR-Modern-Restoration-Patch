@@ -263,6 +263,7 @@ try {
     Assert ((Test-Path -LiteralPath (Join-Path $folder "KotorPatcher.dll")) -and (Test-Path -LiteralPath (Join-Path $folder "binkw32Hooked.dll"))) "KOTOR Patch Manager's runtime and proxy are in place"
     # KMRP's own files in its folder since 2026-10-20, none loose beside the game.
     foreach ($name in @("KMRP\kpm.manifest", "KMRP\controller.ini", "KMRP\kotor-patch-manager-LICENSE.txt",
+                        "KMRP\soft_oal.dll", "KMRP\openal-soft-LICENSE.txt",
                         "KMRP\backups\swkotor.ini", "KMRP\backups\swkotor.ini.sha256")) {
         Assert (Test-Path -LiteralPath (Join-Path $folder $name)) "$name is in KMRP's folder"
     }

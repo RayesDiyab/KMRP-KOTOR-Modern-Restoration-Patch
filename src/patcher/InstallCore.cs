@@ -1734,6 +1734,10 @@ namespace Kmrp
         internal const string NvidiaManifest = @"KMRP\nvidia.manifest";
         internal const string ControllerSettings = @"KMRP\controller.ini";
         internal const string KpmLicense = @"KMRP\kotor-patch-manager-LICENSE.txt";
+        // OpenAL Soft, through which KMRP gives the game EAX (issue 117, since 1.6.1), and its
+        // licence: the name K1Miles3D.cpp loads, where a player may put a build of their own.
+        internal const string OpenAl = @"KMRP\soft_oal.dll";
+        internal const string OpenAlLicense = @"KMRP\openal-soft-LICENSE.txt";
         internal const string IniBackup = @"KMRP\backups\swkotor.ini";
         private static readonly string[] Folders = { @"KMRP", @"KMRP\logs", @"KMRP\backups" };
 

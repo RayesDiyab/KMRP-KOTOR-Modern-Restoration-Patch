@@ -6,6 +6,7 @@
 #include "K1KpmApplier.cpp"
 #include "K1RuntimeEngine.h"
 #include "K1DisplayMode.h"
+#include "K1SoundOptions.h"
 #include "K1RuntimeResolution.h"
 #include "K1RuntimeAssets.h"
 #include "NativeEngine.generated.h"
@@ -217,8 +218,10 @@ BOOL WINAPI DllMain(HINSTANCE module, DWORD reason, LPVOID)
         // already has an awareness, from that value or a manifest.
         SetProcessDPIAware();
         InitializeEngine();
-        // Off unless configs\kmrp.ini asks for it (K1Miles3D.cpp, issue 117).
+        // EAX on OpenAL Soft, on unless configs\kmrp.ini turns it off (K1Miles3D.cpp, issue 117),
+        // and EAX 3 chosen once for the game before it reads swkotor.ini (K1SoundOptions.cpp).
         KmrpInstallMilesTrace();
+        KmrpSoundOptionsStartK1();
         KmrpInstallModeListFilter();
         KmrpInstallOffscreenFrame();
         KmrpSettleSavedDisplayMode();

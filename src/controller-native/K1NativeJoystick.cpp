@@ -2119,7 +2119,7 @@ extern "C" int __cdecl ResolveResolutionConfirmK1(void* panel, int* event, int* 
     void* const manager = *FieldAt<void*>(panel, 0x18);           // CSWGuiPanel::m_pManager
     if (LooksLikePointerK1(manager)) {
         using PlayGuiSoundFn = void(__thiscall*)(void*, int);
-        EngineFn<PlayGuiSoundFn>(0x0040A140)(manager, 0);
+        EngineFn<PlayGuiSoundFn>(K1_PLAY_GUI_SOUND)(manager, 0);
     }
     using OnResolutionChosenFn = void(__thiscall*)(void*, void*);
     EngineFn<OnResolutionChosenFn>(0x006DF690)(panel, nullptr);
@@ -3335,7 +3335,7 @@ void FeatsConfirmK1(void* panel)
     // OnAccept (0x006F44C0).
     if (void* const manager = *FieldAt<void*>(panel, 0x18)) {
         using PlayGuiSoundFn = void(__thiscall*)(void*, int);
-        EngineFn<PlayGuiSoundFn>(0x0040A140)(manager, 0);
+        EngineFn<PlayGuiSoundFn>(K1_PLAY_GUI_SOUND)(manager, 0);
     }
     using AcceptFn = void(__thiscall*)(void*);
     EngineFn<AcceptFn>(0x006F44C0)(panel);
@@ -3347,7 +3347,7 @@ void FeatsAddK1(void* panel)
     // feat (0x006ABA50 on the grid at +0x1A08), then OnFeatPicked (0x006F3C20).
     if (void* const manager = *FieldAt<void*>(panel, 0x18)) {
         using PlayGuiSoundFn = void(__thiscall*)(void*, int);
-        EngineFn<PlayGuiSoundFn>(0x0040A140)(manager, 0);
+        EngineFn<PlayGuiSoundFn>(K1_PLAY_GUI_SOUND)(manager, 0);
     }
     using SelectedFn = int(__thiscall*)(void*);
     const int feat = EngineFn<SelectedFn>(0x006ABA50)(static_cast<char*>(panel) + 0x1A08);
@@ -6867,7 +6867,7 @@ bool NavigatePointsScreenK1(void* panel, void* active, const PointsScreenK1& s,
     void* const manager = *FieldAt<void*>(panel, 0x18);
     if (manager != nullptr) {
         using PlayGuiSoundFn = void(__thiscall*)(void*, int);
-        EngineFn<PlayGuiSoundFn>(0x0040A140)(manager, 1);  // the handlers' own sound
+        EngineFn<PlayGuiSoundFn>(K1_PLAY_GUI_SOUND)(manager, 1);  // the handlers' own sound
     }
     using ValueFn = void(__thiscall*)(void*);
     reinterpret_cast<ValueFn>(dx < 0 ? s.lower : s.raise)(panel);
@@ -6959,7 +6959,7 @@ bool NavigateGalaxyMapK1(void* panel, int dx, int dy)
     }
     if (void* const manager = *FieldAt<void*>(panel, 0x18)) {
         using PlayGuiSoundFn = void(__thiscall*)(void*, int);
-        EngineFn<PlayGuiSoundFn>(0x0040A140)(manager, 1);  // as the game's own two
+        EngineFn<PlayGuiSoundFn>(K1_PLAY_GUI_SOUND)(manager, 1);  // as the game's own two
     }
     using SetSelectedFn = void(__thiscall*)(void*, int);
     const auto select = [&](int planet, int on) {

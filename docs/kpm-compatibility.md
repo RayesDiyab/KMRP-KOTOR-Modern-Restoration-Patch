@@ -24,7 +24,7 @@ versions when the file names none, as KPM 0.8 reads them).
 
 | Part | id | Spans | Bytes | Where they come from |
 | --- | --- | --- | --- | --- |
-| KMRP | `kmrp` | 124 | 811 | the engine recipe's runs, the large-address flag, every hook site of the patch, the module's own sites among them (`tools/check_kpm_overlaps.py`). 123 and 809 until 2026-12-07, when the Display Mode hook at `0x005F1956` came; no row of the matrix changed |
+| KMRP | `kmrp` | 126 | 830 | the engine recipe's runs, the large-address flag, every hook site of the patch, the module's own sites among them (`tools/check_kpm_overlaps.py`). 123 and 809 until 2026-12-07, when the Display Mode hook at `0x005F1956` came; 124 and 811 until KMRP Reverb's 9-byte detour at `0x005EE8C9` came the same day, and 125 and 820 until its 10-byte doorway blend detour at `0x005EE8D8` came later that day (both counted by hand, not yet by the tool; no catalog patch has an address in `0x005EE000` to `0x005EEFFF`, so no row of the matrix changes) |
 | Native Controller Mod + Xbox HUD | `kmrp-controller` | 40 | 247 | its `.kpatch`'s `kotor1.hooks.toml` |
 | High FPS Fixes 1.0.1 (D3M0) | `high-fps-fixes` | 36 | 518 | the bundled `.kpatch` |
 | K1 Marked Empty Containers 1.0.0 (ShaeMyName) | `k1-marked-empty-containers` | 1 | 5 | the bundled `.kpatch` |

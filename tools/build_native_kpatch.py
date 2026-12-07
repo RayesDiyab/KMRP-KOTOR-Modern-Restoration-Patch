@@ -96,6 +96,8 @@ PARAMETERS = {
     'KmrpAllowRuntimeResolutionK1': [('esp+4', 'pointer'), ('esp+8', 'pointer')],
     'KmrpResolutionRequestedK1': [('ecx', 'pointer'), ('esp+4', 'pointer'), ('esp+8', 'pointer')],
     'KmrpModeSwitchK1': [],
+    'KmrpReverbRoomK1': [('esi', 'pointer')],
+    'KmrpAmbientScaleK1': [('esi', 'pointer'), ('esp+12', 'pointer')],
     'KmrpFullscreenReturnK1': [('esp+56', 'pointer')],
     'KmrpPrepareResourcesK1': [('ecx', 'pointer')],
     'KmrpPanelLayoutStartK1': [('ecx', 'pointer'), ('esp+4', 'pointer')],

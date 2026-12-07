@@ -7,6 +7,7 @@
 // Code.
 constexpr std::uintptr_t K1_GAME_TEXT_START       = 0x00401000;   // the first byte of .text
 constexpr std::uintptr_t K1_CANCEL_MOVIE          = 0x00404C40;   // CExoMoviePlayerInternal::SetSkip
+constexpr std::uintptr_t K1_PLAY_GUI_SOUND       = 0x0040A140;   // CSWGuiManager::PlayGuiSound(int)
 constexpr std::uintptr_t K1_SET_ACTIVE_CONTROL    = 0x0040A630;   // CSWGuiPanel::SetActiveControl(control, playSound)
 constexpr std::uintptr_t K1_BORDER_SET_FILL_IMAGE = 0x00414C00;   // CSWGuiBorderParams::SetFillImage(name, 1)
 constexpr std::uintptr_t K1_TEXT_SET_COLOUR       = 0x00414E10;   // CSWGuiTextParams::SetColor(Vector*)
@@ -27,10 +28,14 @@ constexpr std::uintptr_t K1_EXOSTRING_DTOR        = 0x005E5C20;   // CExoString:
 constexpr std::uintptr_t K1_EXOSTRING_ASSIGN      = 0x005E5C50;   // CExoString::operator=(const CExoString&), ret 4
 constexpr std::uintptr_t K1_GET_PLAYER_CREATURE   = 0x005ED540;   // CClientExoApp::GetPlayerCreature
 constexpr std::uintptr_t K1_GET_IN_GAME_GUI       = 0x005ED690;   // CClientExoApp::GetInGameGui
+constexpr std::uintptr_t K1_CLIENT_BARK_STRING    = 0x005EDBB0;   // CClientExoApp::BarkString(id, CExoString const&, CResRef const&, int), ret 10h
 constexpr std::uintptr_t K1_GET_GUI_STRING        = 0x005EDEB0;   // CClientExoApp::GetGUIString(CExoString*, strref)
 constexpr std::uintptr_t K1_GET_SERVER_CREATURE   = 0x0060FB20;   // CSWCCreature::AsServerCreature
 constexpr std::uintptr_t K1_OPERATOR_DELETE       = 0x006FA390;   // the engine's operator delete
 constexpr std::uintptr_t K1_OPERATOR_NEW          = 0x006FA7E6;
+
+// Globals the game keeps.
+constexpr std::uintptr_t K1_EXO_SOUND             = 0x007A39EC;   // CExoSound*, the game's sound
 
 // Immediates in the game's code, which KMRP's Icon Size slider rewrites.
 constexpr std::uintptr_t K1_SKILL_ENTRY_HEIGHT    = 0x006ACB20;   // a Skills tab row's height
@@ -67,6 +72,9 @@ constexpr std::uintptr_t K1_INGAME_AUTOPAUSE_PANEL_VTABLE          = 0x00758EE0;
 constexpr std::uintptr_t K1_KEY_MAPPINGS_PANEL_VTABLE              = 0x00759358;
 constexpr std::uintptr_t K1_CUSTOM_CHARGEN_PANEL_VTABLE            = 0x007595E0;
 constexpr std::uintptr_t K1_QUICK_CHARGEN_PANEL_VTABLE             = 0x00759668;
+
+// Tables.
+constexpr std::uintptr_t K1_ROOM_REVERB_TABLE   = 0x0074C610;   // 24 EAX 3 reverb rows of 0x70 bytes, by room type
 
 // Variables.
 constexpr std::uintptr_t K1_SCREEN_WIDTH        = 0x0078D1D4;

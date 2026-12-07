@@ -321,7 +321,7 @@ void Step(void* panel, void* control, int by)
     if (next < 0 || next >= ModeCount) return;
     row.pending = next;
     void* const manager = At<void*>(panel, 0x18);
-    if (manager) EngineFn<void(__thiscall*)(void*, int)>(0x40A140)(manager, 1);
+    if (manager) EngineFn<void(__thiscall*)(void*, int)>(K1_PLAY_GUI_SOUND)(manager, 1);
 }
 void __fastcall StepDown(void* panel, void*, void* control) { Step(panel, control, -1); }
 void __fastcall StepUp(void* panel, void*, void* control) { Step(panel, control, 1); }

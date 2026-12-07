@@ -82,6 +82,7 @@ TESTS = {
     "Test-LiveSuitePaths": ("quick", py("Test-LiveSuitePaths"), [], ""),
     "Test-OffscreenFrame": ("quick", py("Test-OffscreenFrame"), [], ""),
     "Test-RumbleMixer": ("quick", py("Test-RumbleMixer"), [], ""),
+    "Test-ReverbMap": ("quick", py("Test-ReverbMap"), [], ""),
     "Test-ButtonRemap": ("quick", py("Test-ButtonRemap"), [], ""),
     "Test-ClassModelTrace": ("quick", py("Test-ClassModelTrace"), [], ""),
     "Test-ControllerGlyphs": ("full", py("Test-ControllerGlyphs"), [], ""),
@@ -98,6 +99,8 @@ TESTS = {
     "Test-GuiBlendHelper": ("full", py("Test-GuiBlendHelper"), [], ""),
     "Test-GuiModelPreload": ("quick", py("Test-GuiModelPreload"), [], ""),
     "Test-HudOptions": ("quick", py("Test-HudOptions"), [], ""),
+    "Test-HrtfPolicy": ("quick", py("Test-HrtfPolicy"), [], ""),
+    "Test-HrtfOpenAL": ("quick", py("Test-HrtfOpenAL"), [ROOT / "build/deps/kmrp-openal.dll"], ""),
     "Test-HudPress": ("quick", py("Test-HudPress"), [], ""),
     "Test-InstallerPatch": ("settings", ps("Test-InstallerPatch"), [], ""),
     "Test-KmrpLayoutPatch": ("mac", None, [], "needs the Mac executable"),
@@ -148,6 +151,7 @@ TESTS = {
     "Test-SwoopPrompt": ("quick", py("Test-SwoopPrompt"), [], ""),
     "Test-TextFitPolicy": ("quick", py("Test-TextFitPolicy"), [], ""),
     "Test-DisplayModePolicy": ("quick", py("Test-DisplayModePolicy"), [], ""),
+    "Test-DoorwayBlend": ("quick", py("Test-DoorwayBlend"), [], ""),
     "Test-TextLayoutRows": ("quick", py("Test-TextLayoutRows"), [], ""),
     "Test-TextOptions": ("quick", py("Test-TextOptions"), [], ""),
     "Test-TextRows": ("quick", py("Test-TextRows"), [], ""),
@@ -165,9 +169,10 @@ TESTS = {
 # repository with no build/ or dist/ (2026-12-05, audit F-07). `--group ci` runs these.
 SOURCE_ONLY = {
     "Test-ActionSlotEvent", "Test-ApplierThreads", "Test-AssetPack", "Test-BadgeShape", "Test-ButtonRemap",
-    "Test-ClassModelTrace", "Test-CrashRecord", "Test-DisplayModePolicy", "Test-DriverCompatImports",
-    "Test-EngineAddresses", "Test-FontInfo", "Test-GuiModelPreload", "Test-HandPrototypes", "Test-HudOptions",
-    "Test-NativeTextLayout", "Test-OffscreenFrame", "Test-PadCarry", "Test-PictureKey", "Test-ResourceFolder",
+    "Test-ClassModelTrace", "Test-CrashRecord", "Test-DisplayModePolicy", "Test-DoorwayBlend",
+    "Test-DriverCompatImports",
+    "Test-EngineAddresses", "Test-FontInfo", "Test-GuiModelPreload", "Test-HandPrototypes", "Test-HrtfPolicy", "Test-HudOptions",
+    "Test-NativeTextLayout", "Test-OffscreenFrame", "Test-PadCarry", "Test-PictureKey", "Test-ResourceFolder", "Test-ReverbMap",
     "Test-RumbleMixer", "Test-RuntimeRelayout", "Test-TextFitPolicy", "Test-TextLayoutRows", "Test-TextRows",
     "Test-WindowsKeyboardNavigation",
 }

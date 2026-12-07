@@ -45,6 +45,11 @@ rem A mod's copy of any 2DA KMRP changes, merged three ways (kmrp-merge.c, kmrp-
 cl /nologo /Z7 /O2 /fp:strict /MT /TC /DKMRP_EMBEDDED /D_CRT_SECURE_NO_WARNINGS /c ^
   macos\tools\kmrp-merge.c /Fobuild\native-runtime\kmrp-merge.obj
 if errorlevel 1 exit /b %errorlevel%
+rem KMRP Reverb's map and measures of a room and of a model (kmrp-roomreverb.c with its
+rem generated kmrp-reverb-map.h, K1RoomReverb.cpp).
+cl /nologo /Z7 /O2 /fp:strict /MT /TC /DKMRP_EMBEDDED /D_CRT_SECURE_NO_WARNINGS /c ^
+  macos\tools\kmrp-roomreverb.c /Fobuild\native-runtime\kmrp-roomreverb.obj
+if errorlevel 1 exit /b %errorlevel%
 rem Debug information (audit F-06, 2026-12-05): /Z7 puts it in each object, and the link
 rem writes a PDB beside the DLL. /OPT:REF /OPT:ICF keep what the link did without /DEBUG,
 rem and /PDBALTPATH records the PDB's name alone, not this folder, so /Brepro still gives
@@ -68,10 +73,10 @@ cl /nologo /Z7 /MP /Brepro /std:c++17 /O2 /fp:strict /EHsc /MT /LD /DKMRP_NATIVE
   src\controller-native\K1StatusSummary.cpp src\controller-native\K1PartyPortraits.cpp ^
   src\controller-native\K1PopupFit.cpp src\controller-native\K1GrantedPopup.cpp ^
   src\controller-native\K1KeyboardNavigation.cpp src\controller-native\K1DisplayMode.cpp ^
-  src\controller-native\K1Miles3D.cpp ^
+  src\controller-native\K1Miles3D.cpp src\controller-native\K1RoomReverb.cpp src\controller-native\K1SoundOptions.cpp ^
   build\native-runtime\kmrp-guiblend.obj ^
   build\native-runtime\kmrp-abilityicons.obj build\native-runtime\kmrp-gameart.obj ^
-  build\native-runtime\kmrp-swoophud.obj build\native-runtime\kmrp-guiadapt.obj build\native-runtime\kmrp-merge.obj ^
+  build\native-runtime\kmrp-swoophud.obj build\native-runtime\kmrp-guiadapt.obj build\native-runtime\kmrp-merge.obj build\native-runtime\kmrp-roomreverb.obj ^
   build\native-runtime\LzmaDec.obj ^
   /Fobuild\native-runtime\ /Febuild\native-runtime\kmrp-native.dll ^
   /link /Brepro /DEBUG /OPT:REF /OPT:ICF /PDBALTPATH:%%_PDB%% user32.lib gdi32.lib bcrypt.lib crypt32.lib ^

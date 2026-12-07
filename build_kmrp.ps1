@@ -37,6 +37,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 & (Join-Path $PSScriptRoot "tools/prepare_sdl3.ps1")
+& (Join-Path $PSScriptRoot "tools/prepare_openal.ps1")
 $projectRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $buildDir = Join-Path $projectRoot "build\kmrp"
 $resourceDir = Join-Path $buildDir "resources"
@@ -652,6 +653,10 @@ $engineArgs = @(
     "/resource:$(Join-Path $kpmRuntimeDir 'KotorPatcher.dll'),Kmrp.engine.runtime",
     "/resource:$(Join-Path $kpmRuntimeDir 'binkw32.dll'),Kmrp.engine.proxy",
     "/resource:$(Join-Path $kpmSubmodule 'LICENSE'),Kmrp.engine.license")
+# OpenAL Soft and its licence, which the installer writes into KMRP's folder for EAX
+# (KpmEdition.cs, InstallEngine; tools/prepare_openal.ps1 pins them).
+$engineArgs += "/resource:$(Join-Path $projectRoot 'build/deps/kmrp-openal.dll'),Kmrp.openal.dll"
+$engineArgs += "/resource:$(Join-Path $projectRoot 'build/deps/kmrp-openal-LICENSE.txt'),Kmrp.openal.license"
 # The patch's hooks as patch_config.toml blocks: the ones always installed, and one
 # file per option that has hooks of its own (KpmEditionOperations.PatchConfigSection).
 $engineArgs += "/resource:$(Join-Path $kpmConfigDir 'kmrp.hooks.toml'),Kmrp.engine.hooks"

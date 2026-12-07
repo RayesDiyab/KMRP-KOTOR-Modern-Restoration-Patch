@@ -348,3 +348,40 @@ original_bytes = [0x83, 0xEC, 0x08, 0x55, 0x8B, 0x6C, 0x24, 0x10]
 [[hooks.parameters]]
 source = "ecx"
 type = "pointer"
+
+# KMRP Reverb (K1RoomReverb.cpp, docs/eax-openal-soft.md section 9): the room the game takes the
+# sound environment from. CClientExoAppInternal::UpdateRoom (0x005EE860) has the room record
+# in esi when it passes the record's type (+0x30) to CExoSound::SetDesiredEnvironment; the
+# callback copies the record's model name (+0x20), position (+0x04) and type, and KPM replays
+# `mov edx, [esi+0x30]` and `mov ecx, [0x007A39EC]` after it.
+[[hooks]]
+address = 0x005EE8C9
+type = "detour"
+function = "KmrpReverbRoomK1"
+original_bytes = [0x8B, 0x56, 0x30, 0x8B, 0x0D, 0xEC, 0x39, 0x7A, 0x00]
+[[hooks.parameters]]
+source = "esi"
+type = "pointer"
+
+# KMRP Reverb's blend at doorways (docs/eax-openal-soft.md section 9.4): the ambience's volume.
+# UpdateRoom goes on `fld [esi+0x34]` (the room's AmbientScale), `push ecx`, `mov ecx,
+# [0x007A39EC]`, `fstp [esp]`, `call 0x005D6480` (CExoSound::SetDesiredAmbientScale) and ends
+# at 0x005EE8EA (pop esi, pop ebx, ret 4). KPM skips the first three; the callback makes the
+# call itself, with the room's volume or the blend, and returns 1, so KPM leaves through the
+# consumed exit at the function's end, the stack as the skipped push found it. EAX is the
+# callback's 1 there, which UpdateRoom's callers (0x00603A9F) do not read. esp+12 is the slot
+# of UpdateRoom's argument, the position it found the room from (the player's).
+[[hooks]]
+address = 0x005EE8D8
+type = "detour"
+function = "KmrpAmbientScaleK1"
+original_bytes = [0xD9, 0x46, 0x34, 0x51, 0x8B, 0x0D, 0xEC, 0x39, 0x7A, 0x00]
+skip_original_bytes = true
+exclude_from_restore = ["eax"]
+consumed_exit_address = 0x005EE8EA
+[[hooks.parameters]]
+source = "esi"
+type = "pointer"
+[[hooks.parameters]]
+source = "esp+12"
+type = "pointer"

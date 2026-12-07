@@ -17,6 +17,8 @@
 #include "K1TextOptions.h"
 #include "K1HudOptions.h"
 #include "K1DisplayMode.h"
+#include "K1RoomReverb.h"
+#include "K1SoundOptions.h"
 
 #include <windows.h>
 #include <cstdint>
@@ -109,6 +111,8 @@ extern "C" void __cdecl KmrpCoreGuiWorkK1(void* guiManager)
     KmrpTextOptionsFrameK1(guiManager);
     KmrpHudOptionsFrameK1(guiManager);  // the HUD Size page, its button above Text Size's (K1HudOptions.cpp)
     KmrpDisplayModeFrameK1(guiManager); // Advanced Graphics' Display Mode row (K1DisplayMode.cpp)
+    KmrpSoundOptionsFrameK1(guiManager); // Advanced Sound's Reverb row (K1SoundOptions.cpp)
+    KmrpRoomReverbFrameK1();              // KMRP Reverb: the room measured, its things counted (K1RoomReverb.cpp)
     KmrpPcHudFrameK1(guiManager);       // the mouse and keyboard HUD placed and sized (K1PcHud.cpp)
     KmrpListRowsFrame(guiManager);      // the lists of newly loaded panels (K1RuntimeLayout.cpp, "List rows")
     UpdateCursorConfinementK1();

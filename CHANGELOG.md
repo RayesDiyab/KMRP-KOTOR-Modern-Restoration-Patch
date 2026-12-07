@@ -172,8 +172,113 @@ update check in any case.
     Alt-Tab in each mode, the pad on the row, a Steam copy, and a display smaller than the
     game's size. At the desktop's own size a Windowed game's frame does not fit: Windows
     shortens the client to 3440x1421 and the bottom edge is under the taskbar.
-- **Experimental: EAX without DSOAL (issue 117).** Off by default and
-  not offered by the installer. `src/controller-native/K1Miles3D.cpp` takes the game's 26
+- **Headphones 3D (HRTF), and EAX as one On/Off switch on Advanced Sound Options (issue 117).**
+  Built on 2026-12-07 at the maintainer's request; tested without sound, not yet heard.
+  - **EAX: On or Off.** The EAX row no longer steps through EAX 1, 2 and 3: On always uses the
+    fullest, EAX 3 (a saved 1 or 2 is raised to 3), Off turns it off. While it is on, two rows
+    appear directly under it, **Environmental Reverb: Standard or KMRP** (the Reverb row,
+    renamed) and **Headphones 3D: Off, Auto or On**. While it is off both are hidden, the screen
+    is the game's own again with no gap, and their choices are kept for when EAX is on again,
+    also after a restart. Mouse, keyboard and pad reach and step the rows; the Cancel button
+    forgets a change; Default sets EAX on, KMRP and Auto. The pad's B is the game's Back on
+    this screen and keeps a change, the game's own EAX row included (event `0x2E`); only a
+    click on Cancel discards.
+  - **Headphones 3D** (Auto by default, kept in `swkotor.ini` as `[KMRP Sound] Headphones3D`).
+    EAX and HRTF work together: Environmental Reverb is the room a sound rings in, HRTF the
+    direction it comes from, filtering each 3D sound as a head and ears would so that on
+    headphones it can be heard in front, behind, above or below. Auto leaves the choice to
+    OpenAL Soft (HRTF when Windows reports headphones, or when the player's own `alsoft.ini`
+    asks) and keeps the output's layout. **On is for headphones:** it asks OpenAL Soft for
+    stereo with HRTF (`ALC_SOFT_output_mode`, `ALC_STEREO_HRTF_SOFT`), even when Windows or
+    headset software reports virtual surround. Off turns HRTF off and keeps the output's layout,
+    so real 5.1 and 7.1 speakers are unchanged by Auto and Off.
+  - **Why On asks for stereo.** In the first try On was not given: on the maintainer's Corsair
+    HS80, a program named `swkotor.exe` (and only one so named) is given a 7.1 output, and HRTF
+    needs stereo. Measured with a silent probe under both names: with the stereo request On
+    gives stereo HRTF there, and Auto and Off give 7.1 back.
+  - **Only choices that work are offered.** When KMRP's sound device opens, and when Windows'
+    default output changes, a second device is opened silently on the output with On's request
+    and closed again: if stereo HRTF can be made, Off, Auto and On are offered; if not, Off and
+    Auto; with no HRTF at all the row is greyed; without KMRP's OpenAL Soft in use it is not
+    shown. A saved On that the output cannot take runs as Auto and stays saved as On. A change
+    applies at once (`alcResetDeviceSOFT`), keeping every sound playing and the room's EAX
+    reverb; what OpenAL Soft really did is read back, written to `KMRP\logs\kmrp-kpm.log` and
+    shown in the description ("Right now: ..."). The same request goes with every reopen of the
+    device. Without `alcResetDeviceSOFT` the choice waits for the next start; a failed reset
+    puts the device back as it was. Windows' speaker settings, the headset software and the
+    player's `alsoft.ini` are never written. Music and menu sounds are not changed.
+  - **Tests:** `Test-HrtfPolicy.py` (91 checks: the policy on a fake OpenAL with stereo, 7.1 and
+    refusing outputs, every capability and failure path) and `Test-HrtfOpenAL.py` (the real
+    OpenAL Soft 1.25.2 on its null output, stereo and 5.1: the probe, each change while a sound
+    plays with EAX, a reopen). Windows only. Details:
+    [`docs/eax-openal-soft.md`](docs/eax-openal-soft.md), section 11.
+  - **Seen in game, not heard** (2026-12-07, GOG 1.03 with KPM, 3440x1440, Corsair HS80, with
+    scripted input while the maintainer was away): Off, Auto and On offered;
+    On gives stereo HRTF and Auto and Off give 7.1 back, each applied by a reset with no
+    reopen; EAX Off hides both rows with no gap and On brings them back with their choices;
+    the pad, the mouse on the arrows and the keyboard step the rows; the Cancel button
+    discards; Default gives On, KMRP and Auto; Force Software greys the rows; with EAX off at
+    start On is still offered, the description says it is not in use, and OK opens the
+    device with stereo HRTF; Reverb Standard and KMRP saved; a save loaded with sound on both
+    channels and no OpenAL Soft warning. Turning EAX off and on before OK makes the game
+    reopen its 3D sound, as it always has on a changed EAX row. **Not checked yet:** how it
+    sounds, and any output other than the HS80.
+- **EAX on by default, KMRP Reverb and a Reverb row (issue 117).** Built on 2026-12-07 at the
+  maintainer's request; not yet tried in the game. EAX through OpenAL Soft is now on unless
+  `configs\kmrp.ini` says `openal-eax=0`, and the installer writes OpenAL Soft 1.25.2's
+  `soft_oal.dll` and its licence (LGPL, with the BSD-style notice of the PFFFT code inside it)
+  into `KMRP\` (pinned by `tools/prepare_openal.ps1`; a copy the player put there is kept). The
+  first start sets EAX to 3 once. Advanced Sound Options has a new row under EAX, **Standard
+  Reverb** or **KMRP Reverb** (the default), greyed unless KMRP's EAX works and is chosen; the
+  description box says what each does, and in the game F8 switches between the two, a small
+  box at the top of the screen saying which is now on; the EAX text now says that KMRP replaces Creative
+  Labs' EAX sound cards with OpenAL Soft. Standard Reverb is the game's own: a few ready-made
+  kinds, so a small hallway and a big hall sound alike. KMRP Reverb works each indoor room's
+  reverb out from the room: its floor, height and surfaces give the decay time (Sabine's
+  formula), the room's size and its first reflections, and how loud the reverb is (a small
+  bare room rings louder and shorter, a big or soft one quieter and longer, as the reverberant
+  sound in a real room is 4/A of the source's; in the middle room of the game the reverb is
+  as loud as the sound itself, where the game's own presets kept it 12 to 16 dB under, too
+  quiet to hear under the music). Three lessons from Gears of War 4's simulated acoustics: the
+  reverb in the 200 ms after a sound is held 6 dB under it (a small room's short reverb made
+  every footstep sound doubled), sounds nearer than their full-volume distance get less reverb,
+  as in a real room, and the reverb fades to a new room's over half a second instead of
+  jumping. Each surface absorbs by its material
+  (the walkmesh's for floors, the texture's name or the floor's for walls: metal, stone, rock,
+  wood, carpet, cloth, glass, water, plants and more), and doorways into other rooms let sound
+  out. The things in the room soften it by their size and material: placeables (by
+  `placeables.2da`'s label, then their textures) counted once when the area is entered, as they
+  do not move, and creatures (by hit radius squared), the one thing that moves, once a second.
+  Every room and placeable model of the game is measured beforehand into a map the module
+  reads directly (`macos/tools/kmrp-reverb-map.h`, made by `tools/build_reverb_map.py`, 969
+  rooms and 215 models; `Test-ReverbMap.py` catches a stale map); only what a mod replaces is
+  measured in the game. Outdoor rooms and rooms the game plays dry keep the game's sound. At
+  doorways the rooms blend: within 4 m of a doorway the room across it is mixed in, half and
+  half at the doorway, both its reverb and the game's background sound (the area's ambience,
+  which the game set to each room's own volume as the player stepped in, so wind or a hum
+  could stop at once). The map now holds every room's doorways (2,998) and the room across
+  each. New hooks at `0x005EE8C9` (`KmrpReverbRoomK1`) and `0x005EE8D8` (`KmrpAmbientScaleK1`,
+  which makes the game's ambience call itself, with the blend); `Test-DoorwayBlend.py` checks
+  the weights on the Dantooine Enclave's doorways. In the first try every footstep was silent:
+  OpenAL Soft stopped each one as it started, as it does when its sound device has gone away
+  (the reverb values were tested and are not the cause). When a sound now stops the moment it
+  is played, KMRP checks the device and, if it is gone, opens it again on Windows' default
+  output, keeping every sound and the room's reverb. In the second try the game crashed on
+  every quit (`0x40000015` in `soft_oal.dll`): KMRP left OpenAL Soft's device open, Windows
+  stopped its threads at exit with one still waiting, and OpenAL Soft's own clean-up check
+  then stopped the game. KMRP now deletes its sounds and closes the device when the game closes
+  its 3D sound. The blended ambience was heard to cut off without a fade: the game applies its
+  eased ambience volume only on frames where the wanted volume did not change, so a value
+  changed every frame while walking stayed silent, then jumped; it is now sent at most every
+  150 ms. Doorways that only one of their two rooms has (115) now count from both sides.
+  Checked against OpenAL Soft's own guidance: the 3D sound now follows a change of Windows'
+  default output, a sound's load is no longer failed by an earlier call's error, EAX is tried
+  once at start (if a player's own OpenAL Soft settings break it, the game keeps its own sound),
+  and each frame's changes reach the mixer together.
+  Details:
+  [`docs/eax-openal-soft.md`](docs/eax-openal-soft.md), section 9.
+- **EAX without DSOAL (issue 117), first built as an experiment.** Until the entry above, off
+  by default and not offered by the installer. `src/controller-native/K1Miles3D.cpp` takes the game's 26
   Miles 3D calls. With `[Sound] miles-trace=1` in `configs\kmrp.ini` it writes them to
   `KMRP\logs\kmrp-miles.log` and changes nothing. With `[Sound] openal-eax=1` the game is
   offered three EAX providers of KMRP's (named as `SoundProvider.2da` rows 1 to 3), which play
@@ -182,7 +287,8 @@ update check in any case.
   KMRP's EAX 3 provider, every sound load and EAX call succeeded, and OpenAL Soft's own
   recording of a Dantooine walk rang 610 ms after the last step against 60 ms with its reverb
   turned down. Heard working by the maintainer on 2026-12-07, in the same test game on
-  Dantooine; not yet compared with DSOAL. The plan and the results are in
+  Dantooine on Corsair HS80 headphones; not yet compared with DSOAL. A small and a big
+  hallway sound alike because the game gives them the same room type. The plan and the results are in
   [`docs/eax-openal-soft.md`](docs/eax-openal-soft.md), sections 7 and 8.
 - **Which KOTOR Patch Manager patches go with KMRP (issue 127).**
   [`docs/kpm-compatibility.md`](docs/kpm-compatibility.md) lists every patch in KPM's

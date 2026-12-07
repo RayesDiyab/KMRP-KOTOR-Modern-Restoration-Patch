@@ -1564,6 +1564,8 @@ namespace Kmrp
         {
             WriteOwned(folder, RuntimeName, ReadResource("Kmrp.engine.runtime"), records);
             WriteOwned(folder, KpmLicenseName, ReadResource("Kmrp.engine.license"), records);
+            WriteOwnedUnlessTheirs(folder, KmrpFolder.OpenAl, ReadResource("Kmrp.openal.dll"), records, report);
+            WriteOwnedUnlessTheirs(folder, KmrpFolder.OpenAlLicense, ReadResource("Kmrp.openal.license"), records, report);
             KeyValuePair<string, bool>[] options = PatchOptions();
             KeyValuePair<string, bool>[] controllerOptions = ControllerPatchOptions();
             Directory.CreateDirectory(GamePath.Combine(folder, PatchFolder));
@@ -2012,6 +2014,22 @@ namespace Kmrp
         {
             RefuseUnowned(folder, name, records);
             WriteWhole(GamePath.Combine(folder, name), data, hash => records.Add(new[] { "file", name, hash }));
+        }
+
+        /// <summary>WriteOwned, except that a file of this name KMRP did not write is kept and
+        /// said, not a reason to decline the install: OpenAL Soft, which the LGPL lets a player
+        /// replace with a build of their own, is loaded from where they put it.</summary>
+        private static void WriteOwnedUnlessTheirs(string folder, string name, byte[] data, InstallJournal records,
+            Action<string> report)
+        {
+            if (File.Exists(GamePath.Combine(folder, name)) && !records.Rows.Exists(r => r[0] == "file" &&
+                    String.Equals(r[1], name, StringComparison.OrdinalIgnoreCase)))
+            {
+                if (report != null)
+                    report("Kept the " + name + " already there (not KMRP's).");
+                return;
+            }
+            WriteOwned(folder, name, data, records);
         }
 
         /// <summary>WriteOwned for an embedded resource, streamed into the file rather than
