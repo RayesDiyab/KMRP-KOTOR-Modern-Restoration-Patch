@@ -47,6 +47,7 @@
 #include "K1RuntimeEngine.h"
 #include "K1RuntimeLayout.h"
 #include "KmrpOptions.h"
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <map>
@@ -80,6 +81,7 @@ struct Choice {
     const char* (*name)(int value);
     int (*shownFor)();                 // the value in force for the saved choice
     void (*choose)(int value);         // keeps a new one
+    int (*saved)();                    // the choice kept (may differ from shownFor: On where On cannot be)
     bool (*visible)();                 // the row can be shown at all (with EAX on)
     int byDefault;
 };
@@ -118,9 +120,9 @@ int HrtfShown()
 bool HrtfVisible() { return KmrpMilesHrtfCapabilityK1() != kmrp_hrtf::kHidden; }
 
 const Choice kReverb = {"Environmental Reverb", &ReverbOffered, &ReverbName, &ReverbShown, &ReverbChoose,
-                        &KmrpMilesEaxUsableK1, kKmrp};
+                        &ReverbShown, &KmrpMilesEaxUsableK1, kKmrp};
 const Choice kHrtf = {"Headphones 3D: Not available", &HrtfOffered, &HrtfName, &HrtfShown, &KmrpMilesHrtfChooseK1,
-                      &HrtfVisible, kmrp_hrtf::kAuto};
+                      &KmrpMilesHrtfSavedK1, &HrtfVisible, kmrp_hrtf::kAuto};
 
 // ---- The game's screen ----------------------------------------------------------------------
 
@@ -139,8 +141,9 @@ struct Row {
     void* value = nullptr;
     void* lower = nullptr;
     void* raise = nullptr;
-    int initial = 0;     // the value shown when the screen took it: OK keeps only a change from it
+    int initial = 0;     // the value shown when the screen took it
     int pending = 0;
+    bool touched = false;   // stepped or Default pressed: OK keeps the value if the row is shown
     int shown = -1;      // what is drawn: value, enabled, visible (-1: not yet)
     int enabled = -1;
     int visible = -1;
@@ -152,7 +155,7 @@ struct Panel {
     void* below = nullptr;      // what was under EAX
     void* described = nullptr;
     long describedVersion = -1;
-    long version = -1;          // KmrpMilesHrtfVersionK1 the rows were checked against
+    long version = -1;          // the HRTF and Reverb choice versions the rows were checked against
     int eaxShown = -1;          // "EAX: On" (1) or "EAX: Off" (0) drawn
     bool eaxOwned = false;      // KMRP's handlers on the EAX arrows
     bool fresh = true;          // the screen opened: the rows take the saved choices again
@@ -205,6 +208,17 @@ void Shown(void* control, bool shown)
     flags = shown ? (flags | 2u) : (flags & ~2u);
 }
 KmrpRect Below(const KmrpRect& r, int by) { return {r.left, r.top + by, r.width, r.height}; }
+// The value's box between the two arrows. The game's BTN_EAX reaches under its arrows, which
+// "EAX: On" never meets; "Environmental Reverb: Standard" does at small sizes (seen at 800x600 on
+// 2026-12-07: the text ran into the left arrow). Between the arrows, KMRP's text fitting
+// (K1TextLayout.cpp) keeps the words inside the box, smaller where they do not fit.
+KmrpRect Between(const KmrpRect& value, const KmrpRect& lower, const KmrpRect& raise)
+{
+    const int left = std::max(value.left, lower.left + lower.width);
+    const int right = std::min(value.left + value.width, raise.left);
+    if (right - left < value.width / 2) return value;   // arrows not beside the value: as the game has it
+    return {left, value.top, right - left, value.height};
+}
 void Place(void* control, const KmrpRect& rect)
 {
     if (std::memcmp(&At<KmrpRect>(control, 4), &rect, sizeof rect)) KmrpSetExtent(control, rect);
@@ -264,7 +278,7 @@ void __fastcall EaxOn(void* panel, void*, void* control)
     if (control && !At<int>(control, 0x4C)) return;
     const int best = BestEax();
     if (best <= 0 || At<int>(panel, kEaxLevel) == best) return;
-    KmrpMilesHrtfProbeK1();   // KMRP's sound not open yet: what the output can do, for the row
+    if (!KmrpMilesEaxReadyK1()) KmrpMilesHrtfProbeK1();   // KMRP's sound not open: what the output can do, for the row
     SetEax(panel, best);
 }
 
@@ -275,11 +289,15 @@ void __fastcall Default(void* panel, void*, void* control)
     if (control && !At<int>(control, 0x4C)) return;
     const auto found = g_panels.find(panel);
     if (found == g_panels.end()) return;
+    // The game's Default turns EAX on: with KMRP's sound not open yet, what the output can do,
+    // so Headphones 3D is shown and offers Auto (UI-1; EaxOn does the same).
+    if (At<int>(panel, kEaxLevel) > 0 && !KmrpMilesEaxReadyK1()) KmrpMilesHrtfProbeK1();
     for (Row& row : found->second.rows) {
         if (!row.kind) continue;
         int values[kmrp_hrtf::kModes];
         const int n = row.kind->offered(values);
-        for (int i = 0; i < n; ++i) if (values[i] == row.kind->byDefault) row.pending = row.kind->byDefault;
+        for (int i = 0; i < n; ++i)
+            if (values[i] == row.kind->byDefault) { row.pending = row.kind->byDefault; row.touched = true; }
     }
     EaxText(panel, found->second);
 }
@@ -316,12 +334,14 @@ void TakeSaved(Panel& s)
     for (Row& row : s.rows) {
         if (!row.kind) continue;
         row.initial = row.pending = row.kind->shownFor();
+        row.touched = false;
         row.shown = -1;
     }
 }
 
-// The output's capability changed while the screen is open: an untouched row shows the value in
-// force again, a touched one keeps its value if it is still offered (else the one in force).
+// The output's capability or the Reverb choice (F8) changed while the screen is open: an untouched
+// row shows the value in force again, a touched one keeps its value if it is still offered (else
+// the one in force).
 void Recheck(Panel& s)
 {
     for (Row& row : s.rows) {
@@ -331,7 +351,10 @@ void Recheck(Panel& s)
         bool offered = false;
         for (int i = 0; i < n; ++i) offered = offered || values[i] == row.pending;
         const int inForce = row.kind->shownFor();
-        if (row.pending == row.initial || !offered) row.pending = inForce;
+        // A choice the output no longer offers is not the player's any more: untouched, so OK
+        // does not save the value in force over the one saved (second audit of 1.6.1).
+        if (!offered) row.touched = false;
+        if (!row.touched) row.pending = inForce;
         row.initial = inForce;
         row.shown = -1;
     }
@@ -352,6 +375,7 @@ void Step(void* panel, void* control, int by)
         const int next = at < 0 ? 0 : at + by;
         if (next < 0 || next >= n || next == at) return;
         row.pending = values[next];
+        row.touched = true;
         PlayGuiSound(panel);
         return;
     }
@@ -360,14 +384,17 @@ void __fastcall StepDown(void* panel, void*, void* control) { Step(panel, contro
 void __fastcall StepUp(void* panel, void*, void* control) { Step(panel, control, 1); }
 
 // OK and Back (0x28) and the pad's B (0x2E) keep a changed choice unless Cancel set its flag.
-// The rows' choices go first: OK may reopen the 3D sound, which then opens with them.
+// The rows' choices go first: OK may reopen the 3D sound, which then opens with them. A row kept
+// is one shown (a row hidden by EAX Off keeps what was saved, UI-2) and touched, whose value is
+// not the one saved: a deliberate Auto is kept where On was saved and cannot be had (UI-3).
 void __fastcall Input(void* panel, void*, int event, int down)
 {
     const bool closing = down && (event == 0x28 || event == 0x2E);
     const auto found = closing ? g_panels.find(panel) : g_panels.end();
     if (found != g_panels.end() && !At<int>(panel, kDiscard)) {
         for (Row& row : found->second.rows)
-            if (row.kind && row.pending != row.initial) row.kind->choose(row.pending);
+            if (row.kind && row.touched && Visible(panel, row) && row.pending != row.kind->saved())
+                row.kind->choose(row.pending);
     }
     EngineFn<void(__thiscall*)(void*, int, int)>(kGameInput)(panel, event, down);
     if (found == g_panels.end()) return;
@@ -393,6 +420,23 @@ void Navigation(void* c, void* up, void* down)
 {
     At<void*>(c, 0x5C) = up;
     At<void*>(c, 0x64) = down;
+}
+
+// A copy's left (+0x60) and right (+0x68) as its original's, within its own row: a link to the
+// EAX value or an EAX arrow becomes the row's own (the copies had the originals' links, so a key
+// could take the focus from a row onto EAX, UI-7).
+void Sideways(void* panel, const Row& row)
+{
+    char* const p = static_cast<char*>(panel);
+    const struct { void* original; void* copy; } pairs[] = {
+        {p + kEax, row.value}, {p + kEaxLeft, row.lower}, {p + kEaxRight, row.raise}};
+    for (const auto& pair : pairs) {
+        for (const unsigned link : {0x60u, 0x68u}) {
+            void* to = At<void*>(pair.original, link);
+            for (const auto& other : pairs) if (to == other.original) to = other.copy;
+            At<void*>(pair.copy, link) = to;
+        }
+    }
 }
 
 void Build(void* panel, Panel& s)
@@ -454,7 +498,7 @@ void Layout(void* panel, Panel& s)
     for (Row& row : s.rows) {
         if (row.visible != 1) continue;
         const int by = pitch * (n + 1);
-        Place(row.value, Below(eax, by));
+        Place(row.value, Below(Between(eax, At<KmrpRect>(p + kEaxLeft, 4), At<KmrpRect>(p + kEaxRight, 4)), by));
         Place(row.lower, Below(At<KmrpRect>(p + kEaxLeft, 4), by));
         Place(row.raise, Below(At<KmrpRect>(p + kEaxRight, 4), by));
         shown[n++] = &row;
@@ -466,6 +510,7 @@ void Layout(void* panel, Panel& s)
         Navigation(row.value, up ? up->value : p + kEax, down ? down->value : s.below);
         Navigation(row.lower, up ? up->lower : p + kEaxLeft, down ? down->lower : s.below);
         Navigation(row.raise, up ? up->raise : p + kEaxRight, down ? down->raise : s.below);
+        Sideways(panel, row);
     }
     void* const last = n ? shown[n - 1]->value : p + kEax;
     At<void*>(p + kEax, 0x64) = n ? shown[0]->value : s.below;
@@ -587,7 +632,8 @@ void KmrpSoundOptionsFrameK1(void*)
             if (At<int>(panel, kEaxLevel) > 0 && !KmrpMilesEaxReadyK1()) KmrpMilesHrtfProbeK1();
             TakeSaved(s);
         }
-        const long version = KmrpMilesHrtfVersionK1();
+        // Both counters only move up: their sum moves whenever either does.
+        const long version = KmrpMilesHrtfVersionK1() + KmrpRoomReverbChoiceVersionK1();
         if (version != s.version) {
             if (s.version != -1) Recheck(s);
             s.version = version;

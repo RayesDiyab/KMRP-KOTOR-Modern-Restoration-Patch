@@ -59,7 +59,8 @@ Design and build documentation. Engine analysis lives one level over, in
 | --- | --- |
 | [mod-build-compatibility.md](mod-build-compatibility.md) | Accepted executables, K1CP, K1R and KOTORganizer, KOTOR Patch Manager's hash boundary, and measured limits for other executable patchers. |
 | [kpm-compatibility.md](kpm-compatibility.md) | **For players with KOTOR Patch Manager:** every patch in KPM's catalog beside KMRP: built in, leave off, conflicts, or no shared bytes, each measured (`tools/kpm_compat_matrix.py`), and what was played. |
-| [eax-openal-soft.md](eax-openal-soft.md) | **Plan, not built (issue 117):** how the game decides its EAX level, why DSOAL breaks, and the plan to give the game EAX room reverb through OpenAL Soft with no `dsound.dll`. |
+| [eax-openal-soft.md](eax-openal-soft.md) | **Built, issue 117:** how the game decides its EAX level, why DSOAL breaks, and how KMRP gives the game EAX room reverb through OpenAL Soft with no `dsound.dll`: KMRP Reverb, Headphones 3D and the Advanced Sound rows. |
+| [audio-audit-1.6.1.md](audio-audit-1.6.1.md) | The 1.6.1 audit of that sound code: every finding with its evidence and severity, what was fixed, what was kept and why, and what was not heard or not tested. |
 | [third-party-driver-compat.md](third-party-driver-compat.md) | **K1 Modern Driver Compatibility**, bundled with Synchro's permission: what it fixes on each vendor, every byte it writes, and the check that none of its eight sites collides with KMRP's. |
 | [mod-file-inventory.md](mod-file-inventory.md) | How each kind of a mod's file is merged with KMRP's. |
 | [linux-appimage-installer.md](linux-appimage-installer.md) | The native Linux installer. |

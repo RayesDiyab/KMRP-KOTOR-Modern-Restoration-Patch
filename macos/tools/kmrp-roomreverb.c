@@ -16,22 +16,29 @@
  *   floor    the walkmesh's (.wok) walkable faces, in world coordinates already: their area,
  *            the area-weighted median height of their centres, and the box across them,
  *            widened by 1.5 m (a room whose walls stand outside its walkable floor)
- *   ceiling  the model's (.mdl) drawn faces inside that box that face down (normal z below
- *            -0.5) and lie more than 1.5 m above the floor: the area-weighted median height,
- *            and how much of the floor they cover. None, or a cover under a quarter: the room
- *            is open, and keeps the game's reverb
+ *   ceiling  over each point of the walkable floor (each walkable face cut into pieces of
+ *            about 1 m2, a point at each piece's centre), the first of the model's (.mdl) drawn
+ *            faces that face down (normal z below -0.5) and lie more than 1.5 m above it: the
+ *            height, the area-weighted median of those heights over the floor, and the cover,
+ *            the share of the floor that has one. A cover under a quarter: the room is
+ *            open, and keeps the game's reverb. Until 2026-12-07 the ceiling was the median of
+ *            every face down in the box, so an outer shell or a storey above could win (the
+ *            Star Forge's m45aa_04a measured 77.8 m high; docs/audio-audit-1.6.1.md, RM-2)
  *   surface  the drawn faces inside the box, from 1 m under the floor to 1 m over the ceiling
  *            (a ship's hull or a skybox outside the room is left out), and never less than a
  *            box of the same floor and height has: 2F + 4 sqrt(F) h
- *   volume   floor area times height
+ *   volume   each point of the floor's area times its own height, the median height for floor
+ *            with no ceiling over it
  *   openings the walkmesh's perimeter edges that lead into another room of the layout (their
  *            transition is not -1), times the room's height up to 3 m, a doorway's: sound that
  *            leaves through them does not come back, so they absorb all of it (alpha 1)
  *   doorways the same edges, each straight run into one room kept with that room's index, for
  *            the blend at doorways (kmrp-doorway-blend.h; docs/eax-openal-soft.md, section 9.4)
- * The model's faces are placed by adding each node's position to its parent's, rotations
- * ignored: a room model's nodes are not rotated (measured on the Dantooine Enclave and the
- * Ebon Hawk, 2026-12-07, against the faces' own sums).
+ * The model's faces are placed through its nodes: each node's position turned by its parent's
+ * rotation and added to the parent's place, and each node's orientation (a quaternion, w x y z)
+ * applied after its parent's. 28,477 of the 72,204 nodes of the game's room models are turned
+ * (in 631 of 1,219 models); until 2026-12-07 rotations were ignored, and 68 placements measured
+ * open that are closed (docs/audio-audit-1.6.1.md, RM-1).
  *
  * Materials (the maintainer, 2026-12-07: "we should also account for different materials").
  * The models' own per-face material field is not one (a skybox's faces count 1 to 6 in
@@ -50,8 +57,8 @@
  * absorption is its area times its material's; the room's is the sum, the openings' added.
  *
  * MDL, as far as this reads it (after the 12-byte file header): the geometry header's root
- * node at +0x28; a node's flags (u16) at +0, position at +0x10, children (offset, count) at
- * +0x2C; a mesh node (flag 0x20, not the walkmesh's copy 0x200) has its mesh header at +0x50:
+ * node at +0x28; a node's flags (u16) at +0, position at +0x10, orientation (w x y z) at +0x1C,
+ * children (offset, count) at +0x2C; a mesh node (flag 0x20, not the walkmesh's copy 0x200) has its mesh header at +0x50:
  * faces (offset, count) at +0x08, its first texture's name (32 bytes) at +0x58, the vertex
  * count (u16) at +0x130, the render flag (byte) at +0x139, the vertices' offset at +0x148. A
  * face is 32 bytes: its normal at +0, its three vertex indices (u16) at +26. BWM: "BWM V1.0",
@@ -121,8 +128,8 @@ static int texture_material(const char *texture) {
     if (has(t, "carpet") || has(t, "rug")) return M_CARPET;
     if (has(t, "cloth") || has(t, "fabric") || has(t, "tent") || has(t, "tarp") || has(t, "sail") ||
         has(t, "banner") || has(t, "flag") || has(t, "curtain") || has(t, "drape") || has(t, "hide") ||
-        has(t, "bed") || has(t, "cushion") || has(t, "pillow"))
-        return M_FABRIC;
+        (has(t, "bed") && !has(t, "riverbed")) || has(t, "cushion") || has(t, "pillow"))
+        return M_FABRIC;   /* "riverbed" is rock (LDA_riverbed01; docs/audio-audit-1.6.1.md, RM-4) */
     if (has(t, "grass") || has(t, "grss")) return M_GRASS;
     if (has(t, "leaf") || has(t, "leaves")) return M_LEAVES;
     if (has(t, "plant") || has(t, "palm") || has(t, "ivy") || has(t, "shrub") || has(t, "tree") ||
@@ -209,6 +216,67 @@ static Buffer game_resource(const char *game, const Buffer *key, const char *key
 }
 
 typedef struct { float z, weight; } Weighted;
+/* A walkable face of the floor: its centre and its area. */
+typedef struct { float x, y, z, area; } FloorPoint;
+typedef struct { FloorPoint *p; size_t n, cap; } FloorPoints;
+static int add_point(FloorPoints *ps, FloorPoint p) {
+    if (ps->n == ps->cap) {
+        size_t cap = ps->cap ? ps->cap * 2 : 1024;
+        FloorPoint *grown = (FloorPoint *)realloc(ps->p, cap * sizeof *grown);
+        if (!grown) return 0;
+        ps->p = grown;
+        ps->cap = cap;
+    }
+    ps->p[ps->n++] = p;
+    return 1;
+}
+/* The triangle P cut into N x N equal pieces (N from its area, about 1 m2 each, at most 64), a
+ * point at each piece's centre carrying the piece's area. A walkmesh's faces run from a few
+ * square centimetres to over 50 m2 (m03aa_02a: two faces of 50 m2, whose two centres missed its
+ * ceiling). */
+static int floor_points(const float P[3][3], double area, FloorPoints *out) {
+    int n = (int)ceil(sqrt(area));
+    if (n < 1) n = 1;
+    if (n > 64) n = 64;
+    const float piece = (float)(area / ((double)n * n));
+    for (int i = 0; i < n; i++)
+        for (int j = 0; j < n - i; j++) {
+            /* the piece pointing up at (i, j), and the one pointing down beside it */
+            for (int k = 0; k < 2; k++) {
+                if (k == 1 && j == n - i - 1) break;
+                const float u = k == 0 ? (i + 1.0f / 3) / n : (i + 2.0f / 3) / n;
+                const float v = k == 0 ? (j + 1.0f / 3) / n : (j + 2.0f / 3) / n;
+                const float w = 1 - u - v;
+                FloorPoint fp;
+                fp.x = w * P[0][0] + u * P[1][0] + v * P[2][0];
+                fp.y = w * P[0][1] + u * P[1][1] + v * P[2][1];
+                fp.z = w * P[0][2] + u * P[1][2] + v * P[2][2];
+                fp.area = piece;
+                if (!add_point(out, fp)) return 0;
+            }
+        }
+    return 1;
+}
+
+/* The grid cell of the position AT cells from the grid's start, held to 0 .. N - 1 before it is
+ * made whole (a mod's huge or NaN coordinate would make the cast undefined). */
+static int cell_index(double at, int n) {
+    const double cell = floor(at);
+    if (!(cell > 0)) return 0;
+    if (cell >= n - 1) return n - 1;
+    return (int)cell;
+}
+
+/* Whether (X, Y) lies inside the triangle F seen from above (its edges included). */
+static int over(const float corner[3][2], float x, float y) {
+    double s[3];
+    for (int j = 0; j < 3; j++) {
+        const float *a = corner[j], *b = corner[(j + 1) % 3];
+        s[j] = ((double)b[0] - a[0]) * ((double)y - a[1]) - ((double)b[1] - a[1]) * ((double)x - a[0]);
+    }
+    const double e = 1e-9;
+    return (s[0] >= -e && s[1] >= -e && s[2] >= -e) || (s[0] <= e && s[1] <= e && s[2] <= e);
+}
 static int by_z(const void *a, const void *b) {
     const float x = ((const Weighted *)a)->z, y = ((const Weighted *)b)->z;
     return (x > y) - (x < y);
@@ -231,9 +299,10 @@ static double triangle(const float *a, const float *b, const float *c) {
 }
 static void get3(const uint8_t *p, float *out) { memcpy(out, p, 12); }
 
-/* One drawn face of a model: its centre (placed), the z of its normal, its area and the
- * material its texture's name says (-1 none). */
-typedef struct { float x, y, z, nz, area; signed char material; } Face;
+/* One drawn face of a model: its centre (placed), the z of its normal, its area, the material
+ * its texture's name says (-1 none), and its corners seen from above (placed x, y), for what
+ * lies over a point of the floor. */
+typedef struct { float x, y, z, nz, area; signed char material; float corner[3][2]; } Face;
 typedef struct { Face *f; size_t n, cap; } Faces;
 static int add_face(Faces *fs, Face f) {
     if (fs->n == fs->cap) {
@@ -247,29 +316,54 @@ static int add_face(Faces *fs, Face f) {
     return 1;
 }
 
+/* Quaternions, w x y z: A then B (O = A B), and V turned by Q. */
+static void quat_mul(const float *a, const float *b, float *o) {
+    o[0] = a[0] * b[0] - a[1] * b[1] - a[2] * b[2] - a[3] * b[3];
+    o[1] = a[0] * b[1] + a[1] * b[0] + a[2] * b[3] - a[3] * b[2];
+    o[2] = a[0] * b[2] - a[1] * b[3] + a[2] * b[0] + a[3] * b[1];
+    o[3] = a[0] * b[3] + a[1] * b[2] - a[2] * b[1] + a[3] * b[0];
+}
+static void quat_turn(const float *q, const float *v, float *o) {
+    const float p[4] = { 0, v[0], v[1], v[2] }, c[4] = { q[0], -q[1], -q[2], -q[3] };
+    float t[4], r[4];
+    quat_mul(q, p, t);
+    quat_mul(t, c, r);
+    o[0] = r[1]; o[1] = r[2]; o[2] = r[3];
+}
+
 /* Every drawn face of the model, placed at ORIGIN. 0 when the file is not a model this can read. */
 static int model_faces(const Buffer *file, const float origin[3], Faces *out) {
     if (!file->data || file->size < 12 + 0x30 || u32(file->data) != 0) return 0;
     const uint8_t *d = file->data + 12;
     const size_t size = file->size - 12;
-    typedef struct { uint32_t node; float at[3]; } Pending;
+    typedef struct { uint32_t node; float at[3]; float turn[4]; } Pending;
     Pending stack[512];
     int top = 0, seen = 0;
     stack[top].node = u32(d + 0x28);
     memcpy(stack[top].at, origin, sizeof stack[top].at);
+    stack[top].turn[0] = 1; stack[top].turn[1] = stack[top].turn[2] = stack[top].turn[3] = 0;
     top++;
     while (top > 0 && seen++ < 8192) {
         const Pending p = stack[--top];
         if ((uint64_t)p.node + 0x50 > size) continue;
         const unsigned flags = u16(d + p.node);
-        float position[3], here[3];
+        float position[3], here[3], own[4], turn[4], moved[3];
         get3(d + p.node + 0x10, position);
-        for (int k = 0; k < 3; k++) here[k] = p.at[k] + position[k];
+        memcpy(own, d + p.node + 0x1C, sizeof own);
+        {   /* a quaternion that is not about unit length (or not a number) counts as none */
+            const float n = sqrtf(own[0] * own[0] + own[1] * own[1] + own[2] * own[2] + own[3] * own[3]);
+            if (!(n > 0.5f && n < 1.5f)) { own[0] = 1; own[1] = own[2] = own[3] = 0; }
+            else for (int k = 0; k < 4; k++) own[k] /= n;
+        }
+        quat_turn(p.turn, position, moved);
+        for (int k = 0; k < 3; k++) here[k] = p.at[k] + moved[k];
+        quat_mul(p.turn, own, turn);
         if (!isfinite(here[0]) || !isfinite(here[1]) || !isfinite(here[2])) continue;
         const uint32_t kids = u32(d + p.node + 0x2C), count = u32(d + p.node + 0x30);
         for (uint32_t i = 0; i < count && i < 1024 && (uint64_t)kids + 4 * i + 4 <= size && top < 512; i++) {
             stack[top].node = u32(d + kids + 4 * i);
             memcpy(stack[top].at, here, sizeof here);
+            memcpy(stack[top].turn, turn, sizeof turn);
             top++;
         }
         if (!(flags & 0x20) || (flags & 0x200)) continue;
@@ -288,20 +382,27 @@ static int model_faces(const Buffer *file, const float origin[3], Faces *out) {
             const uint8_t *rec = d + faces + 32 * i;
             const unsigned a = u16(rec + 26), b = u16(rec + 28), c = u16(rec + 30);
             if (a >= nverts || b >= nverts || c >= nverts) continue;
-            float A[3], B[3], C[3], normal[3];
-            get3(d + verts + 12 * a, A);
-            get3(d + verts + 12 * b, B);
-            get3(d + verts + 12 * c, C);
+            float raw[3][3], P[3][3], normal[3], turned[3];
+            get3(d + verts + 12 * a, raw[0]);
+            get3(d + verts + 12 * b, raw[1]);
+            get3(d + verts + 12 * c, raw[2]);
             get3(rec, normal);
-            const double area = triangle(A, B, C);
+            for (int j = 0; j < 3; j++) {
+                quat_turn(turn, raw[j], P[j]);
+                for (int k = 0; k < 3; k++) P[j][k] += here[k];
+            }
+            quat_turn(turn, normal, turned);
+            const double area = triangle(P[0], P[1], P[2]);
             if (!isfinite(area) || area <= 0) continue;
             Face f;
-            f.x = here[0] + (A[0] + B[0] + C[0]) / 3;
-            f.y = here[1] + (A[1] + B[1] + C[1]) / 3;
-            f.z = here[2] + (A[2] + B[2] + C[2]) / 3;
-            f.nz = normal[2];
+            f.x = (P[0][0] + P[1][0] + P[2][0]) / 3;
+            f.y = (P[0][1] + P[1][1] + P[2][1]) / 3;
+            f.z = (P[0][2] + P[1][2] + P[2][2]) / 3;
+            if (!isfinite(f.x) || !isfinite(f.y) || !isfinite(f.z)) continue;
+            f.nz = turned[2];
             f.area = (float)area;
             f.material = (signed char)material;
+            for (int j = 0; j < 3; j++) { f.corner[j][0] = P[j][0]; f.corner[j][1] = P[j][1]; }
             if (!add_face(out, f)) return 0;
         }
     }
@@ -317,8 +418,11 @@ static int measure_room(const char *game, const Buffer *key, const char *key_pat
     Buffer mdl = game_resource(game, key, key_path, resref, TYPE_MDL, "mdl");
     int result = 1;
     Weighted *floor_z = NULL, *ceiling_z = NULL;
+    FloorPoints points = { NULL, 0, 0 };
+    size_t *downs = NULL, *cells = NULL, *starts = NULL, *fill = NULL;
     Faces faces = { NULL, 0, 0 };
     double by_material[M_COUNT] = { 0 }, doorways = 0;
+    size_t nfloor = 0;
     if (!wok.data || !mdl.data || wok.size < 136 || memcmp(wok.data, "BWM V1.0", 8) != 0) goto done;
     {
         const uint32_t nv = u32(wok.data + 72), vo = u32(wok.data + 76), nf = u32(wok.data + 80);
@@ -328,7 +432,7 @@ static int measure_room(const char *game, const Buffer *key, const char *key_pat
             goto done;
         floor_z = (Weighted *)malloc((nf ? nf : 1) * sizeof *floor_z);
         if (!floor_z) goto done;
-        size_t nfloor = 0;
+        nfloor = 0;
         double area = 0;
         float lo[2] = { 1e30f, 1e30f }, hi[2] = { -1e30f, -1e30f };
         for (uint32_t i = 0; i < nf; i++) {
@@ -349,6 +453,7 @@ static int measure_room(const char *game, const Buffer *key, const char *key_pat
             if (m > 0) by_material[m] += a;
             floor_z[nfloor].z = (P[0][2] + P[1][2] + P[2][2]) / 3;
             floor_z[nfloor].weight = (float)a;
+            if (!floor_points(P, a, &points)) goto done;
             nfloor++;
             for (int j = 0; j < 3; j++)
                 for (int k = 0; k < 2; k++) {
@@ -386,26 +491,96 @@ static int measure_room(const char *game, const Buffer *key, const char *key_pat
     }
     {
         if (!model_faces(&mdl, position, &faces)) goto done;
+        /* The faces that face down, over the room's box, once. */
         size_t ndown = 0;
-        double down = 0;
-        ceiling_z = (Weighted *)malloc((faces.n ? faces.n : 1) * sizeof *ceiling_z);
-        if (!ceiling_z) goto done;
+        downs = (size_t *)malloc((faces.n ? faces.n : 1) * sizeof *downs);
+        if (!downs) goto done;
         for (size_t i = 0; i < faces.n; i++) {
             const Face *f = &faces.f[i];
-            if (f->material == M_NONE) continue;
-            if (f->x < out->box[0] || f->x > out->box[1] || f->y < out->box[2] || f->y > out->box[3]) continue;
-            if (f->nz < -0.5f && f->z > out->floor_z + 1.5f) {
-                ceiling_z[ndown].z = f->z;
-                ceiling_z[ndown].weight = f->area;
-                ndown++;
-                down += f->area;
+            if (f->material == M_NONE || !(f->nz < -0.5f)) continue;
+            /* Any part over the box: a large ceiling face can have its centre outside it. */
+            float lo[2] = { f->corner[0][0], f->corner[0][1] }, hi[2] = { lo[0], lo[1] };
+            for (int j = 1; j < 3; j++)
+                for (int k = 0; k < 2; k++) {
+                    if (f->corner[j][k] < lo[k]) lo[k] = f->corner[j][k];
+                    if (f->corner[j][k] > hi[k]) hi[k] = f->corner[j][k];
+                }
+            if (hi[0] < out->box[0] || lo[0] > out->box[1] || hi[1] < out->box[2] || lo[1] > out->box[3]) continue;
+            downs[ndown++] = i;
+        }
+        /* The faces down put in a grid of 2 m cells over the box, each in every cell its corners'
+         * span touches, so a point looks in its own cell only. */
+        const float cell = 2.0f;
+        /* Sized in double and checked before any cast to int: a mod's walkmesh may be huge. */
+        const double spanx = ((double)out->box[1] - out->box[0]) / cell, spany = ((double)out->box[3] - out->box[2]) / cell;
+        if (!(spanx >= 0 && spany >= 0) || (spanx + 1) * (spany + 1) > 4e6) goto done;
+        const int cols = (int)spanx + 1, rows = (int)spany + 1;
+        starts = (size_t *)calloc((size_t)cols * rows + 1, sizeof *starts);
+        if (!starts) goto done;
+        size_t nlinks = 0;
+        for (int pass = 0; pass < 2; pass++) {
+            if (pass == 1) {
+                for (size_t c = 1; c <= (size_t)cols * rows; c++) starts[c] += starts[c - 1];
+                nlinks = starts[(size_t)cols * rows];
+                /* Faces times the cells each spans: at most 16 million links (128 MB on 64
+                 * bits), so the size below cannot overflow on 32 bits either. */
+                if (nlinks > 16000000u) goto done;
+                cells = (size_t *)malloc((nlinks ? nlinks : 1) * sizeof *cells);
+                fill = (size_t *)malloc(((size_t)cols * rows + 1) * sizeof *fill);
+                if (!cells || !fill) goto done;
+                memcpy(fill, starts, ((size_t)cols * rows + 1) * sizeof *fill);
+            }
+            for (size_t k = 0; k < ndown; k++) {
+                const Face *f = &faces.f[downs[k]];
+                float lo[2] = { f->corner[0][0], f->corner[0][1] }, hi[2] = { lo[0], lo[1] };
+                for (int j = 1; j < 3; j++)
+                    for (int q = 0; q < 2; q++) {
+                        if (f->corner[j][q] < lo[q]) lo[q] = f->corner[j][q];
+                        if (f->corner[j][q] > hi[q]) hi[q] = f->corner[j][q];
+                    }
+                /* Cells clamped to the grid while still floating point, then made whole. */
+                const int c0 = cell_index(((double)lo[0] - out->box[0]) / cell, cols);
+                const int c1 = cell_index(((double)hi[0] - out->box[0]) / cell, cols);
+                const int r0 = cell_index(((double)lo[1] - out->box[2]) / cell, rows);
+                const int r1 = cell_index(((double)hi[1] - out->box[2]) / cell, rows);
+                for (int r = r0; r <= r1; r++)
+                    for (int c = c0; c <= c1; c++) {
+                        const size_t at = (size_t)r * cols + c;
+                        if (pass == 0) starts[at + 1]++;
+                        else cells[fill[at]++] = downs[k];
+                    }
+            }
+        }
+        /* Each point of the floor's ceiling: the lowest face down over it, 1.5 m up or more. */
+        size_t nceiling = 0;
+        double covered = 0, under = 0;   /* m2 of floor with a ceiling, m3 under it */
+        ceiling_z = (Weighted *)malloc((points.n ? points.n : 1) * sizeof *ceiling_z);
+        if (!ceiling_z) goto done;
+        for (size_t p = 0; p < points.n; p++) {
+            const FloorPoint *fp = &points.p[p];
+            float lowest = 1e30f;
+            const double fx = floor(((double)fp->x - out->box[0]) / cell), fy = floor(((double)fp->y - out->box[2]) / cell);
+            if (!(fx >= 0 && fx < cols && fy >= 0 && fy < rows)) continue;
+            const int c = (int)fx, r = (int)fy;
+            const size_t at = (size_t)r * cols + c;
+            for (size_t l = starts[at]; l < starts[at + 1]; l++) {
+                const Face *f = &faces.f[cells[l]];
+                if (!(f->z > fp->z + 1.5f) || f->z >= lowest) continue;
+                if (over(f->corner, fp->x, fp->y)) lowest = f->z;
+            }
+            if (lowest < 1e30f) {
+                ceiling_z[nceiling].z = lowest - fp->z;
+                ceiling_z[nceiling].weight = fp->area;
+                nceiling++;
+                covered += fp->area;
+                under += (double)fp->area * (lowest - fp->z);
             }
         }
         result = 0;
-        out->cover = (float)(down / out->floor_area);
-        if (!ndown || out->cover < 0.25f) goto done;   /* open: measured, and left to the game */
-        out->ceiling = weighted_median(ceiling_z, ndown);
-        const float height = out->ceiling - out->floor_z;
+        out->cover = (float)(covered / out->floor_area);
+        if (!nceiling || out->cover < 0.25f) goto done;   /* open: measured, and left to the game */
+        const float height = weighted_median(ceiling_z, nceiling);
+        out->ceiling = out->floor_z + height;
         double surface = 0, absorption = 0;
         for (size_t i = 0; i < faces.n; i++) {
             const Face *f = &faces.f[i];
@@ -422,7 +597,10 @@ static int measure_room(const char *game, const Buffer *key, const char *key_pat
             surface = box;
         }
         out->height = height;
-        out->volume = out->floor_area * height;
+        /* Each point's own height: a hall with a shaft over part of it is not as tall all over as
+         * its median (the Star Forge's m45aa_01a: under 10 m over 44% of its floor, 40 m and more
+         * over the rest). Floor with no ceiling over it counts the median. */
+        out->volume = (float)(under + (out->floor_area - covered) * height);
         out->surface = (float)surface;
         out->absorption = (float)absorption;
         out->openings = (float)(doorways * (height < 3.0f ? height : 3.0f));
@@ -431,6 +609,11 @@ static int measure_room(const char *game, const Buffer *key, const char *key_pat
 done:
     free(floor_z);
     free(ceiling_z);
+    free(points.p);
+    free(downs);
+    free(cells);
+    free(starts);
+    free(fill);
     free(faces.f);
     free(wok.data);
     free(mdl.data);

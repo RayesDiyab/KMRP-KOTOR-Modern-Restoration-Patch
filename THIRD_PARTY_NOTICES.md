@@ -611,7 +611,7 @@ freely, subject to the following restrictions:
 
 ## OpenAL Soft
 
-Since 1.6.1 the Windows installer ships unmodified **OpenAL Soft 1.25.2, Win32**
+Since 1.6.1 the Windows and Linux installers ship unmodified **OpenAL Soft 1.25.2, Win32**
 (`bin/Win32/soft_oal.dll`) from the
 [official release](https://github.com/kcat/openal-soft/releases/tag/1.25.2)
 (`openal-soft-1.25.2-bin.zip`, SHA-256
@@ -626,7 +626,8 @@ and checks its hash (`tools/prepare_openal.ps1`).
 OpenAL Soft is free software under the **GNU Library General Public License,
 version 2**. Its source for this release is at the upstream
 [1.25.2 tag](https://github.com/kcat/openal-soft/tree/1.25.2). The licence text is
-installed with the library. The library contains a modified PFFFT, copyright (c)
+installed with the library, under a header naming the file it covers, its build and that
+source. The library contains a modified PFFFT, copyright (c)
 2023 Christopher Robinson, (c) 2013 Julien Pommier and (c) 2004 the University
 Corporation for Atmospheric Research, under a BSD-style licence whose full text,
 conditions and disclaimer follow the LGPL in the same installed licence file.

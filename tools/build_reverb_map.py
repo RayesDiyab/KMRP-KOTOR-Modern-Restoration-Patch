@@ -6,7 +6,8 @@ tools/reverb_map_main.c),
 from the game's own files alone: Override is never read, so a mod's rooms are measured in the
 game instead. The module reads the map directly (docs/eax-openal-soft.md, section 9).
 
-The header records the SHA-256 of kmrp-roomreverb.c and of this script;
+The header records the SHA-256 of kmrp-roomreverb.c, of this script and of KmrpRoomShape's
+definition in kmrp-embedded.h (the rows fill it by position);
 testing/regression/Test-ReverbMap.py fails when either changed since. Run it again then.
 chitin.key is the same in every 1.03 release (Steam and GOG).
 
@@ -14,6 +15,7 @@ usage: python tools/build_reverb_map.py GAME_FOLDER
 """
 import hashlib
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -27,6 +29,19 @@ WORK = ROOT / "build" / "reverb-map"
 
 def stamp(path):
     return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
+EMBEDDED = ROOT / "macos" / "tools" / "kmrp-embedded.h"
+SHAPE = re.compile(r"typedef struct \{[^{}]*?\} KmrpRoomShape;", re.S)
+
+
+def shape_stamp():
+    """The map's rows fill KmrpRoomShape by position: its definition's text, stamped, so a change
+    to its fields makes the map stale (docs/audio-audit-1.6.1.md, missing tests)."""
+    found = SHAPE.search(EMBEDDED.read_text(encoding="utf-8").replace("\r\n", "\n"))
+    if not found:
+        sys.exit("no KmrpRoomShape in kmrp-embedded.h")
+    return hashlib.sha256(found.group(0).encode("utf-8")).hexdigest()
 
 
 def c_float(text):
@@ -88,6 +103,7 @@ def main():
         "",
         f'#define KMRP_REVERB_MAP_SOURCE "{stamp(SOURCE)}"',
         f'#define KMRP_REVERB_MAP_MAKER "{stamp(pathlib.Path(__file__))}"',
+        f'#define KMRP_REVERB_MAP_SHAPE "{shape_stamp()}"',
         f"#define KMRP_REVERB_MAP_ROOMS {len(rooms)}",
         f"#define KMRP_REVERB_MAP_MODELS {len(models)}",
         f"#define KMRP_REVERB_MAP_DOORWAYS {len(doorways)}",

@@ -12,7 +12,9 @@ if (-not (Test-Path -LiteralPath $archive)) {
     Invoke-WebRequest 'https://github.com/kcat/openal-soft/releases/download/1.25.2/openal-soft-1.25.2-bin.zip' -OutFile $archive
 }
 if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $expected) {
-    throw 'OpenAL Soft archive hash mismatch; refusing this dependency.'
+    # Deleted, so the next build downloads it again rather than failing on it for good (IN-4).
+    Remove-Item -LiteralPath $archive -Force
+    throw 'OpenAL Soft archive hash mismatch; refusing this dependency (the download was deleted).'
 }
 Expand-Archive -LiteralPath $archive -DestinationPath $deps -Force
 $package = Join-Path $deps 'openal-soft-1.25.2-bin'
@@ -22,8 +24,19 @@ $pe = [BitConverter]::ToInt32($bytes, 0x3c)
 if ([BitConverter]::ToUInt16($bytes, $pe + 4) -ne 0x14c) { throw 'OpenAL Soft must be x86.' }
 Copy-Item -LiteralPath $dll -Destination (Join-Path $deps 'kmrp-openal.dll')
 # The DLL holds a modified PFFFT whose licence must travel with binaries, so the
-# installed licence file is OpenAL Soft's COPYING followed by LICENSE-pffft.
-$licence = (Get-Content -Raw -LiteralPath (Join-Path $package 'COPYING')) + "`r`n`r`n" +
+# installed licence file is OpenAL Soft's COPYING followed by LICENSE-pffft, under a
+# header that says what it covers and where its source is (IN-1).
+$header = @'
+This file is the licence of soft_oal.dll in this folder: OpenAL Soft 1.25.2, Win32,
+the unmodified official build (openal-soft-1.25.2-bin.zip, SHA-256
+67A0C4B800BD860C93C04F38CAF8CBE4875F9C84700AC430EFC451F70E265434), shipped with
+KMRP. OpenAL Soft is free software under the GNU Library General Public License,
+version 2, which follows. Its source for this build:
+https://github.com/kcat/openal-soft/releases/tag/1.25.2
+The library contains a modified PFFFT, whose BSD-style licence follows the LGPL.
+
+'@
+$licence = $header + (Get-Content -Raw -LiteralPath (Join-Path $package 'COPYING')) + "`r`n`r`n" +
     (Get-Content -Raw -LiteralPath (Join-Path $package 'LICENSE-pffft'))
 [IO.File]::WriteAllText((Join-Path $deps 'kmrp-openal-LICENSE.txt'), $licence)
 Write-Host 'Verified OpenAL Soft 1.25.2 x86.'

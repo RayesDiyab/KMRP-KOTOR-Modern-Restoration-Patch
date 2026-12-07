@@ -63,6 +63,11 @@ inline bool IsReadableK1(const void* p, std::size_t size)
     if (!LooksLikePointerK1(p) || size == 0) {
         return false;
     }
+    // A range past the top of the address space is not readable (IsBadReadPtr said so too);
+    // without this, END wraps below P and the loop below would not run at all.
+    if (size > UINTPTR_MAX - reinterpret_cast<std::uintptr_t>(p)) {
+        return false;
+    }
     constexpr DWORD readable = PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY |
         PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY;
     const std::uint8_t* at = static_cast<const std::uint8_t*>(p);

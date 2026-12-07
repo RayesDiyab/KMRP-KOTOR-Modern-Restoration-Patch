@@ -159,7 +159,7 @@ The 26 (measured): `AIL_3D_room_type`, `AIL_3D_sample_offset`, `AIL_3D_sample_st
   `EAXSet(DSPROPSETID_EAX30_ListenerProperties, DSPROPERTY_EAXLISTENER_ALLPARAMETERS)`, which
   also sends the three misnamed values right.
 - Obstruction goes to the source's EAX obstruction; the effects level to its room send.
-- The player gets one file, a 32-bit `soft_oal.dll` (about 1.5 MB), in `KMRP\`, loaded by
+- The player gets one file, a 32-bit `soft_oal.dll` (4,071,950 bytes in 1.25.2), in `KMRP\`, loaded by
   full path. Nothing in the game folder, `miles\` or `Override`.
 - **Size (inferred):** 1,500 to 2,500 lines of C++. Wrong scales make sounds too loud or too
   quiet; they do not crash. To be measured, not guessed: Miles's falloff with rolloff 1.0,
@@ -372,10 +372,15 @@ and this row, renamed Environmental Reverb, is hidden while EAX is off (section 
 - **The room's shape (measured).** From `Override` or `chitin.key` (KMRP's own reader,
   `kmrp-keyed.h`; the engine's raw reader is not used: it frees the copy it reads,
   `ServiceFromEncapsulatedRaw`). The floor is the walkmesh's walkable faces
-  (`surfacemat.2da`'s Walk column), the ceiling the model's downward faces more than 1.5 m
-  above it inside the floor's box, the surface the model's faces between the two (never less
-  than a box's), the volume floor times height. A ceiling over less than a quarter of the
-  floor makes the room open, and the game's reverb stays. Rooms without a walkmesh
+  (`surfacemat.2da`'s Walk column), cut into pieces of about 1 m2; the ceiling over each
+  piece the lowest of the model's downward faces more than 1.5 m above it (faces put in a
+  grid of 2 m cells first), the height the area-weighted median of those, the surface the
+  model's faces between floor and ceiling (never less than a box's), the volume the air over
+  each piece of floor. The model's nodes are turned by their orientation (a quaternion at
+  `+0x1C`) as well as moved. A ceiling over less than a quarter of the floor makes the room
+  open, and the game's reverb stays. Until the 1.6.1 audit the nodes were not turned and the
+  ceiling was the median of every downward face above the floor, so outer shells and upper
+  storeys counted (`audio-audit-1.6.1.md`, RM-1 and RM-2). Rooms without a walkmesh
   (decoration models) are skipped.
 - **Materials (measured, 2026-12-07).** The models' own per-face material field is not a
   material (a skybox's faces count 1 to 6 in order); the walkmesh's is, and over the game's
@@ -388,7 +393,7 @@ and this row, renamed Environmental Reverb, is hidden while EAX is off (section 
   coefficients (the mean of 500 Hz and 1 kHz from the usual published tables, rounded):
   metal 0.07, stone 0.03, rock 0.05, wood 0.10, carpet 0.30, cloth 0.50, glass 0.10, water
   0.01, grass and leaves 0.30, earth and mud 0.20, sand 0.30, snow 0.60, plants 0.40, a body
-  0.40. Of the 718 closed rooms, 512 have metal walls, 124 stone, 65 rock and 17 wood.
+  0.40. Of the 693 closed rooms, 535 have metal walls, 116 stone, 36 rock and 6 wood.
 - **Doorways (measured).** The walkmesh's perimeter edges with a transition lead into the
   layout's other rooms (the Enclave's are 6.5 m wide); their length times the room's height,
   at most 3 m, absorbs all the sound that leaves through it (alpha 1). Doors are taken as
@@ -396,19 +401,22 @@ and this row, renamed Environmental Reverb, is hidden while EAX is off (section 
 - **The map (measured, read directly).** `tools/build_reverb_map.py` builds the measuring
   code itself with a small main (`tools/reverb_map_main.c`) and runs it over every room of
   every layout in `chitin.key` and every model `placeables.2da` names, from those files alone
-  (never the maker's `Override`), into `macos/tools/kmrp-reverb-map.h`: 969 rooms (718
-  closed) and 215 models, about 2 s. The module reads a room from the map when the player's
+  (never the maker's `Override`), into `macos/tools/kmrp-reverb-map.h`: 969 rooms (693
+  closed) and 215 models, about 3 s. The module reads a room from the map when the player's
   `Override` has no `.wok` or `.mdl` of that name; otherwise, or for a room the map lacks (a
   mod's), it measures the room once on a worker thread. `Test-ReverbMap.py` (CI) fails when
-  the measuring code or the maker changed since the map was made. From the map: the Ebon
-  Hawk's cabins 0.5 to 1.6 s empty, Endar Spire corridors about 1 s, the Enclave's hallways
-  1.2 s and its 10 to 12 m tall stone halls 4.7 s (1.9 to 2.1 s under the old 0.1 rule), the
-  Kashyyyk wood hall 0.64 s (1.24). Over the closed rooms: median 1.4 s, 10% under 0.7 s, 10%
-  over 3.3 s.
+  the measuring code, the maker or `KmrpRoomShape` changed since the map was made, and
+  `Test-RoomModel.py` (CI) holds every row to what a room can be. From the map as made again
+  in the 1.6.1 audit: the Enclave's 10 to 12 m tall stone halls 3.8 to 4.2 s (4.7 s before,
+  1.9 to 2.1 s under the old 0.1 rule). Over the closed rooms: median 1.27 s, 10% under
+  0.71 s, 10% over 2.86 s. From the map before the audit: the Ebon Hawk's cabins 0.5 to 1.6 s
+  empty, Endar Spire corridors about 1 s, the Enclave's hallways 1.2 s, the Kashyyyk wood hall
+  0.64 s (1.24).
 - **The things in the room (read).** The server area's objects (`+0x190`) through
   `CServerExoApp::GetGameObject` (`0x004AE750`): type byte `+0x08` (5 creature, 9
-  placeable), position `+0x90`. Placeables do not move: the area's are listed once when the
-  area is new (its pointer changes), and each room's sum is made once (again only when a
+  placeable), position `+0x90`. Placeables do not move: the area's are listed when the
+  area is new (its pointer changes), and again when the count of placeables in it changes
+  (counted at every scan since the 1.6.1 audit, so one a script makes or destroys is seen), and each room's sum is made once (again only when a
   model measured in the game comes in). A placeable absorbs its model's faces by material:
   `placeables.2da`'s label names the material first (its textures are shared: a chair is
   drawn with the bed's), then each face's texture name, else metal; from the map by model
@@ -427,8 +435,9 @@ and this row, renamed Environmental Reverb, is hidden while EAX is off (section 
   and +10 dB (section 9.2). The reverberant sound in a room is 4/A of what the source puts
   out, and OpenAL Soft keeps the reverb's energy the same whatever the decay time or
   environment size (section 9.1), so without this a small bare room and a big hall come out
-  equally loud. 85 m2 is the median of the 718 closed rooms in the map (a quarter under 62, a
-  quarter over 141): in that room the reverb is as loud as the direct sound, the maintainer's
+  equally loud. 85 m2 is the median of the 718 closed rooms in the map before the 1.6.1
+  audit (a quarter under 62, a quarter over 142); in the map made again it is 85.9 m2 of 693
+  (63 and 129), so it stays: in that room the reverb is as loud as the direct sound, the maintainer's
   choice. Type 0, which the game plays dry, and the outdoor types are sent
   as the game has them. A change of more than 2% is sent again at once
   (`KmrpMilesResendRoomK1`). The log (`[KMRP] reverb:`) says for each room whether it came
@@ -600,11 +609,15 @@ What was built:
    `UpdateRoom` was given: a doorway d metres away weighs 0.5 x (1 - d / 4 m) for the room
    across it, the distance to the doorway's segment (beyond its end, to the end). Half at the
    doorway, nothing from 4 m in; the same seen from either side, so nothing jumps when the
-   game moves the player into the next room. A room with two doorways near counts the nearer;
-   the rooms across weigh at most 1 together and the room the player is in the rest; at most
-   four rooms. `Test-DoorwayBlend.py` checks this on the Enclave's doorways: half at the
+   game moves the player into the next room. A room with two doorways near counts the nearer.
+   The doorways of each room pulled are searched as well, one step on, so a third room met at
+   a corner is pulled from either side (RV-1 of `audio-audit-1.6.1.md`; before, its share fell
+   from 0.40 to 0 in one step). Then the room the player is in counts 1 less the heaviest
+   pull, and when that and the pulls come to more than 1 each is divided by their sum; the
+   room the player is in has the rest. At most four rooms, the heaviest. `Test-DoorwayBlend.py` checks this on the Enclave's doorways: half at the
    doorway from either side, no step over 1% in 5 cm walking through it, a quarter 2 m in,
-   nothing past 4 m, the whole shared in a crowd of doorways.
+   nothing past 4 m, the whole shared in a crowd of doorways, and the corner of 02g, 02f and
+   04a walked across with no step of 0.02 or more.
 3. **The ambience.** A hook at `0x005EE8D8` (`KmrpAmbientScaleK1`) replaces `fld [esi+0x34]`,
    `push ecx`, `mov ecx, [0x007A39EC]`: KPM skips them and the callback makes the
    `SetDesiredAmbientScale` call itself, with the room's own volume, or with KMRP Reverb on and
@@ -672,9 +685,9 @@ device was not caught in the act.
 
 **Not done or not checked.** Not heard: the reverb values, and the reopening. The coefficients are textbook values, not fitted
 to the game's presets; a texture name that says nothing falls back on the floor's material.
-A placeable a script makes after the area is entered is counted from the next area on; one
-destroyed stays counted until then. The Default button leaves the Reverb choice, as it leaves
-Display Mode. A kept copy of OpenAL Soft's 1.25.2 source archive for releases (section 3) is
+A placeable a script makes or destroys after the area is entered is counted again when the
+area's count of placeables changes (checked once a second since the 1.6.1 audit, RV-3). The
+Default button sets Environmental Reverb to KMRP and Headphones 3D to Auto. A kept copy of OpenAL Soft's 1.25.2 source archive for releases (section 3) is
 not made yet. The KOTOR Patch Manager app's `.kpatch` route installs no `soft_oal.dll`, so EAX
 stays off there unless the player adds one.
 
@@ -948,14 +961,19 @@ Not verified, needs listening on the maintainer's PC:
    each move).
 5. EAX and KMRP Reverb unchanged after several changes (F8 still switches the reverb).
 6. The screen: "EAX: On" and "EAX: Off"; both rows appear under EAX and disappear without a gap;
-   the texts fit their buttons at 640x480 and 3440x1440 ("Environmental Reverb: Standard" is the
-   longest); mouse, keyboard and pad reach the rows and step them; Cancel forgets; Default sets
-   KMRP and Auto; a choice survives EAX off and on, and a restart.
+   the texts fit their buttons at 800x600 (KMRP's smallest size) and 3440x1440
+   ("Environmental Reverb: Standard" is the longest); mouse, keyboard and pad reach the rows
+   and step them; Cancel forgets; Default sets KMRP and Auto; a choice survives EAX off and
+   on, and a restart.
    **Seen in game on 2026-12-07** (GOG 1.03 with KPM, 3440x1440, HS80, scripted input, not
    heard): all of item 6 at 3440x1440, and Force Software greying the rows; Off, Auto and On
    offered; On gave stereo HRTF and Auto and Off 7.1, each by a reset with no reopen; with EAX
    off at start, On was still offered and OK opened the device with stereo HRTF; a save
-   loaded with sound and no OpenAL Soft warning. Not checked: 640x480, and how any of it
+   loaded with sound and no OpenAL Soft warning. At 800x600 windowed (the same day) the three
+   descriptions fit, but "Environmental Reverb: KMRP" ran into its left arrow: the value's box
+   is the game's BTN_EAX, which reaches under the arrows. The rows' value boxes now end at the
+   arrows, and KMRP's text fitting wraps the words onto two lines between them there; at
+   3440x1440 they stay on one line. Not checked: how any of it
    sounds (items 1 to 5 and 7).
 7. A real 5.1 or 7.1 speaker set, if one is at hand: Auto and Off keep its layout.
 

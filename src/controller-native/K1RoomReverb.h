@@ -19,3 +19,5 @@ bool KmrpEaxWholeFieldK1(unsigned offset);
 // The choice on Advanced Sound Options, kept in swkotor.ini ([KMRP Sound] Reverb, 1 KMRP Reverb).
 bool KmrpRoomReverbChosenK1();
 void KmrpRoomReverbChooseK1(bool kmrp);
+// Moves on each change of the choice (the row, F8): an open Advanced Sound shows it again.
+long KmrpRoomReverbChoiceVersionK1();

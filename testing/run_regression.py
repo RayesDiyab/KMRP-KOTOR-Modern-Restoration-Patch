@@ -148,6 +148,7 @@ TESTS = {
                                      [ROOT / "build/legacy/KMRP-standalone.exe"], ""),
     "Test-ResolutionDerivation": ("full", py("Test-ResolutionDerivation"), [], ""),
     "Test-ResourceFolder": ("quick", py("Test-ResourceFolder"), [], ""),
+    "Test-RoomModel": ("quick", py("Test-RoomModel"), [], ""),
     "Test-SwoopPrompt": ("quick", py("Test-SwoopPrompt"), [], ""),
     "Test-TextFitPolicy": ("quick", py("Test-TextFitPolicy"), [], ""),
     "Test-DisplayModePolicy": ("quick", py("Test-DisplayModePolicy"), [], ""),
@@ -157,6 +158,7 @@ TESTS = {
     "Test-TextRows": ("quick", py("Test-TextRows"), [], ""),
     "Test-UpdateCheck": ("full", ps("Test-UpdateCheck"), [], ""),
     "Test-WindowsEngineSource": ("full", py("Test-WindowsEngineSource", "--csc", CSC), [CSC], ""),
+    "Test-WavImage": ("quick", py("Test-WavImage"), [], ""),
     "Test-WindowsKeyboardNavigation": ("quick", cmd("Test-WindowsKeyboardNavigation"), [], ""),
     "Test-Xpress": ("quick", py("Test-Xpress"), [], ""),
     "check_controller_drift": ("quick", tool("check_controller_drift"), [], ""),
@@ -173,8 +175,8 @@ SOURCE_ONLY = {
     "Test-DriverCompatImports",
     "Test-EngineAddresses", "Test-FontInfo", "Test-GuiModelPreload", "Test-HandPrototypes", "Test-HrtfPolicy", "Test-HudOptions",
     "Test-NativeTextLayout", "Test-OffscreenFrame", "Test-PadCarry", "Test-PictureKey", "Test-ResourceFolder", "Test-ReverbMap",
-    "Test-RumbleMixer", "Test-RuntimeRelayout", "Test-TextFitPolicy", "Test-TextLayoutRows", "Test-TextRows",
-    "Test-WindowsKeyboardNavigation",
+    "Test-RoomModel", "Test-RumbleMixer", "Test-RuntimeRelayout", "Test-TextFitPolicy", "Test-TextLayoutRows", "Test-TextRows",
+    "Test-WavImage", "Test-WindowsKeyboardNavigation",
 }
 
 

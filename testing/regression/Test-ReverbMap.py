@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """KMRP Reverb's map (macos/tools/kmrp-reverb-map.h) is what tools/build_reverb_map.py makes from
-the code that is here now: the SHA-256s of kmrp-roomreverb.c and of the maker recorded in the
-map are theirs, and the map has rooms, doorways and models. No game required; when this fails, run
+the code that is here now: the SHA-256s of kmrp-roomreverb.c, of the maker and of KmrpRoomShape's
+definition recorded in the map are theirs, and the map has rooms, doorways and models. No game required; when this fails, run
 python tools/build_reverb_map.py GAME_FOLDER and keep the new map."""
 from pathlib import Path
 import hashlib
@@ -24,6 +24,14 @@ def stamp(path: Path) -> str:
 def main() -> int:
     text = MAP.read_text(encoding="ascii")
     failures = []
+    # The rows fill KmrpRoomShape by position: its definition must be the one the map was made for.
+    shape = re.search(r"typedef struct \{[^{}]*?\} KmrpRoomShape;", (ROOT / "macos" / "tools" / "kmrp-embedded.h")
+                      .read_text(encoding="utf-8").replace("\r\n", "\n"), re.S)
+    recorded = re.search(r'#define KMRP_REVERB_MAP_SHAPE "([0-9a-f]{64})"', text)
+    if not shape or not recorded:
+        failures.append(f"{MAP.name} records no KMRP_REVERB_MAP_SHAPE, or kmrp-embedded.h has no KmrpRoomShape")
+    elif recorded.group(1) != hashlib.sha256(shape.group(0).encode("utf-8")).hexdigest():
+        failures.append("KmrpRoomShape (kmrp-embedded.h) changed since the map was made")
     for name, path in SOURCES.items():
         found = re.search(r'#define %s "([0-9a-f]{64})"' % name, text)
         if not found:

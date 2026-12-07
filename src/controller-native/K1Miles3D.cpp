@@ -31,10 +31,12 @@
 // (closing at quit, Windows' default output followed, EAX tried at start, updates once a frame):
 // docs/eax-openal-soft.md, section 10.
 #include "K1EngineAddresses.h"
+#include "K1EngineMemory.h"
 #include "K1HrtfPolicy.h"
 #include "K1Miles3D.h"
 #include "K1RoomReverb.h"
 #include "K1RuntimeEngine.h"
+#include "K1WavImage.h"
 #include "KmrpOptions.h"
 
 #include <windows.h>
@@ -272,7 +274,7 @@ void LogCapability(const char* name, kmrp_hrtf::Capability c, int sets, const km
 
 // What the output named NAME (the device's own, nullptr: the default) can do. FRESH: the output
 // changed, so a cached probe does not count.
-void HrtfProbe(const char* name, bool fresh)
+void HrtfProbe(const char* name, bool fresh, bool log = true)
 {
     const char* const key = name ? name : "";
     const kmrp_hrtf::Capability before = g_hrtfCapability;
@@ -283,7 +285,7 @@ void HrtfProbe(const char* name, bool fresh)
         g_probe = kmrp_hrtf::ProbeOutput(g_hrtfApi, name);
         std::snprintf(g_probedName, sizeof g_probedName, "%s", key);
         g_hrtfCapability = kmrp_hrtf::Evaluate(true, g_hrtfApi, g_probeSets, g_probe);
-        LogCapability(key, g_hrtfCapability, g_probeSets, g_probe, g_hrtfApi.outputMode);
+        if (log) LogCapability(key, g_hrtfCapability, g_probeSets, g_probe, g_hrtfApi.outputMode);
     }
     if (g_hrtfCapability != before) InterlockedIncrement(&g_hrtfVersion);
 }
@@ -294,6 +296,26 @@ const char* DeviceName()
     const char* name = g_device && alcGetString ? alcGetString(g_device, 0x1013) : nullptr;
     return name && name[0] ? name : nullptr;
 }
+
+// The probe and the capability, kept while a reopen is tried: the new output is probed first
+// (its capability decides the request), and when the reopen fails the device is still on the old
+// output, which the old probe describes (docs/audio-audit-1.6.1.md, OA-6).
+struct ProbeKept {
+    kmrp_hrtf::Capability capability = g_hrtfCapability;
+    kmrp_hrtf::Probe probe = g_probe;
+    int sets = g_probeSets;
+    char name[sizeof g_probedName];
+    ProbeKept() { std::memcpy(name, g_probedName, sizeof name); }
+    void Restore() const
+    {
+        const bool moved = g_hrtfCapability != capability;
+        g_hrtfCapability = capability;
+        g_probe = probe;
+        g_probeSets = sets;
+        std::memcpy(g_probedName, name, sizeof name);
+        if (moved) InterlockedIncrement(&g_hrtfVersion);
+    }
+};
 
 // After a reopen: the probe is kept under the output now in use; when it could not run (the
 // output was not there yet), it is run again on it, and the request corrected if that changes it.
@@ -396,7 +418,13 @@ bool Load()
         SetEnvironmentVariableW(L"ALSOFT_LOGFILE", logPath);
         if (!GetEnvironmentVariableW(L"ALSOFT_LOGLEVEL", nullptr, 0)) SetEnvironmentVariableW(L"ALSOFT_LOGLEVEL", L"2");
     }
-    HMODULE dll = KmrpGamePath(path, L"KMRP\\soft_oal.dll") ? LoadLibraryW(path) : nullptr;
+    // Its own imports (AVRT, WINMM, ...) from KMRP\ and the system folder only, never the game
+    // folder first (IN-3); an unpatched Windows 7 refuses these flags, then the plain search.
+    HMODULE dll = nullptr;
+    if (KmrpGamePath(path, L"KMRP\\soft_oal.dll")) {
+        dll = LoadLibraryExW(path, nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if (!dll && GetLastError() == ERROR_INVALID_PARAMETER) dll = LoadLibraryW(path);
+    }
     if (!dll) { Rare("openal-eax: KMRP\\soft_oal.dll did not load (%lu)", GetLastError()); return false; }
 #define GET(name) name = reinterpret_cast<name##Fn>(GetProcAddress(dll, #name)); if (!name) { Rare("openal-eax: no " #name); return false; }
     GET(alcOpenDevice) GET(alcCreateContext) GET(alcMakeContextCurrent) GET(alcDestroyContext) GET(alcCloseDevice)
@@ -541,6 +569,7 @@ bool Open()
     }
     Rare("openal-eax: OpenAL Soft open, EAX 3 working; default output followed: %s; updates once a frame: %s",
          alcEventCallbackSOFT ? "yes" : "no", g_deferring ? "yes" : "no");
+    g_hrtfRestart = false;   // the context was made with the request for the mode in force (OA-4)
     HrtfReadBack("at start");
     g_openFailed = false;
     g_idleAt = 0;
@@ -556,9 +585,15 @@ void Upkeep()
         // The new output's capability first (a saved On may now be given, or have to run as Auto),
         // then the reopen with the Headphones 3D request: without it the reopen would fall back
         // to Auto (UpdateDeviceParams works from OpenAL Soft's settings and the attributes given).
+        const ProbeKept kept;
         if (g_hrtfApi.extension) HrtfProbe(nullptr, true);
         const bool reopened = alcReopenDeviceSOFT(g_device, nullptr, HrtfRequest()) != 0;
-        if (reopened) HrtfAfterReopen();
+        if (reopened) {
+            g_hrtfRestart = false;   // the reopen carried the request
+            HrtfAfterReopen();
+        } else {
+            kept.Restore();
+        }
         char line[160];
         std::snprintf(line, sizeof line, "[KMRP] openal-eax: Windows' default output changed; %s",
                       reopened ? "the sound moved to it" : "the sound could not move to it");
@@ -590,15 +625,31 @@ bool Recover()
     const DWORD now = GetTickCount();
     if (last && now - last < 1000) return false;
     last = now;
+    // Written once for each outcome: with every output gone, a try a second would otherwise
+    // write a line a second for as long as it lasts (OA-8), the probe's line included.
+    static int said = -1;
+    const bool quiet = said == 0;   // the last try failed and was written down
     // The output it comes back on may be another one: its capability first, as in Upkeep.
-    if (alcReopenDeviceSOFT && g_hrtfApi.extension) HrtfProbe(nullptr, true);
+    const ProbeKept kept;
+    const bool probed = alcReopenDeviceSOFT && g_hrtfApi.extension;
+    if (probed) HrtfProbe(nullptr, true, !quiet);
     const bool reopened = alcReopenDeviceSOFT && alcReopenDeviceSOFT(g_device, nullptr, HrtfRequest());
-    if (reopened) HrtfAfterReopen();
-    char line[160];
-    std::snprintf(line, sizeof line, "[KMRP] openal-eax: the sound device went away; %s",
-                  reopened ? "opened again on the default output" : "it could not be opened again");
-    KmrpRuntimeLog(line);
-    Rare("%s", line + 7);
+    if (reopened) {
+        g_hrtfRestart = false;
+        if (probed && quiet) LogCapability(g_probedName, g_hrtfCapability, g_probeSets, g_probe, g_hrtfApi.outputMode);
+        HrtfAfterReopen();
+    } else {
+        kept.Restore();
+    }
+    if (said != static_cast<int>(reopened)) {
+        said = reopened ? 1 : 0;
+        char line[160];
+        std::snprintf(line, sizeof line, "[KMRP] openal-eax: the sound device went away; %s",
+                      reopened ? "opened again on the default output" : "it could not be opened again (tried again each second, not written again)");
+        KmrpRuntimeLog(line);
+        Rare("%s", line + 7);
+    }
+    if (reopened) said = -1;
     if (reopened) HrtfReadBack("on the reopened output");
     return reopened;
 }
@@ -878,43 +929,38 @@ U __stdcall T_release(U s)
     }
     return real_release(s);
 }
-// The file image's format and data chunks: PCM only (format 1), 8 or 16 bit, 1 or 2 channels.
+// The file image (K1WavImage.h): PCM, 8 or 16 bit, 1 or 2 channels. The voice's old buffer
+// goes first, so a file that cannot be played is silent: the game ignores set_file's result
+// and plays the voice anyway, and until 2026-12-07 it then played the voice's last sound
+// (docs/audio-audit-1.6.1.md, OA-1). Readable memory is asked of VirtualQuery for the header,
+// then for the size the header gives (at most 256 MB).
 bool LoadWav(Voice& v, const unsigned char* b, char (&what)[120])
 {
-    if (!b || IsBadReadPtr(b, 12) || std::memcmp(b, "RIFF", 4) || std::memcmp(b + 8, "WAVE", 4)) {
-        std::snprintf(what, sizeof what, "not a WAV");
+    Unload(v);
+    if (!b || !IsReadableK1(b, 12)) { std::snprintf(what, sizeof what, "not readable"); return false; }
+    std::uint32_t riff;
+    std::memcpy(&riff, b + 4, 4);
+    const std::uint64_t want = std::uint64_t{riff} + 8;
+    if (want > (256u << 20) || !IsReadableK1(b, static_cast<std::size_t>(want))) {
+        std::snprintf(what, sizeof what, "WAV not readable (%u bytes)", riff);
         return false;
     }
-    std::uint32_t size;
-    std::memcpy(&size, b + 4, 4);
-    if (IsBadReadPtr(b, size + 8)) { std::snprintf(what, sizeof what, "WAV not readable"); return false; }
-    std::uint16_t format = 0, channels = 0, bits = 0;
-    std::uint32_t rate = 0, dataSize = 0;
-    const unsigned char* data = nullptr;
-    for (std::uint32_t at = 12; at + 8 <= size + 8;) {
-        std::uint32_t chunk;
-        std::memcpy(&chunk, b + at + 4, 4);
-        if (!std::memcmp(b + at, "fmt ", 4) && chunk >= 16) {
-            std::memcpy(&format, b + at + 8, 2); std::memcpy(&channels, b + at + 10, 2);
-            std::memcpy(&rate, b + at + 12, 4); std::memcpy(&bits, b + at + 22, 2);
-        } else if (!std::memcmp(b + at, "data", 4)) {
-            data = b + at + 8;
-            dataSize = (std::min)(chunk, size + 8 - (at + 8));
-        }
-        at += 8 + chunk + (chunk & 1);
-    }
-    std::snprintf(what, sizeof what, "WAV format %u, %u ch, %u Hz, %u bit, %u bytes", format, channels, rate, bits, dataSize);
-    if (format != 1 || !data || !rate || (bits != 8 && bits != 16) || (channels != 1 && channels != 2)) return false;
-    const int alFormat = channels == 1 ? (bits == 8 ? al::FORMAT_MONO8 : al::FORMAT_MONO16)
-                                       : (bits == 8 ? al::FORMAT_STEREO8 : al::FORMAT_STEREO16);
-    Unload(v);
+    KmrpWavImage w;
+    if (!KmrpReadWavImage(b, want, w, what, sizeof what)) return false;
+    const int alFormat = w.channels == 1 ? (w.bits == 8 ? al::FORMAT_MONO8 : al::FORMAT_MONO16)
+                                         : (w.bits == 8 ? al::FORMAT_STEREO8 : al::FORMAT_STEREO16);
     al::alGetError();   // only this load's errors decide below; an earlier call's are not its
     al::alGenBuffers(1, &v.buffer);
-    al::alBufferData(v.buffer, alFormat, data, static_cast<int>(dataSize), static_cast<int>(rate));
+    al::alBufferData(v.buffer, alFormat, w.data, static_cast<int>(w.dataSize), static_cast<int>(w.rate));
+    if (al::alGetError()) {   // never attach a buffer OpenAL refused: the voice stays silent
+        al::alDeleteBuffers(1, &v.buffer);
+        v.buffer = 0;
+        return false;
+    }
     al::alSourcei(v.source, al::BUFFER, static_cast<int>(v.buffer));
     al::alSourcef(v.source, al::PITCH, 1.0f);
     al::alSourcei(v.source, al::LOOPING, 0);
-    v.rate = rate;
+    v.rate = w.rate;
     return !al::alGetError();
 }
 U __stdcall T_set_file(U s, U image)
@@ -927,7 +973,7 @@ U __stdcall T_set_file(U s, U image)
     } else {
         r = real_set_file(s, image);
         const unsigned char* b = reinterpret_cast<const unsigned char*>(image);
-        if (g_log && b && !IsBadReadPtr(b, 36) && !std::memcmp(b, "RIFF", 4) && !std::memcmp(b + 8, "WAVEfmt ", 8)) {
+        if (g_log && b && IsReadableK1(b, 36) && !std::memcmp(b, "RIFF", 4) && !std::memcmp(b + 8, "WAVEfmt ", 8)) {
             std::uint16_t format, channels, bits;
             std::uint32_t rate;
             std::memcpy(&format, b + 20, 2); std::memcpy(&channels, b + 22, 2);
@@ -1157,7 +1203,7 @@ U __stdcall T_preference(U p, U name, U value)
         r = real_preference(p, name, value);
     }
     U raw = 0;
-    if (value && !IsBadReadPtr(reinterpret_cast<const void*>(value), 4)) std::memcpy(&raw, reinterpret_cast<const void*>(value), 4);
+    if (value && IsReadableK1(reinterpret_cast<const void*>(value), 4)) std::memcpy(&raw, reinterpret_cast<const void*>(value), 4);
     char where[64] = "";
     if (value >= kRoomTable && value < kRoomTable + 24 * kRoomRow)
         std::snprintf(where, sizeof where, ", room row %u +0x%02X", (value - kRoomTable) / kRoomRow, (value - kRoomTable) % kRoomRow);

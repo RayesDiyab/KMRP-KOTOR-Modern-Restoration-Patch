@@ -65,6 +65,7 @@
 #include <condition_variable>
 #include <cstdio>
 #include <cstring>
+#include <cwchar>
 #include <deque>
 #include <functional>
 #include <map>
@@ -103,7 +104,16 @@ void Queue(std::function<void()> job)
     {
         std::lock_guard<std::mutex> lock(g_jobLock);
         g_jobs.push_back(std::move(job));
-        if (!g_working) { g_working = true; std::thread(Worker).detach(); }
+        // Counted as started only once it is: a thread that cannot be made leaves the job queued
+        // and the next Queue tries again, and nothing is thrown into the game's call
+        // (docs/audio-audit-1.6.1.md, RV-4). Until then the room keeps the game's own reverb.
+        if (!g_working) {
+            try {
+                std::thread(Worker).detach();
+                g_working = true;
+            } catch (...) {
+            }
+        }
     }
     g_wake.notify_one();
 }
@@ -241,6 +251,7 @@ Blend g_sent;
 
 bool g_chosen = true;
 bool g_chosenRead = false;
+long g_choiceVersion = 0;
 
 bool Indoor(int type) { return (type >= 1 && type <= 13) || type == 21; }
 
@@ -336,13 +347,15 @@ double Creatures(const KmrpRoomShape& s, int& count)
     }
     using Get = void*(__thiscall*)(void*, unsigned);
     double total = 0;
+    std::size_t seen = 0;   // the area's placeables now
     for (int i = 0; i < n; ++i) {
         void* const object = EngineFn<Get>(0x004AE750)(server, ids[i]);
         if (!IsReadableK1(object, 0x344)) continue;
         const unsigned char type = At<unsigned char>(object, 0x08);
         const float x = At<float>(object, 0x90), y = At<float>(object, 0x94), z = At<float>(object, 0x98);
-        if (type == 9 && listing) {
-            g_placeables.push_back(Placed{ x, y, z, At<unsigned char>(object, 0x230) });
+        if (type == 9) {
+            ++seen;
+            if (listing) g_placeables.push_back(Placed{ x, y, z, At<unsigned char>(object, 0x230) });
             continue;
         }
         if (type != 5 || !Inside(s, x, y, z)) continue;
@@ -353,11 +366,16 @@ double Creatures(const KmrpRoomShape& s, int& count)
         total += 0.5 * (r / 0.25) * (r / 0.25);
         ++count;
     }
-    if (listing) {
+    if (listing && KmrpDebugLogs()) {
         char line[120];
         std::snprintf(line, sizeof line, "a new area: %d placeables listed once", static_cast<int>(g_placeables.size()));
         Log(line);
     }
+    // The area's placeables are not the list's: listed while the area was still being made
+    // (a loading screen), a new area at the old one's address, or a script that made or destroyed
+    // one. Listed again on the next count (docs/audio-audit-1.6.1.md, RV-3); the scan above
+    // visits every object anyway, so this costs nothing.
+    if (!listing && seen != g_placeables.size()) g_listedArea = nullptr;
     return total;
 }
 
@@ -556,7 +574,29 @@ int g_nearCount = 0;
 // itself, with the room's own volume, or with KMRP Reverb on, the blend of it and the rooms
 // across the doorways near WHERE (the position UpdateRoom was given, the player's; [esp+0xC]).
 // Always 1, for the consumed exit: the call has been made.
+namespace {
+int AmbientScale(void* record, void** where);
+}
+
 extern "C" int __cdecl KmrpAmbientScaleK1(void* record, void** where)
+{
+    // Nothing thrown into the game (an allocation that fails in a std container): the game's own
+    // call is made instead (docs/audio-audit-1.6.1.md, RV-5).
+    try {
+        return AmbientScale(record, where);
+    } catch (...) {
+        g_nearCount = 0;
+        if (IsReadableK1(record, 0x48)) {
+            void* const sound = *reinterpret_cast<void**>(K1_EXO_SOUND);
+            if (IsReadableK1(sound, 4))
+                EngineFn<void(__thiscall*)(void*, float)>(K1_SET_DESIRED_AMBIENT_SCALE)(sound, At<float>(record, 0x34));
+        }
+        return 1;
+    }
+}
+
+namespace {
+int AmbientScale(void* record, void** where)
 {
     g_nearCount = 0;
     if (!IsReadableK1(record, 0x48)) return 1;
@@ -580,8 +620,25 @@ extern "C" int __cdecl KmrpAmbientScaleK1(void* record, void** where)
                 if (doors) {
                     const std::vector<KmrpDoorway>* both = DoorwaysBothWays(first, count, self, *doors, key);
                     if (both) doors = both;
-                    n = kmrp_doorway_pulls(doors->data(), static_cast<int>(doors->size()), self,
-                                           at[0], at[1], KMRP_DOORWAY_REACH, pulls, kPullsMost);
+                    n = kmrp_doorway_add(doors->data(), static_cast<int>(doors->size()), self, at[0], at[1],
+                                         KMRP_DOORWAY_REACH, pulls, 0, kPullsMost);
+                    // One step on: the doorways of each room pulled, for a third room at a corner
+                    // (kmrp-doorway-blend.h; docs/audio-audit-1.6.1.md, RV-1).
+                    int across[kPullsMost];
+                    const int direct = n;
+                    for (int k = 0; k < direct; ++k) across[k] = pulls[k].room;
+                    for (int k = 0; k < direct; ++k) {
+                        if (across[k] < 0 || across[k] >= count) continue;
+                        const Room other = RoomOf(first + static_cast<std::size_t>(across[k]) * 0x48);
+                        const std::string otherKey = Key(other);
+                        const std::vector<KmrpDoorway>* theirs = DoorwaysOf(other, otherKey);
+                        if (!theirs) continue;
+                        const std::vector<KmrpDoorway>* theirsBoth = DoorwaysBothWays(first, count, across[k], *theirs, otherKey);
+                        if (theirsBoth) theirs = theirsBoth;
+                        n = kmrp_doorway_add(theirs->data(), static_cast<int>(theirs->size()), self, at[0], at[1],
+                                             KMRP_DOORWAY_REACH, pulls, n, kPullsMost);
+                    }
+                    kmrp_doorway_normalise(pulls, n);
                 }
             }
             float mixed = scale, left = 1.0f;
@@ -610,15 +667,27 @@ extern "C" int __cdecl KmrpAmbientScaleK1(void* record, void** where)
     EngineFn<void(__thiscall*)(void*, float)>(K1_SET_DESIRED_AMBIENT_SCALE)(sound, scale);
     return 1;
 }
+}  // namespace
 
 bool KmrpRoomReverbChosenK1()
 {
     if (!g_chosenRead) {
         g_chosenRead = true;
         wchar_t ini[MAX_PATH];
-        if (IniPath(ini)) g_chosen = GetPrivateProfileIntW(L"KMRP Sound", L"Reverb", 1, ini) != 0;
+        // Read as text: only a number reads as one, 0 for Standard; anything else (an empty
+        // or mistyped value) is the default, KMRP (UI-6; GetPrivateProfileInt read it as 0).
+        wchar_t value[32] = L"";
+        if (IniPath(ini)) GetPrivateProfileStringW(L"KMRP Sound", L"Reverb", L"", value, 32, ini);
+        wchar_t* end = nullptr;
+        const long number = std::wcstol(value, &end, 10);
+        if (end != value && *end == 0) g_chosen = number != 0;
     }
     return g_chosen;
+}
+
+long KmrpRoomReverbChoiceVersionK1()
+{
+    return g_choiceVersion;
 }
 
 void KmrpRoomReverbChooseK1(bool kmrp)
@@ -626,6 +695,7 @@ void KmrpRoomReverbChooseK1(bool kmrp)
     KmrpRoomReverbChosenK1();
     if (kmrp == g_chosen) return;
     g_chosen = kmrp;
+    ++g_choiceVersion;
     g_roomChanged = true;  // apply the new choice on the next frame, not within a second
     wchar_t ini[MAX_PATH];
     if (IniPath(ini)) WritePrivateProfileStringW(L"KMRP Sound", L"Reverb", kmrp ? L"1" : L"0", ini);
@@ -666,6 +736,10 @@ void ToggleKey()
     if (pressed == down) return;
     down = pressed;
     if (!pressed) return;
+    if (!KmrpMilesEaxUsableK1()) {   // turned off in configs\kmrp.ini, or OpenAL Soft would not open (UI-4)
+        Say("Reverb: EAX is not available");
+        return;
+    }
     if (!KmrpMilesEaxReadyK1()) {
         Say("Reverb: EAX is off (Options, Sound, Advanced)");
         return;
@@ -755,9 +829,12 @@ Reverb Work(const Room& room, const std::string& key, bool own, bool changed)
     const double share = std::max(1e-6, left(0.010) - left(0.210));
     const int after = e.level + static_cast<int>(std::lround(1000.0 * std::log10(share)));
     if (after > kAfterSoundMost) e.level -= after - kAfterSoundMost;
+    // Written to kmrp-kpm.log (always on, opened and closed for each line) when the player enters
+    // a room; each change of the creatures in it only with debug logs, as that is up to once a
+    // second in a busy room (docs/audio-audit-1.6.1.md, RV-2).
     static std::string said;
     static int saidCreatures = -1;
-    if (own && (changed || said != key || saidCreatures != creatures)) {
+    if (own && (changed || said != key || (saidCreatures != creatures && KmrpDebugLogs()))) {
         said = key;
         saidCreatures = creatures;
         char line[320];
@@ -795,7 +872,22 @@ void Apply(int row, const Reverb& e, unsigned char* p)
 
 }  // namespace
 
+namespace {
+void Frame();
+}
+
 void KmrpRoomReverbFrameK1()
+{
+    try {
+        Frame();
+    } catch (...) {
+        // An allocation that failed: the game's own reverb this frame (RV-5).
+        try { Send(Blend{}); } catch (...) {}
+    }
+}
+
+namespace {
+void Frame()
 {
     KmrpMilesRoomFadeK1();
     ToggleKey();
@@ -834,6 +926,7 @@ void KmrpRoomReverbFrameK1()
     }
     Send(b);
 }
+}  // namespace
 
 bool KmrpEaxWholeFieldK1(unsigned offset)
 {
@@ -856,7 +949,8 @@ void KmrpRoomReverbAdjustK1(int row, unsigned char* p)
     unsigned char rows[kPullsMost][0x70];
     float weights[kPullsMost];
     int n = 0;
-    float own = 1.0f, heaviest = 0;
+    double own = 1.0;
+    float heaviest = 0;
     int heaviestAt = -1;
     for (int k = 0; k < b.pulls; ++k) {
         const Blend::Pull& pull = b.pull[k];
@@ -872,28 +966,37 @@ void KmrpRoomReverbAdjustK1(int row, unsigned char* p)
     if (!n) return;
     if (own < 0) own = 0;
     const bool theirs = heaviest > own;
+    // Each field is held between the smallest and largest of the values mixed: weights summed in
+    // float could reach 1.0000001 and put a field one step past EAX's maximum (echo time
+    // 0.25000003 at 1.8% of places with three rooms near), and OpenAL Soft then refuses the whole
+    // room (docs/audio-audit-1.6.1.md, RM-3).
     for (unsigned o = 0; o < 0x70; o += 4) {
         if (o == 0x00 || o == 0x6C) {
             if (theirs) std::memcpy(p + o, rows[heaviestAt] + o, 4);
         } else if (KmrpEaxWholeFieldK1(o)) {
             std::int32_t v;
             std::memcpy(&v, p + o, 4);
-            double sum = own * v;
+            double sum = own * v, lo = v, hi = v;
             for (int k = 0; k < n; ++k) {
                 std::memcpy(&v, rows[k] + o, 4);
                 sum += weights[k] * v;
+                lo = std::min(lo, static_cast<double>(v));
+                hi = std::max(hi, static_cast<double>(v));
             }
-            v = static_cast<std::int32_t>(std::lround(sum));
+            v = static_cast<std::int32_t>(std::lround(std::clamp(sum, lo, hi)));
             std::memcpy(p + o, &v, 4);
         } else {
             float v;
             std::memcpy(&v, p + o, 4);
             double sum = own * v;
+            float lo = v, hi = v;
             for (int k = 0; k < n; ++k) {
                 std::memcpy(&v, rows[k] + o, 4);
                 sum += weights[k] * v;
+                lo = std::min(lo, v);
+                hi = std::max(hi, v);
             }
-            v = static_cast<float>(sum);
+            v = std::clamp(static_cast<float>(sum), lo, hi);
             std::memcpy(p + o, &v, 4);
         }
     }

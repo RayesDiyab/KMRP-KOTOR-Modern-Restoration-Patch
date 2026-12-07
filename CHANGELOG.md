@@ -184,6 +184,8 @@ update check in any case.
     this screen and keeps a change, the game's own EAX row included (event `0x2E`); only a
     click on Cancel discards. The three descriptions are short, in the game's own "ON:" and
     "OFF:" manner (the maintainer: "much shorter, similar in how kotor describes things").
+    The rows' values sit between their arrows: at 800x600, KMRP's smallest size, "Environmental
+    Reverb: KMRP" ran into its left arrow, and now wraps onto two lines between them there.
   - **Headphones 3D** (Auto by default, kept in `swkotor.ini` as `[KMRP Sound] Headphones3D`).
     EAX and HRTF work together: Environmental Reverb is the room a sound rings in, HRTF the
     direction it comes from, filtering each 3D sound as a head and ears would so that on
@@ -496,6 +498,42 @@ update check in any case.
 
 ### Fixed
 
+- **The sound code audited before 1.6.1 (issue 117).** Every part of the EAX, KMRP Reverb
+  and Headphones 3D code was read again on 2026-12-07; the findings, the fixes and what is
+  still untested are in [`docs/audio-audit-1.6.1.md`](docs/audio-audit-1.6.1.md). What
+  changed:
+  - **Rooms measured right.** A room model's parts were placed but never turned, so in 631 of
+    1,219 room models some walls and ceilings were measured where they are not; and a room's
+    height was the median of every surface facing down above its floor, so outer shells and
+    upper storeys counted (the Star Forge's `m45aa_04a` came out 77.8 m high). Parts are now
+    turned, and the ceiling is the first surface over each square metre of floor. The map
+    was made again: 693 closed rooms (718 before), median decay 1.27 s (1.41), the Enclave's
+    tall halls 3.8 to 4.2 s (4.7). "Riverbed" textures are rock, not cloth.
+  - **The doorway blend at corners.** Where a third room's doorway is near (the Enclave's
+    02g, 02f and 04a), that room's share no longer falls from 0.40 to nothing in one step.
+  - **A mixed room's values stay inside EAX's limits.** A blend of three or four rooms could
+    land a hair past a limit, and OpenAL Soft then refused the whole room.
+  - **A WAV KMRP cannot play is silent**, never the voice's previous sound; mono WAVs saved
+    as WAVE_FORMAT_EXTENSIBLE (as some mods have) now play; a corrupt size can no longer
+    hang the sound; data that is not a whole number of samples is cut, not refused.
+  - **Advanced Sound.** Default with EAX Off now shows Headphones 3D and sets it to Auto. F8
+    with the screen open changes the Reverb row too. A change to a row hidden by EAX Off is
+    not kept. Choosing Auto where On was saved but cannot be had is kept. A mistyped
+    `Reverb` value reads as KMRP, the default. F8 says "EAX is not available" when KMRP's
+    EAX cannot work. The new rows' arrows keep the focus in their own row.
+  - **Smaller things.** "Takes effect when the game starts again" no longer stays after the
+    change took effect; a failed device reopen keeps the old output's description; with
+    every output gone, one log line instead of one a second; the room line in
+    `kmrp-kpm.log` no longer repeats with every creature count; a failed worker start or
+    allocation can no longer throw into the game. `soft_oal.dll`'s own libraries come only
+    from `KMRP\` and the system folder. The installed licence file says what it covers and
+    where the source is. A download with a wrong hash is deleted.
+  - **Checked:** 30 of 30 CI tests, two of them new (`Test-WavImage`, `Test-RoomModel`, whose
+    synthetic rooms fail 8 checks on the old code). A second, independent read of the change
+    found four more defects, fixed: one of them the new Headphones 3D rule saving Auto over
+    a saved On when the output changed with the screen open. In the test game: Default, F8 with the
+    screen open, a mistyped value and a hidden change, at 3440x1440 and 1920x1080. **Not
+    heard:** nobody has listened to the new map or the corner blend yet.
 - **The debug menus' panel on the screen.** `assets/override-3440x1440/debug.gui`, loaded only
   by the developers' debug menus (Create Item, and the powers, feats and skills one), had a
   root of (790, 300, 3440, 840): stretched to the screen's width, it passed the right edge,
