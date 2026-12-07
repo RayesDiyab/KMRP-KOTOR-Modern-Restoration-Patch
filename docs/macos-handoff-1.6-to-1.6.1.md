@@ -21,9 +21,16 @@ text, because the CHANGELOG, the crash audit and the code cite them by number. W
 found one of them incomplete or wrong, a paragraph headed **Added 2026-12-06** or
 **Corrected 2026-12-06** says so. Items 157 on are new.
 
-**Nothing here was built or run on a Mac.** Findings about the Mac were read in `macos/`. Five
+**Checked again on 2026-12-07** against every commit of `v1.6.0..083b43d` (42 commits, to
+the EAX experiment): items 161 to 179 were written as their changes landed, and every
+commit is either an item below or a row of the Windows-only table at the end. The overview
+table had no rows for 168 to 178 until this check, and rows 161 to 167 still said
+"uncommitted"; both are corrected.
+
+**Nothing here was built or run on a Mac.** Findings about the Mac were read in `macos/`. These
 Mac files were changed on Windows since 1.6.0, each with the Windows change it follows, and
-none has been compiled by the Mac's build:
+none has been compiled by the Mac's build (until 2026-12-07 this said five files; the last
+four commits below were missing):
 
 | Mac file | Commit | Item |
 | --- | --- | --- |
@@ -33,6 +40,10 @@ none has been compiled by the Mac's build:
 | `macos/tools/kmrp-guiblend.c` | 9a900af | 148 |
 | `macos/patches/kmrp-controller/backend_sdl.cpp` | bb285a9 | 149 |
 | `macos/patches/kmrp-controller/xbox_hud.cpp` | cb98c8a | 156 |
+| `macos/patches/kmrp-layout/area_map.cpp` | a6109d8 | 167 |
+| `macos/patches/kmrp-layout/granted_popup.cpp`, `text_fit.cpp`, `text_fit.h`, `text_rows.cpp` | c8043c4 | 176 |
+| `macos/tools/kmrp-livelayout-table.h` (generated) | c8043c4, 39e9bf0 | 177, 179 |
+| `macos/tools/appstore/make_runtime.py`, `testing/regression/Test-MacAppStore.py` | 88b0a4c | 178 |
 
 **Version.** Windows' `PatchVersion` is `1.6.1-beta.1`, set for the Linux-only beta of issue
 102 (CHANGELOG, Unreleased). No 1.6.1 release version is set on any platform yet.
@@ -59,21 +70,33 @@ Mac's own code needs the change.
 | 156 | The Xbox HUD's name bar no longer names slot -1 (crash audit C-01) | cb98c8a | Ported |
 | 157 | The workbench's lightsaber description inside its frame | ae5629e | Shared |
 | 158 | The art pack without the seven HUD files the game never loads | 48bafb0 | Port, optional: the Mac still packs them |
-| 159 | The crash audit's other eight risks (C-02 to C-09) on the Mac | cb98c8a | Port: C-02, C-07, C-08 present; read only |
+| 159 | The crash audit's other eight risks (C-02 to C-09) on the Mac; Windows' second C-07 site and the shared `K1FontInfoReload.h` | cb98c8a, e77da34 | Port: C-02, C-07, C-08 present; read only |
 | 160 | The December 2026 code audit: what concerns the Mac | bb285a9 | Nothing more to port |
-| 161 | Pazaak's End Turn and Stand by the pad: enabled is bit 0x08 (issue 118) | uncommitted | Port, small |
-| 162 | RB asks only the screen in front: not the Character screen behind a level-up (issue 112) | uncommitted | Port |
-| 163 | Stealth or a mine from the target's row is not an attack (Xbox-style HUD) | uncommitted | Port, after item 152 |
-| 164 | A resolution change after a Text Size change rereads the font TXIs | uncommitted | Check on a Mac |
-| 165 | The credits at the game's size and place (issue 103) | uncommitted | Port |
-| 166 | The minimap's arrow sized and centred on the Xbox-style HUD (issue 66) | uncommitted | Port |
-| 167 | The map arrow and markers at the game's proportions: the minimap's arrow 32/120 of its window on both HUDs, the Map screen's markers (H // 2) / 256 (issue 66) | uncommitted | Port |
+| 161 | Pazaak's End Turn and Stand by the pad: enabled is bit 0x08 (issue 118) | a6109d8 | Port, small |
+| 162 | RB asks only the screen in front: not the Character screen behind a level-up (issue 112) | a6109d8 | Port |
+| 163 | Stealth or a mine from the target's row is not an attack (Xbox-style HUD) | a6109d8 | Port, after item 152 |
+| 164 | A resolution change after a Text Size change rereads the font TXIs | a6109d8 | Check on a Mac |
+| 165 | The credits at the game's size and place (issue 103) | a6109d8 | Port |
+| 166 | The minimap's arrow sized and centred on the Xbox-style HUD (issue 66) | a6109d8 | Port |
+| 167 | The map arrow and markers at the game's proportions: the minimap's arrow 32/120 of its window on both HUDs, the Map screen's markers (H // 2) / 256 (issue 66) | a6109d8 | Port |
+| 168 | Every copy of the list's "too tall" test takes the item height alone (nine engine sites) | 4a043fa | Port: the Mac executable's same sites, and `popup_fit.cpp` |
+| 169 | One click sound for a pad press | 4a043fa | Port, small |
+| 170 | A pad press needs the button enabled (bit 0x08, not 0x20) | 4a043fa | Port, small |
+| 171 | Texture references given back after reading a picture's size | 4a043fa | Check four Mac files |
+| 172 | Free look's exit asks the camera's mode | 4a043fa | Port, small |
+| 173 | A controller cue never replaces a control | 4a043fa | Port |
+| 174 | Drawn button fills inset like the game's border | 4a043fa | Check, Port if the Mac insets fills |
+| 175 | The minimap constructor's wrapper never ran | 4a043fa | Check: likely nothing |
+| 176 | The granted popup read from its fill, not from the GUI manager (issue 124, and 107) | c8043c4 | Ported: build and test |
+| 177 | The gold tooltip panel fits the screen (issue 119) | c8043c4 | Shared |
+| 178 | The App Store tool moves addresses passed as hook parameters (issue 108) | 88b0a4c | Ported (Mac tool): build and test |
 | 179 | The debug menus' panel fits the screen (`debug.gui`, live layout table remade) | 39e9bf0 | Shared |
 
-**Not yet fixed on Windows**, so nothing for the Mac yet: issues 66 (map arrow size), 103
-(credits), 119 (portrait tooltip), 118 (Pazaak End Turn), 120 (mouse and pad), 112 (second
-level-up), and the gameplay reports 109, 114, 115 and 116. Their state is in
-[`1.6.1-issue-fixes.md`](1.6.1-issue-fixes.md).
+**Not fixed on Windows**, so nothing for the Mac yet (2026-12-07): issue 120 (mouse and pad;
+the README now points at Steam Input's layout, no code change), and the gameplay reports
+109, 114, 115 and 116. Issue 117 (EAX) is a Windows-only experiment, in the table at the end.
+Their state is in [`1.6.1-issue-fixes.md`](1.6.1-issue-fixes.md). *Until 2026-12-07 this
+also listed issues 66, 103, 119, 118 and 112, which items 161 to 167 and 177 fix.*
 
 ## 145. X is Assemble on the workbench (Windows 2026-11-14, issue 104)
 
@@ -745,13 +768,13 @@ nothing beyond a rebuild. It cannot be seen without the game's debug mode.
 
 | Change | Commit | Why not the Mac |
 | --- | --- | --- |
-| Experimental, off by default: EAX without DSOAL through OpenAL Soft, and a trace of the game's Miles 3D calls (issue 117, `K1Miles3D.cpp`, `docs/eax-openal-soft.md`) | the experimental EAX commit of 2026-12-07 | the Windows game's `mss32.dll` imports; the Mac port has its own sound code. Nobody has listened yet |
+| Experimental, off by default: EAX without DSOAL through OpenAL Soft, and a trace of the game's Miles 3D calls (issue 117, `K1Miles3D.cpp`, `docs/eax-openal-soft.md`) | 083b43d | the Windows game's `mss32.dll` imports; the Mac port has its own sound code. Nobody has listened yet |
 | Display Mode on Advanced Graphics: Fullscreen, Borderless Window, Windowed (issue 95, `K1DisplayMode.cpp`, hook `0x005F1956`); the controller patch sends Left and Right to a focused button with its own `0x2F`/`0x30` events, so the pad steps that row | 4929f6c | Windows window styles and the Windows mode switch. The Mac game's window is the Mac port's own, and the Mac's controller code has no such row to step |
-| The controller drift check reads the export lists the modules link; `exports.def` documented as the upstream copy | uncommitted | Windows build tooling |
-| Comments and names corrected after the December engine-contact read (camera, movie, panel, rumble, HUD, hook tables), and notes on the resource tables and font line steps | uncommitted | comments, no change in behaviour |
-| The controller module fills only the joystick the engine asks for (no change in play: the engine asks for device 0 alone) | uncommitted | the Windows DirectInput buffer hook; the Mac reads pads through SDL |
+| The controller drift check reads the export lists the modules link; `exports.def` documented as the upstream copy | 4a043fa | Windows build tooling |
+| Comments and names corrected after the December engine-contact read (camera, movie, panel, rumble, HUD, hook tables), and notes on the resource tables and font line steps | 4a043fa | comments, no change in behaviour |
+| The controller module fills only the joystick the engine asks for (no change in play: the engine asks for device 0 alone) | 4a043fa | the Windows DirectInput buffer hook; the Mac reads pads through SDL |
 | Linux AppImage on a Steam Deck: portrait modes read as their landscape size (issue 102), `1.6.1-beta.1` | 58b0fcb | the Linux installer's `LinuxDisplay`; the Mac installer is its own |
-| A crash record in `KMRP\logs`: `kmrp-crash.log` and a minidump (`K1CrashRecord.cpp`, [`crash-record.md`](crash-record.md)) | 2026-11-15 | Windows' exception filter and minidumps. macOS already keeps a crash report of its own for every crash (Console, Crash Reports), which item 147 asks for |
+| A crash record in `KMRP\logs`: `kmrp-crash.log` and a minidump (`K1CrashRecord.cpp`, [`crash-record.md`](crash-record.md)) | 46481a6 | Windows' exception filter and minidumps. macOS already keeps a crash report of its own for every crash (Console, Crash Reports), which item 147 asks for |
 | The applier waits for a thread returning into a run (F-02); cache sweep out of `DllMain` (F-01, partly); every replaced crash filter called once (F-13) | bb285a9 | the Windows module's Steam start, loader lock and exception filter |
 | PDBs and maps in `dist\symbols\<version>\` (F-06); `tools/find_vcvars.cmd`; the CI `windows-tests` job and `run_regression.py --group ci` (F-07, F-17); requirements installed in CI | bb285a9, 741f372 | Windows build and CI; the Mac builds with `macos/build.sh` |
 | The controller module's README and its hash history (F-09) | bb285a9 | documents |
@@ -759,3 +782,6 @@ nothing beyond a rebuild. It cannot be seen without the game's debug mode.
 | The GUI audit's baseline: the workbench description's scrollbar is not applicable | 1bf7a0f | test data |
 | README, features and press kit for the 1.6 release | 8ffe0e5, 2497b9d | documents |
 | The 1.6.1 issue plan, the crash audit's and the code audit's documents, issue 122's docs | 4384efc, fa311f7, fcb4828, 88c31c1, 19d752a | documents (what they ask of the Mac is in the items above) |
+| Source citations in comments and docs cleaned up, the TXI load notes corrected, the Xbox HUD's string-assign address under its shared name | 3f7cc2b, c8d434e, aee505f, ad4e14a | comments and names, no change in behaviour |
+| Which KOTOR Patch Manager patches go with KMRP (issue 127, [`kpm-compatibility.md`](kpm-compatibility.md), `tools/kpm_compat_matrix.py`) and the EAX plan ([`eax-openal-soft.md`](eax-openal-soft.md)) | b980f17, 265d13c | documents about the Windows game: KPM's catalog measured is the Windows one |
+| The 1.6 Nexus Mods and Deadly Stream page texts, the Nexus banner and its script | 2b11972 | release pages |
