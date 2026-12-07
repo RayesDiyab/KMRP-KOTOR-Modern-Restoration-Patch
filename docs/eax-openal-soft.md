@@ -901,12 +901,15 @@ Reverb: Standard / KMRP 2. Headphones 3D (HRTF): Auto / On / Off". Built in
   change, as it does for the game's own EAX row (seen in game 2026-12-07: EAX Off then B saved
   `EAX=0`). Default (the game's, `0x006E1270`, EAX at its best) also sets the rows'
   defaults, KMRP and Auto; OK then saves them.
-- **The descriptions.** EAX: what it is, that KMRP replaces the old sound cards with OpenAL Soft
-  and always uses EAX 3, that On shows the two settings and Off hides and keeps them. Environmental
-  Reverb: Standard and KMRP. Headphones 3D: what HRTF is, that On is for headphones only, that it
-  asks for stereo even when surround is reported and that the headset's own virtual surround
-  should be off with it, when On is offered, and a last line **Right now:** from the state read
-  back.
+- **The descriptions.** Short, in the game's own manner (Force Software's "ON: ..." and
+  "OFF: ..."; the maintainer, 2026-12-07: "much shorter, similar in how kotor describes
+  things"). EAX: room reverb and muffling through OpenAL Soft with EAX 3, what ON and OFF do,
+  that Force Software must be off. Environmental Reverb: STANDARD the game's reverb, KMRP shaped
+  by each room and blended at doorways, F8 to compare. Headphones 3D: what it does, AUTO, ON
+  (headphones only, headset's own virtual surround off) and OFF (best for speakers), then a last
+  line **Right now:** from the state read back ("on", "off (no headphones reported)", "off. The
+  output is 7.1. On headphones, choose On." and the like). The full explanation is this
+  document; the screen only says what each choice does.
 
 ### 11.7 What is verified, and what is not
 

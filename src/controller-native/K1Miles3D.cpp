@@ -1266,7 +1266,7 @@ void KmrpMilesHrtfSentenceK1(char* out, unsigned size)
     if (!KmrpMilesEaxUsableK1()) { std::snprintf(out, size, "Right now: not available (KMRP's EAX is not working)."); return; }
     Guard g;
     if (!al::g_ready) {
-        std::snprintf(out, size, "Right now: not in use. It takes effect once EAX is on.");
+        std::snprintf(out, size, "Right now: not in use until EAX is on.");
         return;
     }
     kmrp_hrtf::Sentence(al::HrtfEffective(), al::g_hrtfMode, al::g_hrtfCapability, al::g_hrtfState, al::g_hrtfRestart,

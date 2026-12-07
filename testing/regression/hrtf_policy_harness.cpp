@@ -285,7 +285,7 @@ void SurroundOutputs()
     Check(r.outcome == kNotHonoured && !r.state.enabled && r.state.output == SURROUND_5_1_SOFT,
           "an output refusing stereo: On not honoured, 5.1 kept");
     Sentence(kOn, r.state, true, words, sizeof words);
-    Check(Contains(words, "would only take 5.1"), "the words name the layout the output would take");
+    Check(Contains(words, "only takes 5.1"), "the words name the layout the output takes");
 }
 
 // What the output can do, probed on a second device, and the choices offered for it.
@@ -442,16 +442,16 @@ void Words()
     s.status = STATUS_ENABLED;
     s.output = STEREO_HRTF_SOFT;
     Sentence(kAuto, s, true, words, sizeof words);
-    Check(Contains(words, "Right now: on") && Contains(words, "OpenAL Soft chose"), "Auto on: says OpenAL Soft chose");
+    Check(Contains(words, "Right now: on") && Contains(words, "automatically"), "Auto on: says it was chosen automatically");
     Sentence(kOn, s, true, words, sizeof words);
-    Check(Contains(words, "Right now: on") && Contains(words, "headphones"), "On on");
+    Check(!std::strcmp(words, "Right now: on."), "On on");
     s.enabled = false;
     s.status = STATUS_DISABLED;
     s.output = STEREO_BASIC_SOFT;
     Sentence(kOff, s, true, words, sizeof words);
     Check(!std::strcmp(words, "Right now: off."), "Off off");
     Sentence(kAuto, s, true, words, sizeof words);
-    Check(Contains(words, "not reported as headphones"), "Auto off: says why");
+    Check(Contains(words, "no headphones reported"), "Auto off: says why");
     s.status = STATUS_DENIED;
     Sentence(kOn, s, true, words, sizeof words);
     Check(Contains(words, "alsoft.ini"), "denied: names the settings file");

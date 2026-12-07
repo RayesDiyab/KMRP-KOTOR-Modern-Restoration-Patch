@@ -182,7 +182,8 @@ update check in any case.
     also after a restart. Mouse, keyboard and pad reach and step the rows; the Cancel button
     forgets a change; Default sets EAX on, KMRP and Auto. The pad's B is the game's Back on
     this screen and keeps a change, the game's own EAX row included (event `0x2E`); only a
-    click on Cancel discards.
+    click on Cancel discards. The three descriptions are short, in the game's own "ON:" and
+    "OFF:" manner (the maintainer: "much shorter, similar in how kotor describes things").
   - **Headphones 3D** (Auto by default, kept in `swkotor.ini` as `[KMRP Sound] Headphones3D`).
     EAX and HRTF work together: Environmental Reverb is the room a sound rings in, HRTF the
     direction it comes from, filtering each 3D sound as a head and ears would so that on

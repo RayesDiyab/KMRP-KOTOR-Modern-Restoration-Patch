@@ -342,48 +342,42 @@ inline void Sentence(int mode, const State& s, bool onOffered, char* out, std::s
 inline void Sentence(int effective, int saved, Capability c, const State& s, bool restart, char* out, std::size_t size)
 {
     if (c == kUnavailable) {
-        std::snprintf(out, size, "Right now: not available (OpenAL Soft has no HRTF for this output).");
+        std::snprintf(out, size, "Right now: not available on this output.");
         return;
     }
     Sentence(effective, s, c == kFull, out, size);
     std::size_t used = std::strlen(out);
     if (saved == kOn && effective != kOn && used + 1 < size) {
-        std::snprintf(out + used, size - used, " Your choice On is kept: this output could not be set to stereo HRTF, "
-                                               "so Auto is used until it can.");
+        std::snprintf(out + used, size - used, " Your choice On is kept; Auto is used until this output can take it.");
         used = std::strlen(out);
     }
     if (restart && used + 1 < size)
-        std::snprintf(out + used, size - used, " Your choice is saved and takes effect when the game starts again.");
+        std::snprintf(out + used, size - used, " Takes effect when the game starts again.");
 }
 
 // The words under the row's description: what the sound is doing now under MODE, in the
 // player's terms. ONOFFERED: On can be chosen on this output.
 inline void Sentence(int mode, const State& s, bool onOffered, char* out, std::size_t size)
 {
-    if (!s.supported) { std::snprintf(out, size, "Right now: not available (this OpenAL Soft has no HRTF)."); return; }
+    if (!s.supported) { std::snprintf(out, size, "Right now: not available."); return; }
     if (s.enabled) {
-        std::snprintf(out, size, mode == kAuto ? "Right now: on, in stereo (OpenAL Soft chose it: headphones, or its own settings)."
-                                               : "Right now: on, in stereo for headphones.");
+        std::snprintf(out, size, mode == kAuto ? "Right now: on (chosen automatically)." : "Right now: on.");
         return;
     }
     if (Surround(s.output)) {
         if (mode == kOn)
-            std::snprintf(out, size, "Right now: off. Stereo was asked for, but the output would only take %s.",
-                          OutputName(s.output));
+            std::snprintf(out, size, "Right now: off. This output only takes %s.", OutputName(s.output));
         else
-            std::snprintf(out, size, "Right now: off. The output is %s and is kept as it is.%s", OutputName(s.output),
-                          onOffered ? " Headset software with virtual surround can report this for headphones too; "
-                                      "on headphones, choose On."
-                                    : "");
+            std::snprintf(out, size, "Right now: off. The output is %s.%s", OutputName(s.output),
+                          onOffered ? " On headphones, choose On." : "");
         return;
     }
     if (s.status == STATUS_UNSUPPORTED_FORMAT) {
-        std::snprintf(out, size, "Right now: off. The output is surround (5.1, 7.1) or mono, which HRTF cannot use.");
+        std::snprintf(out, size, "Right now: off. This output is surround or mono.");
         return;
     }
-    if (s.status == STATUS_DENIED) { std::snprintf(out, size, "Right now: off. OpenAL Soft's settings file (alsoft.ini) forbids it."); return; }
-    std::snprintf(out, size, mode == kAuto ? "Right now: off (OpenAL Soft chose it: the output is not reported as headphones)."
-                                           : "Right now: off.");
+    if (s.status == STATUS_DENIED) { std::snprintf(out, size, "Right now: off (blocked by alsoft.ini)."); return; }
+    std::snprintf(out, size, mode == kAuto ? "Right now: off (no headphones reported)." : "Right now: off.");
 }
 
 }  // namespace kmrp_hrtf

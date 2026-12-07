@@ -52,44 +52,25 @@
 #include <map>
 
 namespace {
+// Short, in the game's own manner (Force Software's: "ON: ..." and "OFF: ..."); the maintainer,
+// 2026-12-07: "the description on the right needs to be much shorter, similar in how kotor
+// describes things". The full story is in docs/eax-openal-soft.md, sections 9 and 11.
 const char* const kEaxDescription =
-    "The game's 3D sound with the rooms it is heard in: the reverb of each room and how sounds are "
-    "muffled behind walls.\n\n"
-    "The game was made for Creative Labs EAX (TM) sound cards, which today's PCs do not have. KMRP "
-    "replaces them with OpenAL Soft, so EAX works on any sound device, headphones included, always "
-    "in its fullest version, EAX 3.\n\n"
-    "On: two more settings appear below, Environmental Reverb and Headphones 3D (HRTF).\n"
-    "Off: no room reverb. Both settings are hidden and kept as they are for when EAX is on again.\n\n"
+    "Room reverb and sounds muffled behind walls, through OpenAL Soft with EAX 3.\n\n"
+    "ON: Use environmental audio. Environmental Reverb and Headphones 3D appear below.\n\n"
+    "OFF: Do not use environmental audio.\n\n"
     "Force Software must be off.";
 const char* const kReverbDescription =
-    "How the sound rings on in each room.\n\n"
-    "Standard: the game's own. Each room is given one of a few ready-made kinds of reverb, so a "
-    "small hallway and a big hall sound alike, whatever they are made of and however full they "
-    "are.\n\n"
-    "KMRP: the reverb is worked out from the room itself. A bigger room rings on longer, a small "
-    "cabin shorter. What the room is made of counts: metal and stone ring on, wood less, carpet, "
-    "cloth and plants soften it. So do open doorways and the things in the room, as in real life: "
-    "crates, beds and consoles by their size and material, people and creatures by theirs, so a "
-    "crowded room rings less than an empty one. Outdoor places keep the game's own sound.\n\n"
-    "Near a doorway, the room ahead is heard coming in: its reverb and its background sound (wind, "
-    "the hum of machines) grow as you walk up to it, half and half at the doorway, instead of "
-    "changing at once as you step through.\n\n"
-    "In the game, F8 switches between the two, to compare them.";
+    "How sound echoes in each room.\n\n"
+    "STANDARD: The game's original reverb.\n\n"
+    "KMRP: Reverb shaped by each room's size, materials and contents, blending between rooms at "
+    "doorways.\n\n"
+    "F8 switches between the two in the game.";
 const char* const kHrtfDescription =
-    "Where the game's 3D sounds seem to come from, for headphones.\n\n"
-    "With HRTF (head-related transfer function), OpenAL Soft shapes each sound the way your head "
-    "and ears would, so on headphones a sound can be heard in front of you, behind you, above or "
-    "below, not only to the left or right. EAX and HRTF work together: Environmental Reverb is the "
-    "room a sound rings in, HRTF the direction it comes from.\n\n"
-    "Auto: OpenAL Soft decides. It uses HRTF when Windows reports the output as headphones, or when "
-    "its own settings file (alsoft.ini) asks for it. Speakers and surround keep their layout.\n"
-    "On: for headphones only. The sound is sent in stereo with HRTF, even when Windows or headset "
-    "software reports virtual surround (7.1). Turn the headset's own virtual surround off with it, "
-    "or the direction is worked out twice. On speakers it sounds odd.\n"
-    "Off: never. The ordinary mix, kept as the output has it; best for speakers and surround.\n\n"
-    "On is offered only when this output could be set to stereo HRTF. A saved On that this output "
-    "cannot take is kept, and Auto is used until it can. Music and the menus' sounds are not "
-    "changed, only the sounds placed in the world.";
+    "3D sound for headphones: sounds are heard in front, behind, above and below.\n\n"
+    "AUTO: Used when Windows reports headphones. Speakers keep their layout.\n\n"
+    "ON: Always used, in stereo. Headphones only; turn off your headset's own virtual surround.\n\n"
+    "OFF: Never used. Best for speakers.";
 
 // ---- What a row chooses ---------------------------------------------------------------------
 
