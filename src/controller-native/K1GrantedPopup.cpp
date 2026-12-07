@@ -155,6 +155,17 @@ void KmrpGrantedPopupFrameK1() {
     if (std::memcmp(&At<std::int32_t>(g_popup, kExtent), panel, sizeof panel) != 0) SetExtent(g_popup, panel);
 }
 
+// A destroyed control (KmrpTextLayoutForgetControlK1): when it is the remembered popup's
+// list, the popup is going away with it (character generation's ends, and with it its
+// popup), so nothing above reads it again. A new popup at the same address starts from its
+// own file extents. The Mac read a stale popup pointer and crashed (issue 124).
+void KmrpGrantedPopupForgetK1(void* control) {
+    if (!control || !g_popup || control != g_popup + kList) return;
+    g_popup = nullptr;
+    g_fit = Fitted{};
+    g_file = FileLayout{};
+}
+
 // After the fill's AddControls: remember the popup, then fit the list, OK and the panel to
 // its rows. `list` is LB_SKILLS, esi at the hook.
 extern "C" void __cdecl GrantedPopupFilledK1(void* list) {

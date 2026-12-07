@@ -974,6 +974,7 @@ void KmrpTextLayoutTrackControlK1(void* panel,void* control,const char* tag) {
 void KmrpTextLayoutForgetControlK1(void* control) {
     ForgetArtPlace(control);
     KmrpTextRowsForgetK1(control);
+    KmrpGrantedPopupForgetK1(control);
     for(auto& item:panels)item.second.controls.erase(control);
 }
 void KmrpTextLayoutForgetPanelK1(void* panel) {

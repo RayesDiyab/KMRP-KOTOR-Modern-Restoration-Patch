@@ -50,7 +50,7 @@ void RowsForget(void* control);
 void RowsViewport(int height);
 // The granted popup: rows have just been handed to `list`, and the popup grows with them each frame.
 void GrantedFilled(void* list);
-void GrantedFrame(void* manager);
+void GrantedFrame();
 
 // The menu text size and the icon size, percent (text_options.cpp).
 int TextSizePercent();

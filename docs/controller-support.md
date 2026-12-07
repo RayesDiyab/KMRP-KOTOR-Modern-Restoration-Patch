@@ -463,6 +463,17 @@ non-Xbox hardware has been tested yet (`controller-sdl-backend.md`). Proton
 and Steam Deck remain untested; use the explicit matrix and report procedure in
 [`linux-proton-steam-deck.md`](linux-proton-steam-deck.md).
 
+**Steam Input with a keyboard and mouse template (issue 120).** A player at 2560x1440
+reported that the Xbox-style layout showed, but the right stick moved the mouse pointer
+and most buttons did not do what their prompts said. That is what a Steam Input template
+that maps the pad to keys and the mouse does while KMRP also reads the same pad: the
+right stick reaches the game as mouse movement, which also switches the HUD back to the
+PC style, and each button arrives once as the pad's and once as the template's key. It is
+not reproduced here (no Steam Input template was run on Windows); the Linux installer
+already tells the player to pick the Gamepad template for the same reason
+(`OfferSteamLayout`, `src/installer-linux/MainWindow.cs`). The README now tells players
+to choose **Gamepad**, or to turn Steam Input off for KOTOR.
+
 ## Dynamic controller prompts
 
 The PC data contains two prompt systems rather than one switchable set:

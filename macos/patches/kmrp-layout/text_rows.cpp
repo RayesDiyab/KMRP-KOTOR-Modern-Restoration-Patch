@@ -28,6 +28,7 @@
   A row is forgotten by CSWGuiControl's destructor (text_fit.cpp, KmrpTextControlDestroyed).
 */
 #include "text_fit.h"
+#include "text.h"
 
 #include "../../tools/kmrp-iconsize.h"
 
@@ -132,9 +133,10 @@ struct State {
     int viewportHeight = 720;
     bool iconsScaled = false;   // the slider has left its default this session
     int iconPercent = -1, iconHeight = 0;
-    // The granted popup (GrantedFrame): what its fill left.
+    // The granted popup (GrantedFrame): what its fill left, and its list (LB_SKILLS), the one
+    // object GrantedFrame reads. Both are dropped when the list is destroyed (RowsForget).
     void* grantedPending = nullptr;
-    struct { bool valid; int list[4], ok[4], panel[4], row, rows; } granted = {};
+    struct { bool valid; void* box; int list[4], ok[4], panel[4], row, rows; } granted = {};
 };
 State& TheState() {
     static State* state = new State;
@@ -512,6 +514,7 @@ void GrantedBaseline(void* list) {
     all.granted.row = At<int>(list, kListTallest);
     const int count = At<int>(list, kListRowCount), fit = At<short>(list, kListVisible);
     all.granted.rows = count < fit ? count : fit;
+    all.granted.box = list;
     all.granted.valid = true;
 }
 
@@ -684,18 +687,24 @@ void RowsForget(void* control) {
     all.charts.erase(control);
     for (auto& list : all.lists)
         if (list.second.rows.erase(control)) list.second.valid = false;
+    if (all.grantedPending == control) all.grantedPending = nullptr;
+    if (all.granted.box == control) all.granted = {};
 }
 
 void GrantedFilled(void* list) {
     if (list && At<std::uintptr_t>(static_cast<char*>(list) - kGrantedList, 0) == kGrantedVtable) TheState().grantedPending = list;
 }
 
-void GrantedFrame(void* manager) {
+// The popup is the one whose fill set the baseline (granted.box), not a field of the frame's
+// manager: the manager's +0x128 held 0x0000103500000000 at character generation's feats step
+// and the vtable read there crashed (issue 124, 2026-12-04). Windows keeps the filled popup
+// the same way (K1GrantedPopup.cpp).
+void GrantedFrame() {
     State& all = TheState();
-    if (!all.granted.valid) return;
-    char* const popup = At<char*>(manager, 0x128);
-    if (!popup || At<std::uintptr_t>(popup, 0) != kGrantedVtable) return;
-    void* const list = popup + kGrantedList;
+    if (!all.granted.valid || !all.granted.box) return;
+    void* const list = all.granted.box;
+    char* const popup = static_cast<char*>(list) - kGrantedList;
+    if (!text::Readable(popup, kGrantedOk + 0x18) || At<std::uintptr_t>(popup, 0) != kGrantedVtable) return;
     const int row = At<int>(list, kListTallest);
     const int count = At<int>(list, kListRowCount);
     if (row <= 0 || row > 32767 || count <= 0 || count > 64) return;

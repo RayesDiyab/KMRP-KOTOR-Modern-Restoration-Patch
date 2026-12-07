@@ -714,6 +714,27 @@ Built 2026-11-14 from `2497b9d` with these changes uncommitted.
 - **The 500 ms controller diagnostic polls only with debug logs on.** It read two analog
   events with the consuming `PollInput` every half second whatever the setting; harmless,
   but the diagnostic was useless without the log.
+- **No tooltip anywhere: the party portraits, the HUD's menu buttons and the rest (issue
+  119).** The game draws a panel only while it fits the screen: `CSWGuiPanel::Draw`
+  (`0x0040B760`) skips one whose right or bottom edge passes the screen's. At any size not in
+  the game's own list the tooltip panel is `tooltip6x4.gui`, and KMRP's 3440x1440 copy of it
+  (`assets/override-3440x1440/tooltip6x4.gui`, the gold file Live Adaptive Layout carries to
+  every size) had a 2560x1600 root where the other four tooltip files have 3440x1440. So the
+  panel was 160 px taller than a 1440 screen, and at other sizes the same ratio made it too
+  tall too (at 960x720 it was 714x800). The root is now 3440x1440, the table is made again,
+  and `Test-LiveLayout.py` stops on any gold root that does not fit 3440x1440 (only this one
+  did). *Seen in game on 2026-12-07* at 3440x1440: the leader's portrait shows its tooltip
+  (name, Vitality, Force, Level and the XP needed), and the Options button at the screen's
+  right edge shows its own. Before the fix the game marked both tooltips shown and drew
+  nothing.
+- **A crash at character creation's feats step on the Mac (issue 124).** The Mac's frame code
+  for the "granted" popup read the popup from the frame's GUI manager at `+0x128`, which held
+  `0x0000103500000000` there, and the vtable read through it crashed. It now reads the popup
+  its own fill remembered, checks the memory is readable, and forgets it when the popup's list
+  is destroyed. Windows already kept the filled popup; it now forgets it too when the list is
+  destroyed (`KmrpGrantedPopupForgetK1`), so a popup freed at the end of character creation is
+  never read again. The Mac change is built only on the Mac (macOS handoff item 176); the
+  Windows module was seen to start and run.
 ## [1.6.0] -- 2026-11-13
 
 **The released files.** Three installers, published on the `v1.6.0` release:

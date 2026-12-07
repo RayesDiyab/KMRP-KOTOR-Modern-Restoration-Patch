@@ -60,6 +60,7 @@
 #include <vector>
 
 extern "C" void* CGLGetCurrentContext();
+extern "C" void KMRP_GrantedForget(void* control);   // granted_popup.cpp
 
 namespace kmrp {
 namespace textfit {
@@ -931,6 +932,7 @@ void ForgetControl(void* control) {
     all.artPlaces.erase(control);
     all.captionsLike.erase(control);
     RowsForget(control);
+    KMRP_GrantedForget(control);
     for (auto& item : TheState().panels) item.second.controls.erase(control);
 }
 void ForgetPanel(void* panel) {
@@ -1018,7 +1020,7 @@ void Frame(void* manager) {
         if (item.second.resource == "container") Container(item.first, width);
         else if (item.second.resource == "dialog") Dialogue(item.first, height);
     }
-    GrantedFrame(manager);
+    GrantedFrame();
 }
 
 }  // namespace textfit

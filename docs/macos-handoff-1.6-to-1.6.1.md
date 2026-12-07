@@ -670,6 +670,33 @@ wrapper never ran, and it returned with ESI changed. Windows' recipe dropped it.
 Mac needs:** if the Mac's map patch wraps the same call, it is dead code there too; nothing
 else. Rumble's blank cutoff (Windows now 10 m) needs nothing: the Mac already uses 10 m.
 
+## 176. The granted popup is read from its fill, not from the GUI manager (Mac source changed, 2026-12-07, issue 124)
+
+A Mac player crashed at character creation's feats step in `kmrp::textfit::GrantedFrame`:
+it read the popup from the frame's GUI manager at `+0x128`, which held
+`0x0000103500000000`. This time the Mac source itself was changed, in
+`macos/patches/kmrp-layout`:
+
+- `text_rows.cpp`: the baseline keeps the list it was read from (`granted.box`).
+  `GrantedFrame()` takes no argument now. It reads that list's popup, checks the memory with
+  `text::Readable`, and checks the vtable. `RowsForget` drops the baseline when that list
+  is destroyed.
+- `granted_popup.cpp`: `KMRP_GrantedForget`, called from `ForgetControl` in
+  `text_fit.cpp`, forgets the remembered popup when its list is destroyed.
+- `text_fit.h` and `text_fit.cpp`: the new `GrantedFrame()` signature and the forget call.
+
+They pass a syntax check with clang on Windows, with a stub `mach/mach.h`. **What the Mac
+needs:** build it, then repeat the reporter's steps: a new game, character creation to the
+feats step, and a level-up whose granted popup shows. Windows' `KmrpGrantedPopupForgetK1`
+is the same forget.
+
+## 177. The gold tooltip panel fits the screen (Windows 2026-12-07, issue 119)
+
+`assets/override-3440x1440/tooltip6x4.gui` had a 2560x1600 root, so the game skipped the
+tooltip panel at every size. The root is now 3440x1440, and `macos/tools/kmrp-livelayout-table.h`
+was made again: one row changed. **What the Mac needs:** nothing beyond a rebuild, since
+the Mac reads the same table. Then check that a portrait's tooltip shows at 3024x1964.
+
 ## Windows-only changes from 1.6.0 to 1.6.1 (nothing for the Mac)
 
 | Change | Commit | Why not the Mac |

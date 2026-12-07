@@ -143,6 +143,15 @@ extern "C" __attribute__((visibility("default"))) void KMRP_GrantedFill(void* li
     if (granted) FitRows(popup);
 }
 
+// A destroyed control (text_fit.cpp, ForgetControl): when it is the remembered popup's list,
+// the popup goes with it, so IsGrantedRow never reads it again; a new popup at the same address
+// starts from its own file extents (issue 124; Windows' KmrpGrantedPopupForgetK1).
+extern "C" void KMRP_GrantedForget(void* control) {
+    if (!control || !g_popup || control != g_popup + kList) return;
+    g_popup = nullptr;
+    g_file = FileLayout{};
+}
+
 // SetExtent's last call, after this popup's rows' hex, icon and text are refitted. rect is
 // SetExtent's own local copy of the text's rect.
 extern "C" __attribute__((visibility("default"))) void KMRP_GrantedRowText(void* text, int32_t* rect) {

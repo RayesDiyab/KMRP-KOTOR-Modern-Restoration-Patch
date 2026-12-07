@@ -1431,7 +1431,7 @@ static const LLRow LL_ROWS_59[] = {  /* partyselection.gui */
     { "BTN_ACCEPT", "", { 1, 0, 1, 0 }, { 392, 1116, 1263, 99 }, LL_NO_PADDING, LL_NO_ALIGN, LL_NO_FILL, 0, LL_NO_DIMENSION },
 };
 static const LLRow LL_ROWS_60[] = {  /* tooltip6x4.gui */
-    { "", "", { 1, 0, 1, 0 }, { 0, 0, 2560, 1600 }, LL_NO_PADDING, LL_NO_ALIGN, LL_NO_FILL, 0, LL_NO_DIMENSION },
+    { "", "", { 1, 0, 1, 0 }, { 0, 0, 3440, 1440 }, LL_NO_PADDING, LL_NO_ALIGN, LL_NO_FILL, 0, LL_NO_DIMENSION },
     { "tooltip", "", { 1, 0, 1, 0 }, { 210, 176, 146, 29 }, LL_NO_PADDING, LL_NO_ALIGN, LL_NO_FILL, 0, LL_NO_DIMENSION },
 };
 static const LLRow LL_ROWS_61[] = {  /* tooltip8x6.gui */

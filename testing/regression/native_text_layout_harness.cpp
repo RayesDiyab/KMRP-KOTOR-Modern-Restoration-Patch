@@ -16,6 +16,7 @@ void KmrpTextRowsForgetK1(void*) {}
 void KmrpTextRowsViewportK1(int) {}
 #endif
 void KmrpGrantedPopupFrameK1() {}  // K1GrantedPopup.cpp: the popup is not part of these mocks
+void KmrpGrantedPopupForgetK1(void*) {}
 int hudTextSize=50;  // K1TextOptions.cpp's size for a font; 50 is the original size
 int KmrpTextSizeForFontK1(const char*) {return hudTextSize;}
 namespace Mock {

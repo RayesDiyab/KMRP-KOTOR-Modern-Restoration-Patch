@@ -393,6 +393,13 @@ set `Style=PC` under `[Hud]` in `KMRP\controller.ini` in the game folder
 [docs/controller-standalone.md](docs/controller-standalone.md) and
 [docs/controller-xbox-hud.md](docs/controller-xbox-hud.md). Windows only.
 
+**If the right stick moves the mouse pointer, or buttons do not do what their prompts
+say,** Steam Input is most likely giving KOTOR a keyboard and mouse layout at the same
+time as KMRP reads the pad, so each press arrives twice (issue 120). In Steam, set KOTOR's
+controller layout to **Gamepad** (KOTOR, the controller icon, Edit Layout, Templates,
+Gamepad, Apply), or turn Steam Input off for KOTOR (Properties, Controller). KMRP reads Xbox
+pads, PlayStation, Switch and Steam Deck controllers itself and needs no Steam template.
+
 ### With KOTOR Patch Manager
 
 KMRP is two KPM patches, each working without the other: `KMRP.kpatch` and the
