@@ -145,6 +145,9 @@ void BaseInput(void* control, int event, int value) {
 
 // Rewrite only a handled event to the unused 0x41. The original entry can then
 // execute normally, including its EAX load and test, without a consumed exit.
+// Unused as a callback too: none of the game's 515 calls of CSWGuiControl::AddEvent
+// (0x0041AB20) pushes 0x41 (read from the executable, 2026-12-07; four pass the event
+// in a register), and a control runs a callback only for its own event number.
 extern "C" int __cdecl KeyboardNavigateK1(void* control, int* eventSlot, int* valueSlot) {
     if (!control || !eventSlot || !valueSlot) return 0;
     const int event = *eventSlot, value = *valueSlot;

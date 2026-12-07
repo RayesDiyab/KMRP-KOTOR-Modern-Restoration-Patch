@@ -11,10 +11,13 @@
 //   record's dwOfs. A match stores the value on the description, and PollInput
 //   returns it as a float.
 //
-// Nothing in that chain was removed. Only two things are missing: the joystick
-// device count is a hardcoded zero, and no description names a joystick
-// control. This file supplies both, then reads the result back through the
-// engine's own PollInput.
+// Nothing in that chain was removed. What is missing is the joystick device count, a
+// hardcoded zero, which this file supplies. The game does describe joystick controls
+// itself (SetEventDescriptions, 0x005EEB10): in the gameplay class (0) events 0x08 and
+// 0x07 on the stick's X and Y, in free look (4) events 0x03 and 0x04 on them, and
+// 0x0B, 0x0C and 0x0D in both. The pad's axis records land on those. KMRP's own two
+// axis events take only where no description already uses the control (see the
+// AddEvent loop below).
 
 #include "K1EngineAddresses.h"
 #include "K1NativeJoystick.h"
@@ -58,30 +61,20 @@ namespace {
 constexpr std::uintptr_t K1_CREATE_NEW_EVENT   = 0x005E0E20;  // CExoInputInternal
 constexpr std::uintptr_t K1_ADD_EVENT          = 0x005E0FA0;  // CExoInputInternal
 constexpr std::uintptr_t K1_POLL_INPUT         = 0x005E23C0;  // PollInput_2
-// The CRT free, distinct from operator delete above. Named `_free` in the
-// symbol archive, and the same address KPM's grass patch documents as the one
-// that guards NULL explicitly.
+// Vector::Normalize, which the stick-normalize hook calls itself on the keyboard path.
 constexpr std::uintptr_t K1_VECTOR_NORMALIZE   = 0x004AB130;
 
-// GetMinUseable returns this float for a joystick axis, and ScaledValue treats
-// it as a deadzone: 8191.75 of 32767 is exactly a quarter of full deflection,
-// which is far too much for a modern thumbstick. Lowered at startup so the
-// engine imposes none, and a radial deadzone is applied here instead -- see
-// K1_STICK_DEADZONE. Doing both would stack two deadzones.
+// GetAxisDeadZone returns this float for a joystick axis, and GetControlValue
+// (0x005DFD80) treats it as a deadzone: 8191.75 of 32767 is exactly a quarter of
+// full deflection, which is far too much for a modern thumbstick. Lowered at startup
+// so the engine imposes none, and a radial deadzone is applied here instead (see
+// K1_STICK_DEADZONE). It applies only to the engine's own scaled axis events (0x07,
+// 0x08, 0x0C and 0x0D), never to this module's events, so only for those would the
+// two deadzones stack.
 constexpr std::uintptr_t K1_JOY_MIN_USEABLE     = 0x0074D708;
 
 // CExoInputInternal offsets.
-constexpr std::size_t K1_INPUT_DEVICE_COUNT    = 0x158;  // keyboard + mouse + pads
-constexpr std::size_t K1_INPUT_RAW             = 0x140;  // CExoRawInputInternal*
-
-// The accumulated mouse delta. UpdateCamera reads both through GetMouseDelta,
-// and feeds the X component -- scaled by the mouse sensitivity setting and by
-// the invert flag at 0x007A22A4 -- into CSWCModule::TiltCamera, which rotates
-// the camera. Writing here is how the right stick reaches the camera at all:
-// event 0x11C, the only other camera input, is a keyboard two-button axis on
-// DIK_A/DIK_D and cannot take a joystick description.
-constexpr std::size_t K1_MOUSE_DELTA_X          = 0x3A0;
-constexpr std::size_t K1_MOUSE_DELTA_Y          = 0x3A4;
+constexpr std::size_t K1_INPUT_DEVICE_COUNT    = 0x158;  // m_nSlots: keyboard + mouse + pads
 
 // Control slots, indices into the +0x164 control-code table. Populated by the
 // engine's own constructor on every launch, joystick entries included.
@@ -94,7 +87,7 @@ constexpr int K1_DEVICE_JOYSTICK = 2;
 
 // The per-pad raw state array, which vanilla never allocates because vanilla
 // has no pad. CExoInputInternal+0x140 is the CExoRawInputInternal;
-// CExoRawInputInternal+0x30 is the array base; GetLastState indexes it as
+// CExoRawInputInternal+0x30 is the array base; GetLastState (GetJoystickAxis) indexes it as
 // base + (deviceIndex - 2) * 0x74 at 0x005E397F-0x005E3985. Four slots is
 // more than the one pad the device count claims, and costs 464 bytes once.
 constexpr std::size_t K1_INPUT_RAW_INPUT      = 0x140;
@@ -161,8 +154,8 @@ constexpr int K1_EVENT_Y     = 0x2A;
 constexpr int K1_EVENT_BLACK = 0x2B;
 
 // Screen cycling, natively. The InGameMenu registers these on each of its eight
-// tabs, and the handlers are CGuiInGame::PrevSWInGameGui (0x00624C00) and
-// NextSWInGameGui (0x00624C30). This is the engine's own "previous / next
+// tabs, and the handlers are CSWGuiInGameMenu::OnShoulderLeft (0x00624C00) and
+// OnShoulderRight (0x00624C30). This is the engine's own "previous / next
 // screen", so the triggers need no synthetic keystroke.
 constexpr int K1_EVENT_PREV_SCREEN = 0x35;
 constexpr int K1_EVENT_NEXT_SCREEN = 0x36;
@@ -199,9 +192,10 @@ struct ButtonBinding {
 // 0x82. Those slots are unused, so the pad's four directions bind to the
 // retained scroll and D-pad events and menus become navigable.
 //
-// Which code is which direction is NOT established -- the engine's decoder
-// derives them from bit shifts this code has not unpicked -- so the pairing
-// below is a first guess and may need two of the four swapped after a playtest.
+// Which hat angle the decoder gives which code does not matter here: each binding
+// sends the code its own slot maps to (the CExoInputInternal constructor's table:
+// slot 0x7F to 0x384, 0x80 to 0x38C, 0x81 to 0x388, 0x82 to 0x390), so a press
+// reaches the event registered for that slot whatever the decoder does.
 constexpr ButtonBinding K1_DPAD[] = {
     { 0x0001, 0x7F, 0x31, "Up"    },   // code 0x384 -> retained scroll up
     { 0x0002, 0x81, 0x32, "Down"  },   // code 0x388 -> retained scroll down
@@ -487,11 +481,12 @@ constexpr std::uintptr_t K1_GET_IN_FREE_LOOK    = 0x005EE230;  // CClientExoApp:
 // and +0x3A4 to its second, and UpdateCamera reloads only the second, for the
 // mode-gated tilt at 0x0063FCC0. Writing +0x3A0 could never rotate anything.
 //
-// Horizontal rotation is CSWCModule::RotateCamera, called from UpdateCamera at
-// 0x005F601F with the negated event 0x11C axis value and the frame delta the
-// caller was given (the global at 0x0078E574, pushed at 0x006039A7). Its
-// receiver is [CClientExoAppInternal+0x18], which 0x006039CA confirms by
-// calling RotateCamera(0, 0) through the same field when input is suppressed.
+// Horizontal rotation is CSWCModule::AcclTurnCamera (0x00640090), called from
+// UpdateCamera at 0x005F601F with the negated event 0x11C axis value, only when that
+// value is not zero. It takes a second float (ret 8) that it never reads; the frame
+// delta is passed there as the engine does. Its receiver is
+// [CClientExoAppInternal+0x18], which 0x006039CA confirms by calling it with (0, 0)
+// through the same field when input is suppressed.
 //
 // Event 0x11C cannot carry the stick instead: it is a live type-4 two-button
 // axis on the keyboard device (slots 0x36 / 0x33), and PollInput's type-4 path
@@ -499,30 +494,30 @@ constexpr std::uintptr_t K1_GET_IN_FREE_LOOK    = 0x005EE230;  // CClientExoApp:
 // there is no value to write. Repointing its slots would take the keyboard's
 // own camera turn away. Hence a direct call to the engine's own function.
 // Pre-rendered movies. The player object is the global at 0x007A3CF4 and
-// CExoMoviePlayerInternal::CancelMovie is 0x00404C40, __thiscall with two stack
-// arguments.
+// CExoMoviePlayerInternal::SetSkip(n, force) is 0x00404C40, __thiscall with two
+// stack arguments.
 //
-// Called as CancelMovie(player, 0, 0) on purpose. Its second argument is a
-// force flag: non-zero takes the branch at 0x00404C5C and raises the cancel flag
-// at [player+0x14] unconditionally, while zero goes through the engine's own
-// guard at 0x00404C4D --
+// Called as SetSkip(player, 0, 0) on purpose. Its second argument is a force
+// flag: non-zero takes the branch at 0x00404C5C and raises the abort flag at
+// [player+0x14] unconditionally, while zero goes through the engine's own guard
+// at 0x00404C4D --
 //
-//     cmp dword ptr [ecx+0x30], 1     ; is this movie cancellable at all
-//     jne 0x00404C69                  ; if not, only record the result field
+//     cmp dword ptr [ecx+0x30], 1     ; is a movie in the playing state
+//     jne 0x00404C69                  ; if not, only store n at +0x18
 //
 // so passing zero honours the game's own rule about which movies may be
-// skipped rather than overriding it. The keyboard's Space path does the same.
+// skipped rather than overriding it. The game's own Escape and mouse-button paths
+// make the same call (0x0040523C, 0x00405317, 0x0040536E).
 //
 // There is no retained controller event for this: movies own the game loop, so
 // CExoInput is not being polled and no description can be delivered. A direct
 // bridge from inside the movie loop is the only path, which is why the poll runs
 // from a hook inside CExoMoviePlayerInternal::PlayMovieLoop.
-constexpr std::uintptr_t K1_MOVIE_PLAYER_PTR   = 0x007A3CF4;
 
-// The two fields CancelMovie's own guard reads before it will cancel anything.
-// They have to be tested HERE as well, because the call is not side-effect free
-// when the guard fails -- see NativeMovieFrameK1.
-constexpr std::size_t K1_MOVIE_PLAYING     = 0x30;   // CExoMoviePlayerInternal::movie_playing
+// The two fields SetSkip's own guard reads before it will abort anything; tested
+// here as well, so a movie that may not be skipped is left entirely alone (see
+// NativeMovieFrameK1).
+constexpr std::size_t K1_MOVIE_PLAYING     = 0x30;   // CExoMoviePlayerInternal state, 1 while playing
 constexpr std::size_t K1_MOVIE_ENTRY_SKIPPABLE = 0x9C;   // skippable_flags[current entry]
 
 
@@ -532,8 +527,8 @@ constexpr std::size_t K1_MOVIE_ENTRY_SKIPPABLE = 0x9C;   // skippable_flags[curr
 // accidental skip likelier, so the extra two are left out until asked for.
 constexpr std::uint16_t K1_MOVIE_SKIP_MASK = 0x1000 | 0x0010;   // A | START
 
-constexpr std::uintptr_t K1_ROTATE_CAMERA       = 0x00640090;  // CSWCModule::RotateCamera
-constexpr std::uintptr_t K1_PITCH_CAMERA        = 0x0063FDB0;  // CSWCModule, free look's pitch rate
+constexpr std::uintptr_t K1_ROTATE_CAMERA       = 0x00640090;  // CSWCModule::AcclTurnCamera
+constexpr std::uintptr_t K1_PITCH_CAMERA        = 0x0063FDB0;  // CSWCModule::AcclTiltCamera, free look's pitch rate
 // The stick's up is +1 here (XInput); the engine's joystick Y runs the other way.
 constexpr float          K1_FREELOOK_PITCH_SIGN = -1.0f;
 constexpr std::size_t    K1_INTERNAL_CAMERA_OWNER = 0x18;      // CClientExoAppInternal+0x18
@@ -584,7 +579,7 @@ using OperatorDeleteFn = void(__cdecl*)(void*);
 using NormalizeFn      = void(__thiscall*)(void*);
 using RotateCameraFn   = void(__thiscall*)(void*, float, float);
 using PitchCameraFn    = void(__thiscall*)(void*, float);
-using CancelMovieFn    = void(__thiscall*)(void*, int, int);
+using CancelMovieFn    = void(__thiscall*)(void*, int, int);   // CExoMoviePlayerInternal::SetSkip
 
 
 
@@ -653,7 +648,7 @@ constexpr float K1_AXIS_FULL_SCALE = 32767.0f;
 // above about 3% already silences drift completely. 8% did that. 25% is chosen
 // deliberately larger, to put the whole low range under the player's thumb
 // rather than to fix drift -- it matches the quarter-travel the engine's own
-// GetMinUseable threw away, and leaves 75% of the travel for the proportional
+// GetAxisDeadZone threw away, and leaves 75% of the travel for the proportional
 // range.
 //
 // It only became a sensible choice once the analog magnitude actually reached
@@ -920,7 +915,8 @@ bool DescriptionPresentK1(void* input, int eventId)
 //
 // g_stick.input is what the GetEvents hook last saw, and the engine can destroy
 // that object before the hook runs again. A change of resolution does (the
-// CExoInput at 0x007A39E4 is deleted and the global zeroed at 0x00604344, then a
+// CExoInput at 0x007A39E4 is deleted at 0x00604344 and the global zeroed at 0x0060434A
+// (StopServices), then a
 // new one is made), from the Options screen's OK, which is after GetEvents in the
 // frame; with a save loaded the movement hook then ran in that same frame and
 // wrote the device count into the freed object, read a raw-input pointer out of it
@@ -1020,13 +1016,13 @@ void EnsureNativeJoystickK1(void* exoInputInternal)
         return;                     // leave g_stick.registered false and retry
     }
 
-    // AddEvent(eventId, inputClass) -- note the order; it is not
-    // (class, event). Gameplay needs the PC class; the GUI class is registered
-    // too so the same axes can drive menus later.
-    // Registered in every input class. Which class is active in gameplay was
-    // read as 0 at the main menu and is not safe to assume elsewhere, and a
-    // description only receives values while its (class, device) list is the
-    // one being matched.
+    // AddEvent(eventId, inputClass): note the order; it is not (class, event).
+    // Tried in every input class, and refused in two: AddEvent (0x005E0FA0) adds
+    // nothing where another description already uses the same control and device in
+    // that class (IsControlUsed, 0x005E0480), and the game's own describe the stick in
+    // the gameplay class (0) and free look (4). So the log's add= reads [0 3 3 3 0 3],
+    // and in those two classes the pad's axes reach the game through its own events
+    // (0x08/0x07 and 0x03/0x04).
     for (int cls = 0; cls < 6; ++cls) {
         g_stick.addResult[cls] =
             (addEvent(exoInputInternal, K1_EVENT_JOY_X, cls) != 0 ? 1 : 0) |
@@ -1165,7 +1161,11 @@ void EnsureNativeJoystickK1(void* exoInputInternal)
         // 0x0062184C decides which by camera mode. It can therefore sit on
         // exactly one button, and that is where target cycling backwards is: LT
         // since 2026-10-19 (the Xbox's), LB before. So free look is left with LT
-        // natively, and with R3 through PerformPendingFreeLookExitK1.
+        // natively, and with R3 through PerformPendingFreeLookExitK1. The left stick
+        // leaves it too, as the movement keys do: in free look the pad's axis records
+        // land on the game's own events 0x03 and 0x04 (SetEventDescriptions,
+        // 0x005EEB10), whose handler leaves free look on a change from the previous
+        // state, and the stick's previous state block (raw input +0x30) stays zero.
         //
         // The alternative was a second slot on the same description, keeping the
         // exit on R3 at the cost of R3 in the world firing 0x01 and 0x06
@@ -1847,10 +1847,11 @@ bool ReadNativeStickK1(float& x, float& y)
         return false;
     }
 
-    // Read back through the engine's own path rather than from XInput directly.
-    // That is the point of the exercise: if the description, the record and the
-    // matching are not all working, this returns zero and the keyboard keeps
-    // control, instead of movement silently bypassing the pipeline under test.
+    // Read back through the engine's own path, for the log only (the caller says
+    // diagnostics only). In the gameplay class it always reads 0: KMRP's axis events
+    // are not in that class (the AddEvent loop above), and PollInput (0x005E23C0)
+    // answers 0 for an event a class lacks. pollByClass shows the classes where they
+    // took.
     auto poll = EngineFn<PollInputFn>(K1_POLL_INPUT);
     const float rawX = poll(input, K1_EVENT_JOY_X, K1_CLASS_PC);
     const float rawY = poll(input, K1_EVENT_JOY_Y, K1_CLASS_PC);
@@ -1891,17 +1892,9 @@ extern "C" void __cdecl NativeJoystickDumpK1();
 
 // CExoInputInternal::GetEvents entry, ecx = the input singleton. Runs every
 // frame; the registration inside is idempotent and cheap after the first call.
-// Add the right stick to the accumulated mouse delta, so the camera rotates.
-//
-// The timing is what makes this work without a new hook. ProcessInput calls
-// UpdateMouseDelta at 0x006228A3, then GetEvents -- this hook -- at 0x006228D2,
-// and UpdateCamera runs later in the frame. So this lands after the delta is
-// computed and before the camera reads it. Adding rather than assigning leaves a
-// real mouse working normally in the same frame.
-//
-// Nothing here moves the cursor: the cursor is positioned elsewhere, and these
-// two fields are only ever read by GetMouseDelta, whose single caller is
-// UpdateCamera.
+// The right stick turns the camera through the engine's own AcclTurnCamera and
+// AcclTiltCamera (free look's pitch), on the camera owner at CClientExoAppInternal+0x18.
+// The mouse delta at +0x3A0/+0x3A4 is not touched. Nothing here moves the cursor.
 void FeedNativeCameraK1(void* clientInternal)
 {
     ++g_stick.cameraFeedCalls;
@@ -1930,10 +1923,12 @@ void FeedNativeCameraK1(void* clientInternal)
         ++g_stick.cameraBelowDeadzone;
         g_stick.cameraApplied = 0.0f;
         // The mouse has no say over the camera while the pad is in use. UpdateCamera has
-        // just turned it for a cursor at a screen edge, and RotateCamera only stored that
-        // in camera+0x10C for the camera update later in the frame, so storing nothing
-        // here takes the turn back, as the engine does at 0x006039CA when input is
-        // suppressed. Under Proton the turn came as a nudge at each face button and each
+        // just turned it for a cursor at a screen edge, and AcclTurnCamera(0) takes that
+        // back, as the engine does at 0x006039CA when input is suppressed: in combat (the
+        // combat camera's turn), and in camera modes 3 (camera+0x100 and +0x10C), 5 (the
+        // player's turn) and 7 (the navigate turn). In any other mode it adds 0 to the
+        // target's turn and undoes nothing. It also stops the keyboard's own turn in a
+        // frame the pad counts as active, the same event 0x11C path. Under Proton the turn came as a nudge at each face button and each
         // return from a menu (2026-11-03). Touching the mouse gives the camera back.
         void* const camera = *FieldAt<void*>(clientInternal, K1_INTERNAL_CAMERA_OWNER);
         if (IsControllerInputActiveK1() && LooksLikePointerK1(camera)) {
@@ -2161,7 +2156,11 @@ namespace {
 //   * a release (value 0) is made inert, so it can never click anything;
 //   * A with no button in focus is left alone: the screen's own A, as on Xbox.
 // Inert is 0x41: above every dispatcher's 0x27..0x40 table, outside
-// CSWGuiNavigable's 0x2F..0x40, and registered by no AddEvent call in the image.
+// CSWGuiNavigable's 0x2F..0x40, and given to no control by CSWGuiControl::AddEvent.
+// The game's input layer does have an event 0x41, the mouse's X (SetEventDescriptions
+// at 0x005EEFED; the client's HandleInputEvent calls SetMouseX for it), but the
+// rewritten number only travels down the panel and its active control, never back
+// into CExoInput or the client, and no panel or control handles 0x41 itself.
 constexpr int K1_GUI_EVENT_INERT = 0x41;
 
 struct ChargenPressK1 { bool active; int reentries; };
@@ -2344,18 +2343,20 @@ extern "C" void __cdecl NativeMovieFrameK1(void* moviePlayer)
     }
     g_movie.armed = false;             // one press, one skip
 
-    // Only call it when the engine would actually cancel. CancelMovie is NOT
-    // side-effect free when its own guard fails:
+    // Only call it when the engine would actually abort. SetSkip still stores its
+    // first argument when its own guard fails:
     //
     //   00404C4D  cmp dword ptr [ecx+0x30], 1
-    //   00404C50  jne 0x00404C69          ; "not cancellable"
+    //   00404C50  jne 0x00404C69          ; not playing
     //   00404C69  mov dword ptr [ecx+0x18], arg1   <-- still writes
     //
-    // Both branches write [player+0x18], which is what the code after the movie
-    // loop reads. So pressing skip during a story movie that may not be skipped
-    // left the movie running and quietly zeroed its result, and the game came
-    // back from the vision to a black screen with only the HUD, and then died.
-    // Reported from play, and the reason this guard exists.
+    // [player+0x18] is the "skip the rest of the playlist" flag, read only by the
+    // movie thread after an abort and reset at each playlist's end, so writing 0
+    // there can only clear a pending skip-all; the game's own Escape and click make
+    // this call unguarded. The guard was added after a report from play of a black
+    // screen with only the HUD after a vision, when skip was pressed during a movie
+    // that may not be skipped; this call cannot have caused that, and what did is
+    // not known. The guard is kept: it declines only a call that does nothing.
     const int cancellable = *FieldAt<int>(moviePlayer, K1_MOVIE_PLAYING);
     void* const ready = *FieldAt<void*>(moviePlayer, K1_MOVIE_ENTRY_SKIPPABLE);
     if (cancellable != 1 || ready == nullptr) {
@@ -2385,8 +2386,8 @@ extern "C" void __cdecl NativeNoteMouseK1(void* manager, int mouseX, int mouseY)
 }
 
 
-// CSWGuiPanel::ReleaseGff, with ecx holding the panel. Every one of the 68 panel
-// constructors calls this as its last act, and it is the last instant at which a
+// CSWGuiPanel::ReleaseGff (UnloadResource, 0x0040B8F0), with ecx holding the panel.
+// Every panel constructor calls it as its last act (the panel destructor once more), and it is the last instant at which a
 // control can be added: it deletes the parsed .gui the binder resolves tags
 // against. Panels that are not party screens are left alone.
 // debug-logs=2: a GUI frame that comes long after the one before, into
@@ -2585,7 +2586,7 @@ void LogMipmapCapsOnce()
     if (++frames != 120) return;   // well after the renderer has started and asked
     const unsigned* mask = reinterpret_cast<const unsigned*>(K1_GL_EXTENSION_MASK);
     const unsigned* sgis = reinterpret_cast<const unsigned*>(K1_GL_SGIS_MIPMAP_BIT);
-    const unsigned* ati = reinterpret_cast<const unsigned*>(K1_GL_ATI_MIPMAP_BIT);
+    const unsigned* ati = reinterpret_cast<const unsigned*>(K1_GL_ATI_SHADER_BIT);
     const int* answer = reinterpret_cast<const int*>(K1_GL_MIPMAP_ANSWER);
     if (!IsReadableK1(mask, 4) || !IsReadableK1(sgis, 8) || !IsReadableK1(answer, 4)) return;
     using GetString = const unsigned char*(WINAPI*)(unsigned);
@@ -2816,10 +2817,14 @@ extern "C" void __cdecl NativeActionBarK1(void* mainInterface)
     }
 }
 
-// Runs at 0x006039CF, where both of UpdateCamera's paths converge and ESI is
-// CClientExoAppInternal. Applying the turn here rather than from GetEvents is
-// what makes it stick: ScrollCamera zeroes camera+0x10C from inside
-// UpdateCamera, so anything written earlier in the frame is gone by now.
+// Runs at 0x006039CF, in MainLoop after its camera step (kotor1.hooks.toml says
+// which three ways reach it), with ESI CClientExoAppInternal. Applying the turn here
+// rather than from GetEvents is what makes it stick: ScrollCamera zeroes
+// camera+0x10C from inside UpdateCamera, so anything written earlier in the frame is
+// gone by now. In a frame where the game skipped UpdateCamera for the panel at
+// CGuiInGame+0xA0 (TurnCamera(0,0) instead), FeedNativeCameraK1 still turns while the
+// input class is 0 or 4; whether that panel can show without a change of class has
+// not been seen.
 extern "C" void __cdecl NativeCameraFrameK1(void* clientInternal)
 {
     FeedNativeCameraK1(clientInternal);
@@ -2864,8 +2869,9 @@ extern "C" int __cdecl NativeJoystickBufferK1(void* outBuffer, const int* device
 //   CSWGuiControl  +0x04 x, +0x08 y, +0x0C width, +0x10 height, +0x44 flags
 //
 // The control flags are read as a **byte**, because that is what the engine
-// does: CSWGuiControl::HitCheckMouse tests `cl`, not `ecx`, and the upper three
-// bytes of that dword hold unrelated data that would otherwise poison the test.
+// does: CSWGuiControl::HitCheckMouse tests `cl` (bits 1 and 5), not `ecx`, and the
+// upper three bytes of that dword hold unrelated data that would otherwise poison
+// the test.
 
 
 constexpr std::size_t K1_MGR_PANEL_ARRAY = 0x88;
@@ -2929,8 +2935,9 @@ constexpr std::uintptr_t K1_BASE_PANEL_VTABLE = 0x0073E010;
 // CSWGuiControl::bit_flags and ::id.
 constexpr std::size_t K1_CONTROL_FLAGS = 0x44;
 constexpr std::size_t K1_CONTROL_ID    = 0x50;
-// The bit CSWGuiPanel::Draw tests before drawing a child. The engine sets it on
-// a control that loaded (0x0040A854) and clears it to hide one -- CHARACTER's
+// The bit CSWGuiPanel::Draw tests before drawing a child. The CSWGuiControl
+// constructor sets it (the same bit marks a panel loaded, 0x0040A854), and the
+// engine clears it to hide a control: CHARACTER's
 // constructor hides all ten LBL_GOOD labels that way immediately after binding
 // them. Driving it is what the game itself does.
 constexpr std::uint32_t K1_CONTROL_FLAG_DRAWN = 2;
@@ -2970,7 +2977,8 @@ bool PressHudButtonK1(void* mainInterface, std::size_t member)
 }
 
 // Which cue belongs on which panel. Matched on the panel's vtable because
-// ReleaseGff is called by all 68 panel constructors and only these want one, and
+// CSWGuiPanel::UnloadResource (0x0040B8F0, named ReleaseGff here) is called from 68
+// places, the panel constructors and the panel destructor, only these want one, and
 // a panel may want more than one -- the tab strip carries both triggers.
 //
 // Every tag here must also exist in the matching .gui, which
@@ -3036,7 +3044,18 @@ constexpr std::uint32_t K1_PANEL_FLAG_SKIP = 0x600;
 
 constexpr std::uint8_t K1_CTL_FLAG_VISIBLE    = 0x02;
 constexpr std::uint8_t K1_CTL_FLAG_SELECTABLE = 0x08;
-constexpr std::uint8_t K1_CTL_FLAG_DISABLED   = 0x20;
+// The engine's enabled state is K1_CTL_FLAG_SELECTABLE (CSWGuiControl::SetEnabled
+// writes that bit; a disabled button is greyed and ignores clicks). Bit 0x20 only makes
+// the mouse pass over the control (CSWGuiControl::HitCheckMouse), on decorative labels
+// and cards. A press from the pad needs the first and refuses the second too, as only
+// then could the mouse click it. Until 2026-12-07 bit 0x20 alone was read as disabled,
+// so a pad pressed a button the game had disabled (Pazaak's Play before ten cards).
+constexpr std::uint8_t K1_CTL_FLAG_NO_MOUSE   = 0x20;
+constexpr bool PressableK1(std::uint32_t flags)
+{
+    return (flags & K1_CTL_FLAG_VISIBLE) != 0 && (flags & K1_CTL_FLAG_SELECTABLE) != 0 &&
+           (flags & K1_CTL_FLAG_NO_MOUSE) == 0;
+}
 
 // Panels whose own dispatcher implements the direction events. Measured, not
 // assumed: these are every panel in the retained-event inventory implementing
@@ -3253,13 +3272,14 @@ constexpr std::uintptr_t K1_INGAME_MENU_DISPATCHER = 0x00624970;
 // The boundary comes from the engine too. CSWGuiListBox::HandleInputEvent's
 // (K1_LISTBOX_DISPATCHER) 0x31 case at 0x0041CF3E computes its own "did anything happen":
 //
-//     mov  ax, [esi+0x2C8]     ; the selected row
+//     mov  ax, [esi+0x2C8]     ; the first row shown
 //     test ax, ax
-//     setne cl                 ; moved = (row != 0)
+//     setne cl                 ; moved = (first row != 0)
 //
-// so a list sitting on row 0 cannot scroll up, and that is exactly when up
-// should leave it for the tab strip. +0x2C6 selects a different branch when it
-// is not -1, so the escape is only taken on the plain-row path.
+// so a list showing its first row cannot scroll up, and that is exactly when up
+// should leave it for the tab strip. That block is entered only on bit 0x200 of
+// +0x2BC (`test ah, 2` at 0x0041CF33 to 0x0041CF3C), the list's scroll-only style;
+// otherwise the case moves the selection (+0x2C6) instead.
 
 // CSWGuiInGameJournal. Its four actions are events its dispatcher implements
 // directly, read at 0x006456E0:
@@ -3387,13 +3407,12 @@ void PressDefaultK1(void* panel)
         return;
     }
     const std::uint32_t flags = *FieldAt<std::uint32_t>(button, K1_CTL_FLAGS);
-    if ((flags & K1_CTL_FLAG_VISIBLE) == 0 || (flags & K1_CTL_FLAG_DISABLED) != 0) {
+    if (!PressableK1(flags)) {
         return;
     }
-    if (void* const manager = *FieldAt<void*>(panel, 0x18)) {
-        using PlayGuiSoundFn = void(__thiscall*)(void*, int);
-        EngineFn<PlayGuiSoundFn>(0x0040A140)(manager, 0);   // as Feats' OK
-    }
+    // The button plays its own sound on the press, as on a click (CSWGuiButton::
+    // HandleInputEvent, 0x0041AD40, PlayGuiSound with its m_nSound); until 2026-12-07 KMRP
+    // played sound 0 before it as well, so the pad's press clicked twice.
     using HandleFn = void(__thiscall*)(void*, int, int);
     reinterpret_cast<HandleFn>((*reinterpret_cast<void***>(button))[K1_VTABLE_HANDLE_INPUT / 4])(
         button, K1_GUI_EVENT_CONFIRM, 1);
@@ -3449,7 +3468,7 @@ void* ListedButtonK1(void* panel, const DefaultButtonK1 (&entries)[N])
     return nullptr;
 }
 
-// That button pressed, as the engine presses a clicked one, with the click's sound;
+// That button pressed, as the engine presses a clicked one, which plays the click's sound;
 // nothing where it is hidden or disabled.
 void PressListedButtonK1(void* panel, void* button)
 {
@@ -3457,13 +3476,10 @@ void PressListedButtonK1(void* panel, void* button)
         return;
     }
     const std::uint32_t flags = *FieldAt<std::uint32_t>(button, K1_CTL_FLAGS);
-    if ((flags & K1_CTL_FLAG_VISIBLE) == 0 || (flags & K1_CTL_FLAG_DISABLED) != 0) {
+    if (!PressableK1(flags)) {
         return;
     }
-    if (void* const manager = *FieldAt<void*>(panel, 0x18)) {
-        using PlayGuiSoundFn = void(__thiscall*)(void*, int);
-        EngineFn<PlayGuiSoundFn>(0x0040A140)(manager, 0);   // as Default
-    }
+    // Its sound is the button's own, as for Default.
     using HandleFn = void(__thiscall*)(void*, int, int);
     reinterpret_cast<HandleFn>((*reinterpret_cast<void***>(button))[K1_VTABLE_HANDLE_INPUT / 4])(
         button, K1_GUI_EVENT_CONFIRM, 1);
@@ -3747,7 +3763,7 @@ void* FocusedRaiseButtonK1()
         return nullptr;
     }
     const std::uint32_t flags = *FieldAt<std::uint32_t>(focused, K1_CTL_FLAGS);
-    if ((flags & K1_CTL_FLAG_VISIBLE) == 0 || (flags & K1_CTL_FLAG_DISABLED) != 0) {
+    if (!PressableK1(flags)) {
         return nullptr;
     }
     return RaisedOnPanelK1(focused, panel, K1_GUI_EVENT_CONFIRM, true) != 0 ? focused : nullptr;
@@ -3815,7 +3831,7 @@ void* PazaakFocusedHandCardK1(void* panel)
             continue;
         }
         const std::uint32_t flags = *FieldAt<std::uint32_t>(focused, K1_CTL_FLAGS);
-        return (flags & K1_CTL_FLAG_VISIBLE) != 0 && (flags & K1_CTL_FLAG_DISABLED) == 0 ? focused : nullptr;
+        return PressableK1(flags) ? focused : nullptr;
     }
     return nullptr;
 }
@@ -3880,10 +3896,6 @@ constexpr int K1_BUTTON_REMAP_COUNT =
     sizeof(K1_BUTTON_REMAPS) / sizeof(K1_BUTTON_REMAPS[0]);
 
 
-constexpr std::size_t    K1_LISTBOX_ROW        = 0x2C8;   // int16, selected row
-constexpr std::size_t    K1_LISTBOX_PROTO      = 0x2C6;   // int16, -1 = plain rows
-constexpr std::size_t    K1_LISTBOX_PROTO_ROW  = 0x2C2;   // int16, 1-based proto row
-
 constexpr int K1_EVENT_DPAD_LEFT  = 0x2F;
 constexpr int K1_EVENT_DPAD_RIGHT = 0x30;
 constexpr int K1_EVENT_SCROLL_UP  = 0x31;
@@ -3902,8 +3914,9 @@ int DirectionEventK1(int dx, int dy)
 
 // CGuiInGame, at CClientExoAppInternal+0x40. CClientExoApp::GetGuiInGame
 // @ 0x005ED690 reaches it the same way, and CGuiInGame::SetScreen @ 0x0062CF10
-// reads the current index from +0x2C and refuses to run at all while +0x108 is
-// null. Read only -- KMRP never writes either field.
+// reads the current index from +0x2C and refuses to run at all while the flag at
+// +0x108 (its initialised flag, tested at 0x0062CF4A) is 0. Read only: KMRP never
+// writes either field.
 constexpr std::size_t K1_INTERNAL_GUI_IN_GAME  = 0x40;
 constexpr std::size_t K1_IN_GAME_SCREEN_INDEX  = 0x2C;
 constexpr int         K1_TAB_COUNT             = 8;
@@ -4103,6 +4116,16 @@ void BindOneCueK1(void* panel, const char* tag, std::size_t follow, const char* 
     }
     EngineFn<GuiLabelCtorFn>(K1_GUI_LABEL_CTOR)(control);
 
+    // The panel's controls before the bind. InitControl (0x0040B930) puts a control at the
+    // index its .gui gives it, over whatever is there, so a cue whose ID another control
+    // already has would push that control out of the panel.
+    std::vector<void*> held;
+    {
+        void** const before = *FieldAt<void**>(panel, K1_PANEL_CONTROL_ARRAY);
+        const int count = *FieldAt<int>(panel, K1_PANEL_CONTROL_COUNT);
+        if (LooksLikePointerK1(before) && count > 0 && count <= 4096) held.assign(before, before + count);
+    }
+
     // The binder takes a CExoString, not a char*, so one is built and destroyed
     // exactly as every call site in the game builds one.
     void* name[2] = { nullptr, nullptr };         // { char* data; int length }
@@ -4110,13 +4133,32 @@ void BindOneCueK1(void* panel, const char* tag, std::size_t follow, const char* 
     EngineFn<BindControlFn>(K1_GUI_PANEL_BIND_CONTROL)(panel, control, &name, 1);
     EngineFn<ExoStringDtorFn>(K1_EXOSTRING_DTOR)(&name);
 
+    using DeletingDtorFn = void*(__thiscall*)(void*, unsigned);
+    const auto discard = [control] {
+        reinterpret_cast<DeletingDtorFn>((*FieldAt<void**>(control, 0))[0])(control, 1);
+    };
     const int id = *FieldAt<int>(control, K1_CONTROL_ID);
     void** const controls = *FieldAt<void**>(panel, K1_PANEL_CONTROL_ARRAY);
     const int count = *FieldAt<int>(panel, K1_PANEL_CONTROL_COUNT);
-    if (!LooksLikePointerK1(controls) || id < 0 || id >= count ||
-        controls[id] != control) {
-        // The tag was not in this .gui, or the id collided. The control is not
-        // reachable and is deliberately NOT freed: the panel may hold it.
+    if (id < 0) {
+        // The tag is not in this .gui (another mod's layout): the ID stays the
+        // constructor's -1 and InitControl added nothing, so the label is ours alone.
+        ++g_stick.guiCuesRejected;
+        discard();
+        return;
+    }
+    if (LooksLikePointerK1(controls) && id < count && controls[id] == control &&
+            id < static_cast<int>(held.size()) && held[id] && held[id] != control) {
+        // The ID collided: the game's control goes back to its place, and the panel
+        // no longer refers to the label.
+        controls[id] = held[id];
+        ++g_stick.guiCuesRejected;
+        discard();
+        return;
+    }
+    if (!LooksLikePointerK1(controls) || id >= count || controls[id] != control) {
+        // Not where InitControl puts a control: not reachable, and deliberately NOT
+        // freed, since the panel may hold it.
         ++g_stick.guiCuesRejected;
         return;
     }
@@ -4928,7 +4970,7 @@ void InstallPazaakTableK1(void* panel)
         void* const button = buttons[i];
         if (!button) continue;
         // Inline CSWGuiActivatedButton construction, as CSWGuiPazaakGame does.
-        *FieldAt<std::uintptr_t>(button, 0) = 0x00753120;
+        *FieldAt<std::uintptr_t>(button, 0) = K1_GUI_ACTIVATED_BUTTON_VTABLE;
         *FieldAt<float>(button, 0x1C4) = -1.0f;
         std::memset(FieldAt<char>(button, 0x1C8), 0, 12);
         KmrpPadFocusExcludeK1(button, true);
@@ -5095,10 +5137,8 @@ void UpdatePazaakActionStripK1()
     if (!SameBoxK1(box, panelWas) || !SameBoxK1(end, endWas) || !SameBoxK1(stand, standWas)) drawn[0] = 0;
     bool shown = IsControllerInputActiveK1();
     if (shown && !drawn[0] && box.width > 0 && box.height > 0) {
-        void* const texture = EngineFn<void*(__cdecl*)(const char*, int)>(K1_LOAD_TEXTURE_REF)(original, 0);
-        const unsigned name = texture ? K1CaptionInk::UploadedName(texture) : 0;
         int w = 0, h = 0;
-        unsigned char* pixels = name ? K1CaptionInk::ReadUploaded(name, &w, &h) : nullptr;
+        unsigned char* pixels = K1CaptionInk::ReadTexture(original, &w, &h);
         if (pixels && w > 0 && h > 0) {
             // A one-layout-pixel rim includes the red border round the button boxes.
             const ClassBoxK1 hand = *FieldAt<ClassBoxK1>(panel, K1_PAZAAK_HAND_CARDS + 4);
@@ -5207,10 +5247,8 @@ bool ClassSelectArtK1(const char* fill, const ClassBoxK1& panel, const ClassBoxK
         g_classSelect.ok = true;
         return true;
     }
-    void* const texture = EngineFn<void*(__cdecl*)(const char*, int)>(K1_LOAD_TEXTURE_REF)(fill, 0);
-    const unsigned name = texture ? K1CaptionInk::UploadedName(texture) : 0;
     int width = 0, height = 0;
-    unsigned char* const pixels = name ? K1CaptionInk::ReadUploaded(name, &width, &height) : nullptr;
+    unsigned char* const pixels = K1CaptionInk::ReadTexture(fill, &width, &height);
     if (!pixels) return false;
     const bool ok = BuildClassSelectArtK1(fill, panel, cancel, pixels, width, height, result);
     std::free(pixels);
@@ -5700,10 +5738,8 @@ bool SetupLayoutForK1(void* panel, SetupLayoutK1& L)
 // parts drawn over it. Its name in `out`; false until the table's picture is uploaded.
 bool SetupPictureK1(const SetupLayoutK1& L, int ltLeft, int rtRight, char (&out)[17])
 {
-    void* const texture = EngineFn<void*(__cdecl*)(const char*, int)>(K1_LOAD_TEXTURE_REF)("lbl_pazaak", 0);   // AurTextureGetReference
-    const unsigned name = texture ? K1CaptionInk::UploadedName(texture) : 0;
     int tw = 0, th = 0;
-    unsigned char* const pixels = name ? K1CaptionInk::ReadUploaded(name, &tw, &th) : nullptr;
+    unsigned char* const pixels = K1CaptionInk::ReadTexture("lbl_pazaak", &tw, &th);
     if (!pixels) return false;
     SetupSheetK1 s;
     s.width = L.panel.width;
@@ -6301,7 +6337,7 @@ bool ControlIsNavigableK1(void* control, RectK1& rect)
     if ((flags & K1_CTL_FLAG_VISIBLE) == 0) {
         return false;
     }
-    if ((flags & K1_CTL_FLAG_DISABLED) != 0) {
+    if ((flags & K1_CTL_FLAG_NO_MOUSE) != 0) {
         return false;
     }
     if ((flags & K1_CTL_FLAG_SELECTABLE) == 0) {
@@ -6730,13 +6766,10 @@ void StepCycleRowK1(void* panel, void* active, const CycleRowK1& row, int dx)
     }
     void* const arrow = base + (dx < 0 ? row.lower : row.raise);
     const std::uint32_t flags = *FieldAt<std::uint32_t>(arrow, K1_CTL_FLAGS);
-    if ((flags & K1_CTL_FLAG_VISIBLE) == 0 || (flags & K1_CTL_FLAG_DISABLED) != 0) {
+    if (!PressableK1(flags)) {
         return;
     }
-    if (void* const manager = *FieldAt<void*>(panel, 0x18)) {
-        using PlayGuiSoundFn = void(__thiscall*)(void*, int);
-        EngineFn<PlayGuiSoundFn>(0x0040A140)(manager, 1);  // as the points screens
-    }
+    // The arrow plays its own sound on the press, as on a click (PressDefaultK1).
     using HandleFn = void(__thiscall*)(void*, int, int);
     reinterpret_cast<HandleFn>((*reinterpret_cast<void***>(arrow))[K1_VTABLE_HANDLE_INPUT / 4])(
         arrow, K1_GUI_EVENT_CONFIRM, 1);
@@ -7538,7 +7571,11 @@ void PerformPendingFreeLookExitK1()
         if (GetTickCount() - requested <= 250ul &&
             InputClassK1() == K1_CLASS_FREELOOK) {
             void* const internal = ClientInternalK1();
-            if (internal) {
+            // The handler's own test (0x00621859): the camera mode byte at +0x6D of the
+            // object at internal+4 is 5 in free look. Any other mode makes 0x06 select
+            // the previous target instead, so the press is dropped there.
+            void* const options = internal ? *FieldAt<void*>(internal, 4) : nullptr;
+            if (LooksLikePointerK1(options) && *FieldAt<std::uint8_t>(options, 0x6D) == 5) {
                 EngineFn<HandleInputEventFn>(K1_HANDLE_INPUT_EVENT)(
                     internal, K1_EVENT_FREELOOK_EXIT, 1);
                 ++g_stick.freeLookExits;
@@ -7767,7 +7804,7 @@ void PerformPendingInteractionK1()
 // claim: the pad's raw state block, which DirectInput never created because
 // there is no DirectInput pad.
 //
-// CExoRawInputInternal::GetLastState computes
+// CExoRawInputInternal::GetLastState (GetJoystickAxis) computes
 // [rawInput+0x30] + (deviceIndex - 2) * 0x74 and dereferences it. With the base
 // NULL that is a null read, and it is what crashed the game the moment R3
 // entered free look -- measured at 0x005E399B with eax = 0, called from
@@ -8031,6 +8068,10 @@ extern "C" int __cdecl NativeJoystickSkipNormalizeK1(void* vector)
 // trying to reproduce a feel problem.
 extern "C" void __cdecl NativeJoystickDumpK1()
 {
+    // Only with the debug-logs option on, the one reader of the line. Its ev7 and ev8
+    // are polls that consume: PollInput (0x005E23C0) returns a relative event's change
+    // since the last read and takes it, so it is not run in a session nobody logs.
+    if (!KmrpDebugLogs()) return;
     static unsigned long nextDump = 0;
     const unsigned long now = GetTickCount();
     if (now < nextDump) {
@@ -8189,7 +8230,7 @@ extern "C" void __cdecl NativeJoystickDumpK1()
         g_cursorConfinement.releases);
 
     // The counters line the controller tests read; with the debug-logs option on.
-    HANDLE file = !KmrpDebugLogs() ? INVALID_HANDLE_VALUE : KmrpAppendLog(L"kmrp-native-joystick.log");
+    HANDLE file = KmrpAppendLog(L"kmrp-native-joystick.log");
     if (file != INVALID_HANDLE_VALUE) {
         DWORD done = 0;
         if (written > 0) {
@@ -8235,7 +8276,8 @@ extern "C" int __cdecl KmrpControllerConfirmHeldK1()
 // positive one; it is the other way round. The
 // pad's stick has events of its own (0x3B, 0x3C), which nothing here polls, and A
 // has none in this class: MGshoot is action217, Space, whose handler (0x00621CAC)
-// calls CSWMiniPlayer::Fire (0x0066DC50, no arguments, a plain `ret`) on the game's
+// calls CSWMiniPlayer::Fire (0x0066DC50, CSWTrackFollower::LoadGunBanks, which restarts
+// the gun banks' emitters, so fires; no arguments, a plain `ret`) on the game's
 // player, [game+0x24]. In a swoop race Fire is what starts the bike and changes
 // gear (the track's OnFire script); in the turret it shoots.
 //
@@ -8355,6 +8397,7 @@ const char* SwoopTextureNameK1(void* ref)
     if (!IsReadableK1(ref, 0x18) ||
         *static_cast<std::uintptr_t*>(ref) != K1_TEXTURE_REF_VTABLE) return nullptr;
     void* const texture = *FieldAt<void*>(ref, 0x10);
+    // +0x98 is the texture's file name (its own name, at +0x78, is normally the same).
     return IsReadableK1(texture, 0xA8) ? FieldAt<char>(texture, 0x98) : nullptr;
 }
 
@@ -8397,6 +8440,14 @@ void* SwoopPromptMaterialK1()
 
 void UpdateSwoopPromptK1()
 {
+    // `original` and `glyphs` are registered holders (0x00447FA0 adds their address to the
+    // reference's holder list), so the game never deletes a reference this function may
+    // still put back into the material. The cost: the race's own "abutton" reference is
+    // still held when the race's model is unloaded, and AurTextureRelease deletes a reference
+    // only when no holder is left, so one 0x18-byte reference is kept per race (and the
+    // small "abutton" texture stays loaded); the next race's assignment unregisters it
+    // without deleting it. Kept that way: releasing it here would need to know the model
+    // is gone, which this per-frame check cannot tell from a rebuilt one.
     static void* original = nullptr;
     static void* glyphs[4]{};
     static unsigned long retryAfter[4]{};

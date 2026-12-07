@@ -460,9 +460,12 @@ constexpr int K1_RUMBLE_LAYERS = 24;
 Layer g_layers[K1_RUMBLE_LAYERS] = {};
 float g_clock = 0.0f;               // seconds of unpaused, unfaded game time
 
-// The engine's evaluator (CSWRumblePattern::GetMagnitude, 0x0068FCB0): linear
+// The engine's evaluator (CRumbleChannel::GetMagnitude, 0x0068FCB0): linear
 // between the keyframes that bracket t; 0 before the first keyframe and past the
-// last; a looping pattern wraps by its last keyframe's time.
+// last; a looping pattern wraps by its last keyframe's time. Two differences, neither
+// felt: the engine's segments are half open, so exactly at the last keyframe's time it
+// gives 0 where this gives that keyframe's magnitude; and a looping pattern whose last
+// time is 0 loops forever in the engine, which this guards.
 float Evaluate(const float* magnitudes, const float* times, int count, float t, bool loop, bool& done)
 {
     done = true;
@@ -698,17 +701,20 @@ bool LookUpRumble(int category, int row, int& pattern, float& cutoff)
     ExoString patternColumn{}, cutoffColumn{}, label{};
     EngineFn<StrTextFn>(K1_EXOSTRING_CTOR)(&patternColumn, "RumblePattern");
     EngineFn<StrTextFn>(K1_EXOSTRING_CTOR)(&cutoffColumn, "RumbleCutOff");
-    bool found;
-    cutoff = 10.0f;                         // the engine's default
+    // GetFLOATEntry writes the value whether or not it finds one: 0.0 for a blank cell,
+    // the table's default for a missing row or column, returning 0 then. The engine tests
+    // that return and takes 10 m (0x005FBB02..0x005FBB18), and so does this.
+    bool found, cutoffFound = false;
     if (category == 0) {
         found = EngineFn<IntRowFn>(K1_2DA_INT_BY_ROW)(table, row, &patternColumn, &pattern) != 0;
-        if (found) EngineFn<FloatRowFn>(K1_2DA_FLOAT_BY_ROW)(table, row, &cutoffColumn, &cutoff);
+        if (found) cutoffFound = EngineFn<FloatRowFn>(K1_2DA_FLOAT_BY_ROW)(table, row, &cutoffColumn, &cutoff) != 0;
     } else {
         EngineFn<StrIntFn>(K1_STRING_FROM_INT)(&label, row);
         found = EngineFn<IntLabelFn>(K1_2DA_INT_BY_LABEL)(table, &label, &patternColumn, &pattern) != 0;
-        if (found) EngineFn<FloatLabelFn>(K1_2DA_FLOAT_BY_LABEL)(table, &label, &cutoffColumn, &cutoff);
+        if (found) cutoffFound = EngineFn<FloatLabelFn>(K1_2DA_FLOAT_BY_LABEL)(table, &label, &cutoffColumn, &cutoff) != 0;
         EngineFn<StrFreeFn>(K1_EXOSTRING_DTOR)(&label);
     }
+    if (!cutoffFound) cutoff = 10.0f;       // the engine's default
     EngineFn<StrFreeFn>(K1_EXOSTRING_DTOR)(&cutoffColumn);
     EngineFn<StrFreeFn>(K1_EXOSTRING_DTOR)(&patternColumn);
     return found && pattern >= 0 && pattern < K1_RUMBLE_PATTERN_COUNT;
@@ -1067,7 +1073,12 @@ extern "C" void __cdecl NativeRumbleStopK1(void* internal, int* argument)
 // observer -- the engine carries on either way. Where BioWare's row has a
 // pattern, this leaves the context NativeRumblePlayK1 reads a moment later
 // (the engine calls it from 0x005FBBC4, synchronously); where it has none,
-// Enhanced mode applies KMRP's rules.
+// Enhanced mode applies KMRP's rules. The engine makes that call only with a player
+// creature and within the cutoff from its own listener (0x005FBA9B, 0x005FBBB9); when
+// it does not, the context stays until the next lookup or the frame's tick clears it,
+// and in Enhanced mode a script's PlayRumblePattern of the same pattern in that frame
+// is taken for the engine's and not played again. Rare, and the pattern has just
+// played.
 extern "C" void __cdecl NativeRumbleCutoffK1(std::uint8_t* frame)
 {
     g_positional.valid = false;
@@ -1133,7 +1144,7 @@ extern "C" void __cdecl NativeRumbleCutoffK1(std::uint8_t* frame)
     }
 }
 
-// CSWCItem::ResolveCreaturePoweredAnimations at its entry: `item` is the item,
+// CSWCItem::ResolveCreaturePoweredAnimations (SetEquippedModelFlags, 0x00646BA0) at its entry: `item` is the item,
 // `argument` points at the power flag. PowerItem (0x00647130) calls it with the
 // state it has actually decided on -- including its forced "off" -- whenever any
 // blade lights or goes out: combat (SetCombatState), weapon switching, the
@@ -1198,7 +1209,12 @@ extern "C" void __cdecl NativeMeleeHitK1(std::uint8_t** slot)
 }
 
 // CSWCObject::AnimationParry at its entry: `object` is the one parrying. Felt when
-// the controlled character parries, or when its target parries it.
+// the controlled character parries, or when its target parries it. The routine only
+// answers whether an animation is a parry (0x0063C4F0); the game asks it of a hit's
+// target with its current animation, and only when the attack's result is already a
+// parry (8) or a deflection (4): in the hit event and again in PlayHitSound
+// (0x006175F0). The second ask falls in the first's 0.2 s, so one hit is felt once; an
+// ask whose answer is no (the target no longer in its parry animation) is felt too.
 extern "C" void __cdecl NativeParryK1(void* object)
 {
     if (g_controlled == 0 || !IsReadableK1(object, 8)) return;
@@ -1209,7 +1225,7 @@ extern "C" void __cdecl NativeParryK1(void* object)
          1.0f, KEY_NONE, 0.2f);
 }
 
-// CSWCProjectile::CreateMuzzleFlash at its entry: a shot leaving a weapon. No
+// CSWCProjectile::CreateMuzzleFlash (AttachMuzzleFlash, 0x006D4440) at its entry: a shot leaving a weapon. No
 // owner field on the projectile has been identified, so a shot counts as the
 // controlled character's when it starts within 1.6 m of them while they hold a
 // ranged weapon. The first 40 shots are logged with their distance either way,

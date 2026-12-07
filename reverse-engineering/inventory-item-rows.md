@@ -269,13 +269,17 @@ Two sites inflate the row height on every layout pass:
 0041B465  idiv ecx              ; eax = how many rows fit in the box
 0041B488  mov [esp+18], eax     ; ...stashed
 0041B4FD  mov ebp,[esi+2B4]     ; ebp = listbox row height, in PIXELS
-0041B507  add ebp, edx          ; + that COUNT        <-- type confusion
+0041B507  add ebp, edx          ; + the filler per row (pixels)
 0041B522  mov [esp+2C], ebp     ; becomes the row's rect height
 0041B52C  lea edx,[ebp+1]       ; +1px on the first `ebx` rows
 ```
 
-**A row count is added to a row height.** Either would be harmless if discarded,
-but the layout writes the inflated rect back into the row controls, and the next
+**The spare height is added to every row's height.** `edx` at `0x0041B507` is the
+box's spare height divided by the rows that fit (the filler per row, in pixels), so
+`ebp` becomes the row height plus that share. *Corrected 2026-12-07:* this section
+called it a row count added to a pixel height, a type confusion; the arithmetic is
+deliberate, and the trouble is only that it is fed back. It would be harmless if
+discarded, but the layout writes the inflated rect back into the row controls, and the next
 pass recomputes `[listbox+0x2B4] = max(item->height)` (`0x0041B20D`) over those
 same reused rows. `[+0x2B4]` *is* reset to 0 at `0x0041B1D6` each populate --
 which is what made this so hard to see -- but the max immediately reads the

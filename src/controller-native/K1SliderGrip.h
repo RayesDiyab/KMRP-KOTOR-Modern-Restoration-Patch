@@ -67,13 +67,12 @@ inline int DragValue(int at, int travel, int maximum) {
 inline void*& GrabSlider() { static void* slider = nullptr; return slider; }
 inline int& GrabOffset() { static int offset = 0; return offset; }
 
-inline int __fastcall MouseDown(void* self, void*) {
-    const int result = reinterpret_cast<int(__thiscall*)(void*)>(0x004191D0)(self);
+inline void __fastcall MouseDown(void* self, void*) {   // returns nothing, as the engine's
+    reinterpret_cast<void(__thiscall*)(void*)>(0x004191D0)(self);
     if (Field(self, 0x6C) == 1) {
         GrabSlider() = self;
         GrabOffset() = PointerX(self) - ThumbLeft(self, ThumbWidth(self));
     }
-    return result;
 }
 
 inline int __fastcall MouseMove(void* self, void*, int a, int b) {

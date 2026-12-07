@@ -570,6 +570,10 @@ void Apply(std::uint32_t features, const std::vector<std::uint8_t>* embedded = n
         }
         Sleep(1);
     }
+    // The original bytes were compared in step 1, before the block was made, and not again
+    // now that the other threads are paused: something else writing the same bytes in
+    // between would be written over, and the read-back below catches only a write that
+    // failed. Nothing else is known to write them this early in the game's start.
     std::uint32_t bytes = 0;
     const Run* failed = nullptr;
     DWORD error = 0;

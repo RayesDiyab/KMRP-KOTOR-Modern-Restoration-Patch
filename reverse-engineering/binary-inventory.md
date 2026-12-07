@@ -102,6 +102,23 @@ The recipe has 87 guarded runs, 855 bytes (84 and 845 until then), and
 unchanged. An `--apply` output made since differs from gold at these three runs too;
 none was made or inventoried for this note.
 
+### Since 2026-12-07: nine list tests added, the minimap wrapper removed, outside gold
+
+*Note of 2026-12-07, read from the source; not regenerated.* Gold is unchanged. The recipe
+moved on in two ways:
+- **Nine runs, feature 1**, so that every copy of the game's "is this list too tall" test
+  takes the item height alone, as gold's `OrganizeControls` runs at `0x0041B339` and
+  `0x0041B3AE` already do: `0x0041A290` (7 bytes, the padding's `movzx` made
+  `xor eax, eax`), `0x0041A47D`, `0x00625667`, `0x00625739`, `0x006257BD`, `0x006AB0D9`,
+  `0x006C0742`, `0x006F0964` (2 bytes each, the padding's `add` made a `mov`) and
+  `0x006256A0` (7 bytes, `xor edx, edx`). The routines and bytes are listed in
+  [`docs/windows-engine-source.md`](../docs/windows-engine-source.md) and
+  [`listbox-geometry.md`](listbox-geometry.md).
+- **`0x0062B39B` is no longer written** (section 5.3): the call it wrapped never runs.
+
+The recipe has 92 guarded runs, 855 bytes, 31 relocations, and `windows-sites.json` 75
+records; `.kui` is 301 bytes.
+
 ## 2. Reproducing it
 
 ```bash
@@ -218,6 +235,13 @@ a second page.
 Generated table — regenerate with the command in §2 rather than editing by hand.
 The final column lists every document naming an address in the run, so several
 entries name more than one.
+
+These are gold's runs. KMRP's module, which writes the engine at run time, leaves
+out several of them: `0x0045A850`, `0x004A1770`, `0x0062B39B` and `0x00755788` are
+not in its recipe (the floats' five readers lie inside bytes other runs replace),
+and `0x005F0C65`/`0x005F0C6F` are in the recipe but left out of the module, whose
+own hook on that function replaces both checks (`tools/build_native_engine.py`). The
+recipe is listed in [`docs/windows-engine-source.md`](../docs/windows-engine-source.md).
 
 | VA | FILE | len | clean | gold | documented in |
 | --- | --- | --- | --- | --- | --- |
@@ -423,8 +447,10 @@ byte-level inventory rather than trusting per-subject write-ups to be complete.
 
 ### 5.2 `0x0045A3B7` and `0x0045A3DC` — two guards that blanked short strings
 
-Both are `jl 0x0045A83C`, six bytes, replaced by six `nop`. `0x0045A83C` zeroes
-the entry counts, so `Draw` renders nothing at all.
+Both are `jl 0x0045A83C`, six bytes, replaced by six `nop`. `0x0045A83C` is the
+epilogue of `NewCAurGUIImage`: it returns with the entry counts as they were zeroed
+at the routine's entry, so `Draw` renders nothing at all. *Corrected 2026-12-07:*
+this said `0x0045A83C` zeroes the counts itself.
 
 | VA | condition | vanilla behaviour |
 | --- | --- | --- |
@@ -468,23 +494,35 @@ resolution-aware for everyone was not taken.
 [`map.md`](map.md); the minimap's own geometry is covered in
 [`map-scaling.md`](map-scaling.md).
 
+*Corrected 2026-12-07:* the call is in `CGuiInGame::SetCurrentPanel`'s map case, which
+re-creates the in-game map only while the byte at `0x007A2370` is 0. The executable
+holds 1 there and nothing writes it: every panel, the HUD's minimap among them, is built
+once in `CGuiInGame::Initialize` (`0x00633102`), not through this call. So the wrapper
+never ran, and what it was said to correct above was never corrected by it. It also
+returned with ESI changed. Gold still has the run; KMRP's source-built recipe has
+dropped it (see "Since 2026-12-07" in section 1).
+
 ### 5.4 `0x0068C4F4` — two competing width matches in the resource selector
 
-A chain of `cmp eax, imm32` picks a UI resource set by screen width. KMRP
-redirects the first comparison to the live width; the later ones would then still
-match at 1280 or 1600 and win, so both operands are zeroed to make them
-unreachable for any real resolution.
+A chain of `cmp eax, imm32` in the `CSWGuiMainInterface` constructor
+(`0x0068C100`) picks the HUD's interface file by screen width. KMRP sets the first
+comparison, at `0x0068C4E3`, to a fixed 3440 (its own run in section 3), so the HUD
+corrected for 3440x1440 loads at that width and every other width falls through to
+`mipc28x6.gui`. The later comparisons would still match at 1280 or 1600 and load
+those widths' files, so both operands are zeroed to make them unreachable for any
+real resolution. *Corrected 2026-12-07:* this section said the first comparison was
+redirected to the live width and that `0x0068C4E3` was a third comparison left
+alone; it is that first comparison, and it holds 3440.
 
 | VA | clean | gold |
 | --- | --- | --- |
 | `0x0068C4F3` | `cmp eax, 1280` | `cmp eax, 0` |
 | `0x0068C4FA` | `cmp eax, 1600` | `cmp eax, 0` |
 
-A screen 0 pixels wide would match, and cannot occur. `0x0068C4E3`, a third width
-comparison in the same chain, is **deliberately left alone** — see the comment
-below `MovieHeightOffsets` in `src/patcher/KmrpPatcher.cs`, which begins
-"0x0028C4E3 (VA 0x0068C4E3) is a THIRD width comparison". (This pointer was a line
-number, `:237`, until 2026-09-24, by when the comment had moved to line 312.)
+A screen 0 pixels wide would match, and cannot occur. Why `0x0068C4E3` keeps
+3440 rather than the live width is in
+[`docs/universal-resolution-math.md`](../docs/universal-resolution-math.md)
+("`0x28C4E3` is deliberately not replaced").
 
 ## 6. What this document does not establish
 

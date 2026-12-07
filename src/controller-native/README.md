@@ -53,7 +53,7 @@ mapping are in `docs/controller-native-path.md`.
 | `K1GrantedPopup.cpp` | KMRP | the granted popup's rows like the inventory's, the Mac's `granted_popup.cpp` on Windows' offsets (2026-09-30; item 10). Not controller code either |
 | `K1XboxControls.cpp` | Saul0097, modified by KMRP | movie skipping, the action bar, focus fixes, cursor and device-switch policy |
 | `K1InputDevice.cpp` / `.h` | Saul0097, modified by KMRP | XInput reading and the last-input-device state the prompts depend on |
-| `exports.def` | KMRP | the module's exports, including the native hooks |
+| `exports.def` | Saul0097, modified by KMRP | not linked: kept for the upstream diff below. The two modules link export lists made from their hook tables at build time (`build/controller-standalone/controller-exports.def`, `build/native-runtime/native-exports.def`), and `tools/check_controller_drift.py` checks every name in them is defined |
 | `kotor1.hooks.toml` | Saul0097, modified by KMRP | hook addresses, including the native entries |
 
 The files that came from Saul0097's project (`K1XboxControls.cpp`, `K1InputDevice.cpp`

@@ -270,7 +270,7 @@ RowKind KindOf(std::uintptr_t vtable, RowKind usual)
     switch (vtable) {
         case 0x007568F8: return kItemRow;      // CSWGuiInGameItemEntry: inventory, equip, quest items, container
         case 0x00755ED0: return kSkillRow;     // CSWGuiInGameSkillEntry
-        case 0x007578A8: return kChartRow;     // CSWGuiSkillFlow: a row of the powers' or the feats' chart
+        case 0x007578A8: return kChartRow;     // CSWGuiAbilityChain: a row of the powers' or the feats' chart
         case 0x00756850: return kStoreRow;     // CSWGuiStoreItemEntry: its icon is the row's height
         case 0x00757108: return kUpgradeRow;   // CSWUpgradeItemEntry: its icon is 56 at every size
         case K1_GUI_BUTTON_TOGGLE_VTABLE: return kScriptRow;    // CSWGuiButtonToggle: a party member's script (CSWGuiScriptSelect::CreateOption)
@@ -287,7 +287,7 @@ double RowInset(RowKind kind, double scale, int rowHeight)
         case kSkillRow:   return 5.89 * scale - 2.97;
         // Not the Mac's -1.47 * scale. A chart's row puts its first picture at its
         // rectangle's left and its third at the right, each the row's height square
-        // (CSWGuiSkillFlow::SetExtent, 0x006CCE30: left, left + (width - height) / 2,
+        // (CSWGuiAbilityChain::SetExtent, 0x006CCE30: left, left + (width - height) / 2,
         // left + width - height), so nothing is further in on one side; with the Mac's
         // number the pictures' boxes stood 11 columns from the left border and 7 from
         // the right at 3440x1440.
@@ -502,15 +502,19 @@ extern "C" void __cdecl KmrpListRowK1(void* list, void* row, int* rect)
 //     0041C1D3  8B 44 24 0C     mov eax, [esp+0xC]
 //
 // A list's pitch is the tallest of its rows' own heights, read here. The inventory's
-// rows are made again each time it fills. The abilities' rows (a skill; a row of the
+// rows are not made again each time it fills: the panel keeps a pool of them at
+// +0x1DC0 and CSWGuiInGameInventory::CreateItemEntry (0x006B44D0) hands out entry n
+// again, as the store's CreateItemEntry does; their heights are K1TextRows.cpp's to keep
+// (rows that leave a list are restored when they come back). The abilities' rows (a skill; a row of the
 // powers' or the feats' chart) are made once, with the height their maker's constant
 // had then, so after the resolution was changed in the game they kept the old size's
 // pitch under the new size's icons. Found on the Mac on 2026-10-04 (1512x982 to
 // 3024x1964: the skills overlapped) and repaired there the next day; brought here on
 // 2026-10-09. Each such row is given the height its constant has now: the skill's
-// at 0x006ACB20 (CSWGuiInGameSkillEntry::Initialize) and the chart row's at
-// 0x006CD8D9 (CSWGuiSkillFlowChart::AddPowerSet; AddFeatSet's at 0x006CDB79 is the
-// same number), both written for the size in force by the engine recipe.
+// at 0x006ACB20 (CSWGuiInGameSkillEntryV::SetStyle) and the chart row's at
+// 0x006CD8D9 (CSWGuiAbilityList::AddSpellChain; AddFeatChain's at 0x006CDB79 is the
+// same number), both written for the size in force by the engine recipe (the game's
+// own are 42, 40 and 40; the recipe's base is 50).
 // CSWGuiInGameAbilities::UpdateView calls this routine for all three lists.
 extern "C" void __cdecl KmrpListAddRowsK1(void* list, void** slot)
 {
@@ -524,7 +528,7 @@ extern "C" void __cdecl KmrpListAddRowsK1(void* list, void** slot)
         const int* height = nullptr;
         switch (At<std::uintptr_t>(row[i], 0)) {
             case 0x00755ED0: height = reinterpret_cast<const int*>(K1_SKILL_ENTRY_HEIGHT); break;   // CSWGuiInGameSkillEntry
-            case 0x007578A8: height = reinterpret_cast<const int*>(K1_SKILL_FLOW_HEIGHT); break;   // CSWGuiSkillFlow
+            case 0x007578A8: height = reinterpret_cast<const int*>(K1_SKILL_FLOW_HEIGHT); break;   // CSWGuiAbilityChain
         }
         if (height && *height >= 8 && *height <= 4096) At<Extent>(row[i], 4).height = *height;
     }
@@ -539,13 +543,13 @@ extern "C" void __cdecl KmrpListAddRowsK1(void* list, void** slot)
 //     puts its three icon borders on a square as tall as the row at its left (the 42 the
 //     engine recipe makes 50 x scale, 0x006AB8EF); the icon is the border at +0x29C, whose
 //     fill (CSWGuiBorderParams at +0x14) is drawn at its own size, centred, where it is the
-//     smaller, and at the border's size where its flags (+0x1C) have bit 2 (as the HUD Size
-//     preview's pictures are drawn).
+//     smaller, and at the border's size where its style (bits 0 and 1 of +0x1C) is 2 (as
+//     the HUD Size preview's pictures are drawn; 0 tiles it, 1 centres it).
 //   CSWGuiAbilityChain (vtable 0x007578A8), a feat or power chart row: SetExtent
 //     (0x006CCE30, slot +04) makes three square cells of the row's height (from +0x5C,
 //     0x128 apart); each cell's icon (a CSWGuiImage at +0x74, its CSWGuiImageParams at
 //     +0x28) is given the cell's inner box and drawn at its own size, centred, with
-//     SetScaled(1) (0x004159C0); with 0 it is drawn at its box's size (CSWGuiImage::SetExtent,
+//     SetScaled(1) (0x004159C0, CSWGuiImageParams' first flag); with 0 it is drawn at its box's size (CSWGuiImage::SetExtent,
 //     0x00415B70).
 //
 // Both slots are called through the vtable only. Each is given a wrapper that calls the

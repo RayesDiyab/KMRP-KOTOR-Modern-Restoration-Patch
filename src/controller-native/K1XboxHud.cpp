@@ -117,7 +117,7 @@ constexpr std::ptrdiff_t kButtonBorderParams = 0x80;
 constexpr std::ptrdiff_t kParamsFill = 0x40;
 // The name's frame for a friendly and for a hostile target, both in the game's data
 // (mi8x6.gui names the first). The engine marks a hostile target by giving the
-// target slots the frame lbl_miscroll_h (CSWGuiMainInterfaceAction::Update).
+// target slots the frame lbl_miscroll_h (CSWGuiMainInterfaceAction::SetBars, 0x006859E0).
 // (Since 2026-10-05 the Xbox HUD wears drawings of the game's frames, kmrx_*, made by
 // tools/build_xbox_hud_art.py: the names below that begin so are those.)
 constexpr char kFrameFriendly[16] = "kmrx_miindic01f";
@@ -246,15 +246,16 @@ constexpr std::ptrdiff_t kHudSpareLabel = 0xBE2C;      // LBL_MENUBG
 constexpr std::ptrdiff_t kHudSpareButton = 0xB71C;     // BTN_MSG
 constexpr std::ptrdiff_t kParamsAlpha = 0x0C;
 constexpr std::uintptr_t kGetGameObject = 0x005ED580;  // CClientExoApp::GetGameObject(id)
-constexpr std::uintptr_t kSetDescription = 0x00685560; // CSWGuiMainInterface::SetActionDescription(CExoString*)
-constexpr std::uintptr_t kUpdateNameLabel = 0x00685CB0;// CSWGuiTargetActionMenu::UpdateNameLabel(CSWCObject*)
+constexpr std::uintptr_t kSetDescription = 0x00685560; // CSWGuiMainInterface::SetMessageText(CExoString*), "SetActionDescription" here
+constexpr std::uintptr_t kUpdateNameLabel = 0x00685CB0;// CSWGuiTargetActionMenu::SetTarget(CSWCObject*), "UpdateNameLabel" here
 constexpr std::uintptr_t kGetDefaultActions = 0x00620620;  // CClientExoAppInternal::GetDefaultActions()
 constexpr std::ptrdiff_t kDefaultActions = 0x4C8;      // its list, in CClientExoAppInternal
 constexpr int kNoActionString = 32236;                 // dialog.tlk: "No Action"
 constexpr char kNoActionIcon[16] = "i_noaction";
 constexpr int kParked = -4000;
 // A target slot's frame is not the layout's art: the engine gives it lbl_miscroll_h
-// (hostile, red) or lbl_miscroll_f (CSWGuiMainInterfaceAction::Update, 0x006858E0).
+// (hostile, red) or lbl_miscroll_f (CSWGuiMainInterfaceAction::SetBars, 0x006859E0; its
+// Update, 0x006858E0, handles only the flash).
 // The Xbox game frames a target's slots like the others, in lbl_mibox01 with
 // lbl_mibox02 for the selected one (reference video: "Attack", "Open"), so those
 // are put back before the draw. The red frame was the PC's sign of a hostile target;
@@ -386,7 +387,7 @@ constexpr std::uintptr_t kTextHeight = 0x00414EB0;     // CSWGuiText::GetIdealHe
 constexpr int kButtonSize = 22;                        // pixels, beside a 16 px font
 constexpr int kButtonGap = 9;
 
-struct String { char* text = nullptr; unsigned length = 0; };   // CExoString
+struct String { char* text = nullptr; unsigned length = 0; };   // CExoString; length is the buffer's size
 
 void SetText(void* label, String* text)
 {
@@ -1910,8 +1911,11 @@ int TallestDescription(void* hud, void* menu, const char* usualEntry, String* no
 
     // The names in the row now, remembered.
     auto remember = [&](const String* name) {
+        // A CExoString's second word is its buffer's size, the text's length and its NUL
+        // or more when operator= (0x005E5C50) kept a larger buffer: the text ends at its NUL.
         if (!name || !name->text || name->length == 0 || name->length > 1024) return;
-        const std::string_view text(name->text, name->length);
+        const std::string_view text(name->text, strnlen(name->text, name->length));
+        if (text.empty()) return;
         if (heights.find(text) == heights.end()) {
             heights.emplace(std::string(text), -1);
             unmeasured = true;
@@ -1931,7 +1935,7 @@ int TallestDescription(void* hud, void* menu, const char* usualEntry, String* no
     std::string shown;
     {
         const String& was = At<String>(label, kLabelTextParams);     // the text the label shows
-        if (was.text && was.length <= 4096) shown.assign(was.text, was.length);
+        if (was.text && was.length <= 4096) shown.assign(was.text, strnlen(was.text, was.length));
     }
     for (auto& item : heights) {
         if (item.second >= 0) continue;
@@ -2047,8 +2051,11 @@ extern "C" void __cdecl KmrpXboxHudK1(void* hud)
     clamp[0] = 0; clamp[1] = 0; clamp[2] = width; clamp[3] = 0;
 
     // The default action, the first place's. The executable still has the routine
-    // that names it, CClientExoAppInternal::GetDefaultActions (0x00620620), which the
-    // PC game never calls (its list was empty in the running game, 2026-10-05): for
+    // that names it, CClientExoAppInternal::GetDefaultActions (0x00620620). The PC game
+    // calls it only for event 0xEF (0x00621FDD) and the pointer over the world
+    // (0x0062244F), and reads its list at +0x4C8 on a click in the world (its list was
+    // empty in the running game, 2026-10-05); rebuilding it every frame for the same
+    // target is safe, as no engine pointer into the old list lasts a frame. For
     // the HUD's target it makes a one-entry list with the action's name and icon
     // ("Dialog" for someone to talk to, "Open" for a door, "Attack", and "No Action"
     // with i_noaction), which is what the maintainer's frames of the Xbox game show
@@ -2509,7 +2516,11 @@ constexpr std::ptrdiff_t kEntryCount = 0x34;
 constexpr int kListLimit = 1024;
 constexpr int kStealthName = 325;                          // dialog.tlk: "Stealth"
 constexpr char kStealthIcon[16] = "isk_stealth";
-constexpr int kStealthId = 0x10000002;                     // skill 2; a Force power's id is its number | 0x20000000
+// Read by KMRP alone (StealthChosen ignores it, ListHasId finds it). In the engine's ids
+// 0x10000000 marks a feat, 0x20000000 a Force power and 0x40000000 an item, so this reads
+// as feat 2; the PC game has no Stealth entry in any action list (its Stealth is
+// TB_STEALTH), and no engine reader of an entry's id was found.
+constexpr int kStealthId = 0x10000002;
 
 bool StealthCapable(void* creature)
 {

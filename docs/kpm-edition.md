@@ -585,6 +585,12 @@ virtual calls through game objects' vtables.
 the block and name game code (subtract it); `ABS` fields are in the block and name
 the block (add it). A rel32 from the block to the block needs nothing.
 
+The table is gold's, as `tools/kpm_relocations.py` found it on 2026-09-28. The
+module no longer carries all of it: the runs at `0x0045A850`, `0x004A1770` and
+`0x0062B39B` left the engine recipe (2026-11-01 and 2026-12-07), and the list-row run
+at `0x00417992` now jumps to `0x0086F008`. The module's own table is in
+[`windows-engine-source.md`](windows-engine-source.md).
+
 | kind | field VA | FILE | where | instruction |
 | --- | --- | --- | --- | --- |
 | IN | `0x004057ad` | `0x0057ad` | .text | `0x004057ac` `jmp 0x877000` |

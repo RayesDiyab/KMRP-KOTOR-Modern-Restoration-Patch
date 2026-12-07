@@ -10,7 +10,7 @@ constexpr std::uintptr_t K1_CANCEL_MOVIE          = 0x00404C40;   // CExoMoviePl
 constexpr std::uintptr_t K1_SET_ACTIVE_CONTROL    = 0x0040A630;   // CSWGuiPanel::SetActiveControl(control, playSound)
 constexpr std::uintptr_t K1_BORDER_SET_FILL_IMAGE = 0x00414C00;   // CSWGuiBorderParams::SetFillImage(name, 1)
 constexpr std::uintptr_t K1_TEXT_SET_COLOUR       = 0x00414E10;   // CSWGuiTextParams::SetColor(Vector*)
-constexpr std::uintptr_t K1_TEXT_EXTENT           = 0x00414F10;   // CSWGuiText::GetIdealWidthAndHeight(CSWGuiExtent*)
+constexpr std::uintptr_t K1_TEXT_EXTENT           = 0x00414F10;   // CSWGuiText::GetTextExtent(CSWGuiExtent*): width and line count
 constexpr std::uintptr_t K1_TEXT_SET_TEXT         = 0x00415E00;   // CSWGuiTextParams::SetText(CExoString*)
 constexpr std::uintptr_t K1_TEXT_SET_BASE_FONT    = 0x00415DD0;   // CSWGuiTextParams::SetBaseFont(CResRef*)
 constexpr std::uintptr_t K1_CONTROL_HANDLE_INPUT  = 0x00418750;   // CSWGuiControl: enter/exit, then the table
@@ -18,6 +18,7 @@ constexpr std::uintptr_t K1_GUI_LABEL_CTOR        = 0x0041ACD0;   // CSWGuiLabel
 constexpr std::uintptr_t K1_SLIDER_DISPATCHER     = 0x0041ADF0;   // CSWGuiSlider::HandleInputEvent
 constexpr std::uintptr_t K1_LISTBOX_DISPATCHER    = 0x0041CE20;   // CSWGuiListBox::HandleInputEvent
 constexpr std::uintptr_t K1_FONT_INFO_DESTROY     = 0x00420610;   // CAurFontInfo::~CAurFontInfo
+constexpr std::uintptr_t K1_AUR_TEXTURE_RELEASE   = 0x00420D70;   // AurTextureRelease(CAurTexture*), cdecl
 constexpr std::uintptr_t K1_TXI_LOAD              = 0x00422AF0;   // the TXI load (texture, name), __thiscall
 constexpr std::uintptr_t K1_LOAD_TEXTURE_REF      = 0x00423A60;   // AurTextureGetReference
 constexpr std::uintptr_t K1_GET_PARTY_TABLE       = 0x004AEE70;   // CServerExoApp, ret 0
@@ -27,7 +28,7 @@ constexpr std::uintptr_t K1_EXOSTRING_ASSIGN      = 0x005E5C50;   // CExoString:
 constexpr std::uintptr_t K1_GET_PLAYER_CREATURE   = 0x005ED540;   // CClientExoApp::GetPlayerCreature
 constexpr std::uintptr_t K1_GET_IN_GAME_GUI       = 0x005ED690;   // CClientExoApp::GetInGameGui
 constexpr std::uintptr_t K1_GET_GUI_STRING        = 0x005EDEB0;   // CClientExoApp::GetGUIString(CExoString*, strref)
-constexpr std::uintptr_t K1_GET_SERVER_CREATURE   = 0x0060FB20;   // CSWCCreature::GetServerCreature
+constexpr std::uintptr_t K1_GET_SERVER_CREATURE   = 0x0060FB20;   // CSWCCreature::AsServerCreature
 constexpr std::uintptr_t K1_OPERATOR_DELETE       = 0x006FA390;   // the engine's operator delete
 constexpr std::uintptr_t K1_OPERATOR_NEW          = 0x006FA7E6;
 
@@ -39,6 +40,7 @@ constexpr std::uintptr_t K1_SKILL_FLOW_HEIGHT     = 0x006CD8D9;   // a feat or p
 constexpr std::uintptr_t K1_GUI_LABEL_VTABLE                       = 0x0073E5B8;
 constexpr std::uintptr_t K1_GUI_BUTTON_VTABLE                      = 0x0073E658;
 constexpr std::uintptr_t K1_GUI_BUTTON_TOGGLE_VTABLE               = 0x0073EB88;
+constexpr std::uintptr_t K1_GUI_ACTIVATED_BUTTON_VTABLE            = 0x00753120;  // CSWGuiActivatedButton, a CSWGuiButton with the same parameters
 constexpr std::uintptr_t K1_INGAME_MENU_PANEL_VTABLE               = 0x00750148;
 constexpr std::uintptr_t K1_MAIN_MENU_PANEL_VTABLE                 = 0x00752F70;
 constexpr std::uintptr_t K1_PAZAAK_SETUP_PANEL_VTABLE              = 0x007532E8;
@@ -69,8 +71,10 @@ constexpr std::uintptr_t K1_QUICK_CHARGEN_PANEL_VTABLE             = 0x00759668;
 // Variables.
 constexpr std::uintptr_t K1_SCREEN_WIDTH        = 0x0078D1D4;
 constexpr std::uintptr_t K1_SCREEN_HEIGHT       = 0x0078D1D8;
-constexpr std::uintptr_t K1_GL_SGIS_MIPMAP_BIT  = 0x0078E4CC;   // the extension's bits in the mask,
-constexpr std::uintptr_t K1_GL_ATI_MIPMAP_BIT   = 0x0078E4D0;   // two words each
+// Each a dword holding that extension's bits in the mask: AurSGIMipmapAvailable (0x0045F910)
+// needs all of SGIS_generate_mipmap's or any of ATI_fragment_shader's.
+constexpr std::uintptr_t K1_GL_SGIS_MIPMAP_BIT  = 0x0078E4CC;   // GL_SGIS_generate_mipmap
+constexpr std::uintptr_t K1_GL_ATI_SHADER_BIT   = 0x0078E4D0;   // GL_ATI_fragment_shader
 constexpr std::uintptr_t K1_GL_MIPMAP_ANSWER    = 0x0078E538;   // the engine's cached answer
 constexpr std::uintptr_t K1_GL_EXTENSION_MASK   = 0x007BB85C;
 constexpr std::uintptr_t K1_G_DELTA_T           = 0x0078E574;   // float: this frame's seconds, what UpdateCamera is passed

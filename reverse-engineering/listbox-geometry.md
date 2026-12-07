@@ -466,6 +466,31 @@ lines, which grows `rowHeight` into the `contentHeight - PADDING < rowHeight <=
 contentHeight` window. Unequip it and it drops below, takes builder A, and sits
 flush. Both guards now use `rowHeight` alone.
 
+### The other copies of the test (2026-12-07)
+
+The same `PADDING + rowHeight > contentHeight` test is in nine more places, which gold
+left as they were, so a list laid out as fitting could still be called too tall by its
+scroll bar or the message popup. A scan of the executable for the `movzx` of `+0x2C0`
+next to a read of `+0x2B4` found them; KMRP's engine recipe now changes each to
+`rowHeight` alone:
+
+| VA | routine | vanilla | now |
+| --- | --- | --- | --- |
+| `0x0041A290` | `CSWGuiListBox::IsOversized` (its padding read) | `0f b6 81 c0 02 00 00` | `33 c0` + 5 `nop` |
+| `0x0041A47D` | `CSWGuiListBox::Draw` | `03 c2` | `8b c2` |
+| `0x00625667` | `CSWGuiMessageBox::FixMessageLabel` | `03 ca` | `8b ca` |
+| `0x006256A0` | `FixMessageLabel` (its padding read) | `0f b6 97 c0 02 00 00` | `33 d2` + 5 `nop` |
+| `0x00625739` | `FixMessageLabel` | `03 d1` | `8b d1` |
+| `0x006257BD` | `FixMessageLabel` | `03 ca` | `8b ca` |
+| `0x006AB0D9` | `CSWGuiOptionsInGame::SetDescription` | `03 c2` | `8b c2` |
+| `0x006C0742` | `CSWGuiStore::SetDescription` | `03 d1` | `8b d1` |
+| `0x006F0964` | `CSWGuiQuickOrCustomPanel::SetDescription` | `03 c2` | `8b c2` |
+
+The three `SetDescription` copies decide whether the description's scroll bar shows. No
+branch in the executable lands inside any of these bytes (the only targets are the
+routines' starts, eight calls of `IsOversized`, and a `jge` to `0x006256A0` itself).
+KMRP's popup fit (`K1PopupFit.cpp`) uses the same rule.
+
 ## Method that works
 
 1. **Find the field, not the pixels.** Start from the `.gui` field name, find

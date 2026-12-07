@@ -146,7 +146,8 @@ type = "pointer"
 # CSWGuiInGameSoloModeQuery::HandleInputEvent, 0x006C2400.
 #   006C2400  mov edx,[esp+8]     value
 #   006C2404  test edx,edx        a release (0) goes straight to the default case
-#   006C2406  mov eax,[esp+4]     event -- 0x27/0x2D confirm, 0x28 close
+#   006C2406  mov eax,[esp+4]     event: 0x27/0x2D/0x1F6 confirm, 0x28/0x2E/0x1F7 close
+#   (the handler rewrites only 0x27 and 0x2D, the ones a pad's A reaches)
 [[hooks]]
 address = 0x006C2400
 type = "detour"
@@ -434,8 +435,10 @@ type = "pointer"
 # Bypass Control's own Vector::Normalize, but only while the stick is driving.
 # That call is correct for the keyboard, where each axis is exactly +/-1 and an
 # unnormalised diagonal would be sqrt(2) too fast. It is wrong for analog: it
-# would rescale a half-deflected diagonal back to full speed. The handler
-# returns zero for keyboard and mouse, so vanilla behaviour is untouched.
+# would rescale a half-deflected diagonal back to full speed. The displaced call
+# never runs from here (skip_original_bytes, and both exits land at 0x00679B76):
+# the handler always returns 1 and calls Vector::Normalize itself for keyboard and
+# mouse, so vanilla behaviour is untouched.
 #
 # Verified safe to skip: Vector::Normalize is __thiscall taking only the vector,
 # touches no globals, balances its own stack, and its return value is dead --
@@ -479,8 +482,9 @@ type = "pointer"
 # Apply the right-stick camera turn, immediately after UpdateCamera has run.
 #
 # The timing is the whole point, and getting it wrong is why an earlier version
-# called CSWCModule::RotateCamera 1400 times in 30 seconds without the view
-# moving once. RotateCamera stores the turn in camera+0x10C. UpdateCamera's idle
+# called CSWCModule::RotateCamera (AcclTurnCamera, 0x00640090) 1400 times in 30
+# seconds without the view moving once. In the usual camera mode it stores the turn
+# in camera+0x10C. UpdateCamera's idle
 # path -- the one taken whenever the keyboard turn axis is zero, which is always
 # for a controller -- calls CSWCModule::ScrollCamera at 0x005F60D5, and
 # ScrollCamera zeroes camera+0x10C outright at 0x0063FE87. Anything written
@@ -488,8 +492,13 @@ type = "pointer"
 # non-zero turn makes UpdateCamera jump past the ScrollCamera call at
 # 0x005F6024.
 #
-# 0x006039CF is where both of UpdateCamera's paths converge, still inside the
-# same function, with ESI holding CClientExoAppInternal. The stolen bytes are
+# 0x006039CF is in CClientExoAppInternal::MainLoop (0x00602EB0), after its camera
+# step, with ESI holding CClientExoAppInternal on every way there. Three ways meet
+# here: UpdateCamera (0x005F5E10) called at 0x006039B0; TurnCamera(0,0) and
+# AcclTurnCamera(0,0) instead, while the panel at CGuiInGame+0xA0 is up
+# (0x006039C0, 0x006039CA); or neither, during capture playback or in input class 1
+# (the je at 0x006039B9). On the last two the turn written here meets the next
+# frame's UpdateCamera. The stolen bytes are
 # mov eax,[0x7a39e0] / mov ecx,[eax+4] -- eight bytes, absolute addressing only,
 # no relative branches to relocate. See tools/check_hook_stolen_bytes.py.
 [[hooks]]
@@ -543,9 +552,9 @@ type = "pointer"
 # is fine because InitOpenGLWindow asks for GetStockObject(4) at 0x00403779;
 # this is the one class that was left without a brush.
 #
-# 0x0040554B is the first instruction after CreateWindowExA returns and its
-# handle is stored to player+0x50, still inside InitializeMovie and before the
-# message pump runs. ESI is `this`, set from ECX at 0x00405406 and still holding
+# 0x0040554B is in CExoMoviePlayerInternal::OpenMovie (0x004053E0), straight after
+# its SetCapture call (0x00405545): CreateWindowExA has returned and its handle is
+# stored to player+0x50, and the message pump has not run. ESI is `this`, set from ECX at 0x00405406 and still holding
 # it at 0x0040553C. The stolen bytes are mov ecx,[0x7a39f8] -- absolute
 # addressing, nothing to relocate.
 #
@@ -706,7 +715,7 @@ type = "pointer"
 #   005FB992  sub eax,0                      sets ZF for the je at 0x005FB99D
 # [ebp+8] is the 2DA row, [ebp+0xC] the category (0 footstepsounds, 1
 # visualeffects), [ebp+0x10] the position. Observes. Its three callers:
-# CSWCCreature::PlayFootstep (0x0061A62D), CSWCVisualEffect::DoVFXRumble
+# CSWCCreature::PlayFootstep (0x0061A62D), CSWCVisualEffect::DoVFXRumble (Announce)
 # (0x00690956) and CSWCVisualEffectOnObject::StartVisualEffect (0x006A653E),
 # which passes the carrying object's own position field -- what lets the handler
 # tell an effect on the player from one beside them.
@@ -835,8 +844,8 @@ type = "pointer"
 
 # Build the R3 party-switch cue, on the four screens that have one.
 #
-# CSWGuiPanel::ReleaseGff. Every one of the 68 panel constructors calls it as its
-# last act, and it deletes the parsed .gui and nulls the pointer the control
+# CSWGuiPanel::ReleaseGff (UnloadResource, 0x0040B8F0). Every panel constructor calls
+# it as its last act (and the panel destructor once more), and it deletes the parsed .gui and nulls the pointer the control
 # binder resolves tags against -- so this is the final instant at which a control
 # can be added to a panel, and afterwards no tag can ever be resolved on it.
 #
@@ -964,7 +973,7 @@ exclude_from_restore = []
 
 # --- Save game memory leak ------------------------------------------------
 #
-# CERFFile::WriteResource (hook site is +0x272) passes a resource buffer to the
+# CERFFile::WriteResource (CERFFile::AddFile, 0x005DDBC0; hook site is +0x272) passes a resource buffer to the
 # writer and then abandons it, leaking one buffer per resource on every save.
 # The handler frees it; the ownership analysis is KPM's, reviewed there.
 [[hooks]]

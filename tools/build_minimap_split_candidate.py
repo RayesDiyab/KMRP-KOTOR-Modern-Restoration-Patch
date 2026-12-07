@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 """Restore stock dimensions for the gameplay minimap constructor call.
 
+Kept as a record of gold; KMRP's recipe has not used it since 2026-12-07. The
+call at 0x0062B39B is the in-game map panel's re-creation in
+CGuiInGame::SetCurrentPanel, not the HUD minimap, and never runs (the byte at
+0x007A2370 stays 1). The wrapper below also restores ESI from a stack slot its
+own rectangle overwrites (the rectangle's last word at [ebp-4]).
+
 The universal map patch enlarges the shared CUIMap canvas.  The game creates
 the same CUIMap class for the full map and the HUD minimap, so this candidate
 wraps one constructor call and restores the stock canvas/overlay extents only

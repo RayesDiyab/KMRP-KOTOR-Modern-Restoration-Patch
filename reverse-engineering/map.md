@@ -572,6 +572,15 @@ the real size. An earlier theory to the contrary was wrong.
 3440x1440, not square, so the square test rejects it; entry 1 is the minimap at
 270x270. The two are genuinely distinguishable at the call.
 
+**The gate sees every caller, not only the minimap** (checked 2026-12-07).
+`CAurGUIImageInternal::DrawPixelRect` (`0x00459920`) is virtual (its slot is at
+`0x00741854`), and `Draw` and `DrawAlpha` (`0x0045A0B0`, `0x0045A110`) call it with
+the whole texture's size, so its callers cannot all be listed from the executable.
+The stub therefore also scales any other 512x256 or 512x512 picture drawn while a
+square viewport of 121 to 2048 pixels is current. None was seen in the
+measurements on this page, but no play session has logged every call that passes
+the gate.
+
 **Black at an area's edge is vanilla behaviour, not a regression.** From the
 measured args the player is 207px down a 256px map, 49px above its bottom edge.
 At that spot the black band is:

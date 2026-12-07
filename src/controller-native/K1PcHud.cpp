@@ -34,9 +34,10 @@
 //     then left, of PB_VITn), which CSWGuiMainInterfaceChar::Adjust (0x006851B0) moves
 //     the portrait back to after the party is changed.
 // Two things the engine does to a placed HUD then come out right without help: in
-// combat mode ShowActionQueue (0x006874C0) moves the minimap, its button, its window
-// and the notices beside it down by the byte at +0xA458 and back up after (and that is
-// added here while combat mode is on, +0xA45C bit 1); and SetNameLabel moves the
+// combat mode ShowActionQueue (0x006874C0) would move the minimap, its button, its
+// window and the notices beside it down by the byte at +0xA458 and back up after (and
+// that is added here while the queue shows, +0xA45C bit 1), though on PC only the
+// constructor writes that byte, with 0, so the shift is always 0; and SetNameLabel moves the
 // target's slots by the difference from their own top, keeping their size.
 //
 // Placed again only when something changes: the HUD object, the screen's size, a

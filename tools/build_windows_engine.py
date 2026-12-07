@@ -22,7 +22,6 @@ import build_letterbox_scale_wrapper as letterbox
 import build_map_icon_draw_wrapper as icons
 import build_map_note_table as notes
 import build_minimap_fog_fix as fog
-import build_minimap_split_candidate as minimap
 import build_minimap_zoom_fix as zoom
 import build_movie_aspect_fit as movies
 import build_stack_count_fix as stacks
@@ -152,7 +151,7 @@ def assemble():
     label = bytes.fromhex('83e91e83c01e')
     recipe.site(0x6DE08E, label, label)
     recipe.site(0x6DE0D1, b'\x90' * 13, b'\x90' * 13)
-    # The message popup's widening step and the store row's stack-count label
+    # The message popup's widening step and the workbench row's stack-count label
     # (docs/windows-changes-from-macos.md, items 24 and 26): guarded here as the
     # game has them; rewritten with 32-bit operands by the installer's
     # ResolutionPatch and by tools/build_native_engine.py.
@@ -175,10 +174,13 @@ def assemble():
     if icon_page[at:at + len(hit_test.EXPECTED)] != hit_test.EXPECTED:
         raise ValueError('hit-test source guard differs')
     icon_page[at:at + len(hit_test.REPLACEMENT)] = hit_test.REPLACEMENT
-    icon_page += bytes(0x130 - len(icon_page))
-    icon_page += minimap.build_wrapper(BLOCK_VA + 0x130, 0x694D50)
+    # Until 2026-12-07 the page also held, at +0x130, a wrapper round the map panel's
+    # constructor called from 0x0062B39B (tools/build_minimap_split_candidate.py). That call
+    # is CGuiInGame::SetCurrentPanel's re-creation of the in-game map, which runs only while
+    # the byte at 0x007A2370 is 0; the game sets it to 1 and never writes it, building every
+    # panel in CGuiInGame::Initialize instead (0x00633102). The wrapper also restored ESI
+    # from a slot its own rectangle overwrote. Never run, it is gone; the call is the game's.
     recipe.page(0, '.kui', icon_page)
-    recipe.hook(0x62B39B, minimap.CALLERS[0x62B39B], BLOCK_VA + 0x130, call=True)
     for va, old, target in [(0x6946F4,'e80747eeff',BLOCK_VA),
                             (0x694A39,'e87247eeff',BLOCK_VA+0x80),
                             (0x694AAC,'e8ff46eeff',BLOCK_VA+0x80)]:

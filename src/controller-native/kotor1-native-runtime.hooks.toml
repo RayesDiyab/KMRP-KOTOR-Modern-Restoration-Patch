@@ -229,8 +229,10 @@ type = "pointer"
 source = "esp+4"
 type = "pointer"
 
-# CAurTexture::LoadTXI common epilogue. EDI still owns this texture; both loose
-# and embedded metadata have parsed, and every normal return passes this site.
+# CAurTextureBasic::Init (0x00422AF0) common epilogue. EDI still owns this texture;
+# whichever of its two paths ran (the loose .txi read and stored, or the stored
+# text parsed again) has finished, and every normal return passes this site, also
+# the one with no .txi at all (the jump at 0x00422BAA).
 # One 7-byte MOV, no relative operands, branch targets only at its first byte.
 # Finalize Override metrics before any caller can first measure/wrap text.
 [[hooks]]

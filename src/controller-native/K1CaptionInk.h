@@ -19,6 +19,7 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include "K1EngineAddresses.h"
 #include "K1EngineMemory.h"
 #include "K1FontInfo.h"
 #include <cstdint>
@@ -95,6 +96,32 @@ inline unsigned char* ReadUploaded(unsigned name, int* width, int* height) {
     }
     bindTexture(kTexture2D, static_cast<unsigned>(before));
     return pixels;
+}
+
+// A texture by name for as long as it is held: AurTextureGetReference (0x00423A60, cdecl)
+// makes a new reference object at every call, registered in the texture it names, and
+// nothing frees it but AurTextureRelease (0x00420D70, cdecl), which deletes a reference
+// nobody holds and, with it, the texture if that was its last reference. Neither loads
+// anything: Bind (0x004214B0) does.
+class TextureRef {
+public:
+    explicit TextureRef(const char* resref)
+        : texture_(resref && resref[0]
+              ? reinterpret_cast<void*(__cdecl*)(const char*, int)>(K1_LOAD_TEXTURE_REF)(resref, 0) : nullptr) {}
+    ~TextureRef() { if (texture_) reinterpret_cast<void(__cdecl*)(void*)>(K1_AUR_TEXTURE_RELEASE)(texture_); }
+    TextureRef(const TextureRef&) = delete;
+    TextureRef& operator=(const TextureRef&) = delete;
+    void* get() const { return texture_; }
+private:
+    void* texture_;
+};
+
+// The pixels of the texture called `resref` once the game has uploaded it, as ReadUploaded
+// reads them, or nullptr; the reference made to find it is released.
+inline unsigned char* ReadTexture(const char* resref, int* width, int* height) {
+    const TextureRef texture(resref);
+    const unsigned name = texture.get() ? UploadedName(texture.get()) : 0;
+    return name ? ReadUploaded(name, width, height) : nullptr;
 }
 
 inline bool ReadFont(Font& f, unsigned name, const char* info) {

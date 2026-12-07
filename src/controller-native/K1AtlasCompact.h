@@ -14,9 +14,11 @@
 // testing/regression/Test-AtlasCompact.py).
 //
 // Why a square. The engine takes texturewidth for both sides of the atlas: a glyph's width
-// is its u span x texturewidth x 100 (the line breaker, 0x0045ABDC), and Draw steps from one
-// line to the next by the line's first character's v span x texturewidth (0x0045AA88 to
-// 0x0045AAA8), never by the atlas's height. A packed atlas half as wide as it was tall, with
+// is its u span x texturewidth x 100 (Draw, 0x0045ABDC; the line breaker, 0x0045A2F0, the
+// same), and Draw steps from one line to the next by the line's first character's v span
+// plus spacingB, times texturewidth (0x0045AA53 to 0x0045AABE, and 0x0045B166 to
+// 0x0045B1AB), never by the atlas's height. spacingB is 0 in every TXI KMRP ships, the
+// only fonts this is used on; one that had it would get its spacing scaled too. A packed atlas half as wide as it was tall, with
 // texturewidth halved to keep the widths, halved the lines' spacing: the Options list's rows
 // lay over each other (seen in game, 2026-12-06). So the packed atlas is a square, `packed`
 // pixels a side; every span is the old one times side / packed, and the caller makes
@@ -162,9 +164,9 @@ inline bool Compact(std::vector<unsigned char>& txi, std::vector<unsigned char>&
 
     // The corners: each cell's new top left, its spans the old ones times side / size, and
     // texturewidth (the caller's) times size / side, so that both products the engine takes
-    // stay: a glyph's width, u span x texturewidth (the line breaker, 0x0045ABDC), and the
-    // step from one line to the next, v span x texturewidth (Draw, 0x0045AA88 to
-    // 0x0045AAA8). The engine reads each coordinate into a float (sscanf "%f", 0x00463570),
+    // stay: a glyph's width, u span x texturewidth (Draw, 0x0045ABDC), and the step from one
+    // line to the next, v span x texturewidth (Draw, 0x0045AA53 to 0x0045AABE; with
+    // spacingB 0, as in every font this is used on). The engine reads each coordinate into a float (sscanf "%f", 0x00463570),
     // so the corners are chosen as floats: of the floats within two steps of the cell's
     // edge and, for each, within two steps of that plus the scaled span, the pair whose
     // difference is the least at or above the old difference times side / size, written

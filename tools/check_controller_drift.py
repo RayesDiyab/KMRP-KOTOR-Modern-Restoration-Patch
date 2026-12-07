@@ -9,8 +9,8 @@ and was reported as a defect in the game rather than in the tooling:
      become "not KMRP's" -- the same failure mode as the prefix list this
      replaced, which mis-classified NativeGuiFrameK1 and then
      NativeCameraFrameK1.
-  2. A hook missing from exports.def, which links but cannot be resolved at
-     patch time.
+  2. A name in a shipped module's export list (made at build time) that no
+     source defines: the link fails, or a hook table names a missing export.
   3. Installed native hooks that differ from the tracked table. The installer
      used to carry its own copy of that table, so the game could be running hooks
      no tracked file described.
@@ -84,13 +84,22 @@ def main() -> int:
     if extra:
         print(f"  plus {len(extra)} required legacy: {', '.join(extra)}")
 
-    # 2. every hook exported
-    exported = {line.strip() for line in
-                kc.EXPORTS_DEF.read_text(encoding="utf-8").splitlines()}
-    missing = [h["function"] for h in hooks
-               if not kc.is_byte_patch(h) and h["function"] not in exported]
-    if missing:
-        problems.append(f"hooks missing from exports.def: {', '.join(missing)}")
+    # 2. every name the shipped modules export is defined
+    #
+    # The two modules link export lists made at build time (build_controller_standalone.cmd
+    # and build_native_runtime.cmd write them with --write-def), not the tracked
+    # exports.def, which is Saul0097's original list kept for the upstream diff. A name in
+    # either list that no source defines fails the link, or worse, ships a hook table that
+    # names a missing export.
+    import build_controller_kpatch
+    import build_native_kpatch
+    defined = kc.defined_exports()
+    for label, module in (("controller", build_controller_kpatch),
+                          ("native runtime", build_native_kpatch)):
+        undefined = sorted(name for name in module.functions() if name not in defined)
+        if undefined:
+            problems.append(f"the {label} module exports names no source defines: "
+                            f"{', '.join(undefined)}")
 
     # 3. installed native hooks match the tracked table
     #

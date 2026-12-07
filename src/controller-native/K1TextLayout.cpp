@@ -212,9 +212,16 @@ KmrpTextFit::Measurement WrappedMeasurement(void* object, float scale, const Met
     }
     const double line=font.height*scale;
     const double leading=count>1?(count-1)*(std::max)(0.0,font.leading*scale):0.0;
-    // Draw centers by count*fontHeight, then advances lines by fontHeight plus
-    // leading. A centered block therefore needs the leading on both sides of
+    // Draw centers by count*fontHeight (0x0045A922), then advances lines by fontHeight
+    // plus leading. A centered block therefore needs the leading on both sides of
     // its centering equation, not only in its total drawn height.
+    // The line step is a model: Draw really steps by the next line's first glyph's cell
+    // height times the texture width, plus spacingB times that factor (0x0045B166 to
+    // 0x0045B1AB), and CSWGuiString height (0x0045B7A0) answers count*(fontHeight +
+    // spacingB). All three agree for a font whose cells are fontHeight tall and whose
+    // spacingB is 0, which is every TXI KMRP ships (checked 2026-12-06: 102 TXIs, cells
+    // within 0.002 px). A mod font with taller cells or a spacingB would be measured a
+    // few pixels off.
     const bool centered=(At<unsigned char>(object,0x46)&0x38)==0x10;
     const double height=count*line+(centered?2.0:1.0)*leading;
     return {widest,height,count,std::isfinite(widest) && widest>=0 && std::isfinite(height)};
@@ -656,8 +663,8 @@ bool ReadPicture(ArtPicture& p, unsigned glName) {
 // recorded as a failure.
 const ArtPicture* Picture(const std::string& name) {
     for (const ArtPicture& p : artPictures) if (p.name == name) return p.read ? &p : nullptr;
-    void* const texture = Fn<void*(__cdecl*)(const char*, int)>(K1_LOAD_TEXTURE_REF)(name.c_str(), 0);   // AurTextureGetReference
-    const unsigned glName = texture ? K1CaptionInk::UploadedName(texture) : 0;
+    const K1CaptionInk::TextureRef texture(name.c_str());   // released when the picture is read
+    const unsigned glName = texture.get() ? K1CaptionInk::UploadedName(texture.get()) : 0;
     if (artPictures.size() >= 6) artPictures.erase(artPictures.begin());
     artPictures.push_back({name});
     if (!glName) return nullptr;              // waits for its upload

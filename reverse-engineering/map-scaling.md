@@ -206,7 +206,7 @@ unselected-note and `lbl_mapcircle` rows until 2026-09-24.*
 | VA | FILE | original target | now | purpose |
 | --- | --- | --- | --- | --- |
 | `0x0045992A` | `0x05992A` | inline viewport lookup, 26 bytes | `jmp 0x00874000` + 21 `nop` | HUD minimap content zoom (`.kmz`) |
-| `0x0062B39B` | `0x22B39B` | `0x00694D50` | `0x0086D130` | HUD minimap's map constructor call, wrapped (see §5) |
+| `0x0062B39B` | `0x22B39B` | `0x00694D50` | `0x0086D130` in gold; the game's own since 2026-12-07 | HUD minimap's map constructor call, wrapped in gold; that call never runs (the byte at `0x007A2370` is 1 and nothing writes it), so KMRP's recipe no longer writes it |
 | `0x006946F4` | `0x2946F4` | `0x00578E00` | `0x0086D000` | world objects and map notes |
 | `0x00694A39` | `0x294A39` | `0x005791B0` | `0x0086D080` | party markers |
 | `0x00694AAC` | `0x294AAC` | `0x005791B0` | `0x0086D080` | player arrow |

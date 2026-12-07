@@ -591,10 +591,91 @@ The maintainer asked for the game's map-to-arrow and map-to-marker ratio. Two pa
 the Map screen at 1440 lines, the arrow 90 px, the selected note 56, the other notes 39,
 the party 45, each on its place, and clicking a note selects it.
 
+## 168. Every copy of the list's "too tall" test takes the item height alone (Windows 2026-12-07)
+
+Gold v11 made `OrganizeControls` call a list too tall by its item height alone (the padding
+became a horizontal inset). The game has the same `padding + itemSize > area` test in nine
+more places, which kept the padding, so a list laid out as fitting could still get a scroll
+bar or a popup sized as if it did not. Windows now changes all nine in the engine recipe
+(`src/engine/windows-sites.json`; the table is in
+[`../reverse-engineering/listbox-geometry.md`](../reverse-engineering/listbox-geometry.md),
+"The other copies of the test"): `CSWGuiListBox::IsOversized` and `Draw`,
+`CSWGuiMessageBox::FixMessageLabel` (four), and `SetDescription` of the in-game options, the
+store and the quick-or-custom panel. **What the Mac needs:** the same nine in the Mac's
+executable, wherever its listbox padding change (`listbox_padding.cpp`) made
+`OrganizeControls` use the item height; and in `macos/patches/kmrp-layout/popup_fit.cpp`,
+`Fits` as `item <= inner` (it still adds the padding at `+0x373`), with the message fitted to
+its text plus the padding (Windows' `Snug` in `K1PopupFit.cpp`). **How to check:** an
+inventory item whose description is just under the box's height: no scroll bar; a message
+popup with three lines: the box hugs the text.
+
+## 169. One click sound for a pad press (Windows 2026-12-07)
+
+A pad press of a screen's default button, OK, Cancel or Pazaak's Play, and stepping a row of
+choices, played the button's own click and a second one from KMRP: the game's button plays
+its sound itself for a press (event 0x27) when it has an owner. Windows removed KMRP's extra
+`PlayGuiSound` in `PressDefaultK1`, `PressListedButtonK1` and `StepCycleRowK1`. **What the Mac
+needs:** the Mac's `Sound()` calls in `kmrp-controller/gui.cpp` that come before or after a
+button press, removed where the press already clicks. **How to check:** A on OK in a message
+box: one click.
+
+## 170. A pad press needs the button enabled (Windows 2026-12-07)
+
+The game's disabled state is bit 0x08 cleared (`CSWGuiControl::SetEnabled`); bit 0x20 only
+makes the mouse pass over a control. Windows read 0x20 as disabled, so A pressed Pazaak's
+Play before ten cards were chosen. Windows' presses now need visible, 0x08 set and 0x20 clear
+(`PressableK1`). **What the Mac needs:** `kmrp-controller/gui.cpp` lines with
+`!(flags & kCtlDisabled)` alone (the press of a default or listed button, the focused raise
+button, the focused hand card) test `kCtlSelectable` too, as line 410 already does.
+**How to check:** Pazaak's side-deck screen with fewer than ten cards: A on Play does nothing.
+
+## 171. Texture references given back after reading a picture's size (Windows 2026-12-07)
+
+`AurTextureGetReference` makes a new reference on every call; Windows read pictures' sizes
+through it in four places (Pazaak's card strip, the class-selection art, the Pazaak setup
+picture, drawn captions' pictures) and never released them, some every frame. Windows now
+releases each through `AurTextureRelease` (`K1CaptionInk::TextureRef`, `ReadTexture`).
+**What the Mac needs:** the Mac's calls of the same routine in `kmrp-controller/minigame.cpp`,
+`kmrp-controller/preload.cpp`, `kmrp-assets/hud_options.cpp` and `kmrp-layout/text_fit.cpp`
+checked: a reference only read, never kept, released after.
+
+## 172. Free look's exit asks the camera's mode (Windows 2026-12-07)
+
+The game's own free-look exit (event 0x06) tests the camera's mode byte (`[[internal+4]+0x6D]`
+is 5); Windows sent 0x06 when the input class was free look, which could reach "select the
+previous target" in a frame where the camera had already left. Windows now also needs that
+byte to be 5. **What the Mac needs:** `PerformFreeLookExit` in
+`kmrp-controller/gameplay.cpp` tests the class alone; the same mode byte on the Mac's offsets.
+
+## 173. A controller cue never replaces a control (Windows 2026-12-07)
+
+Binding a cue's label with `InitControl` writes over whatever control holds that index.
+Windows now keeps a copy of the list before binding, puts back a control the label displaced
+and deletes the label, and deletes a label whose tag is not in the layout (it leaked).
+**What the Mac needs:** the same in `kmrp-controller/cues.cpp`'s binding.
+
+## 174. Drawn button fills inset like the game's border (Windows 2026-12-07)
+
+With a border's `DIMENSION` 0 and a corner image, `CSWGuiBorder::Draw` insets by the corner
+image's own width and height; Windows' `K1ButtonFillInset` used 0 and now takes the corner's
+width. Windows also counts an activated button (Pazaak's Add Card) and a toggle button as
+buttons when it draws exact-size pictures. **What the Mac needs:** the Mac's equivalent in
+`kmrp-controller/overlays.cpp` or `layout.cpp`, if it insets drawn fills.
+
+## 175. The minimap constructor's wrapper never ran (Windows 2026-12-07)
+
+Gold wrapped the call at `0x0062B39B` (Windows) in `CGuiInGame::SetCurrentPanel`'s map case.
+That case runs only while the byte at `0x007A2370` is 0; it is 1 and nothing writes it, so the
+wrapper never ran, and it returned with ESI changed. Windows' recipe dropped it. **What the
+Mac needs:** if the Mac's map patch wraps the same call, it is dead code there too; nothing
+else. Rumble's blank cutoff (Windows now 10 m) needs nothing: the Mac already uses 10 m.
+
 ## Windows-only changes from 1.6.0 to 1.6.1 (nothing for the Mac)
 
 | Change | Commit | Why not the Mac |
 | --- | --- | --- |
+| The controller drift check reads the export lists the modules link; `exports.def` documented as the upstream copy | uncommitted | Windows build tooling |
+| Comments and names corrected after the December engine-contact read (camera, movie, panel, rumble, HUD, hook tables), and notes on the resource tables and font line steps | uncommitted | comments, no change in behaviour |
 | The controller module fills only the joystick the engine asks for (no change in play: the engine asks for device 0 alone) | uncommitted | the Windows DirectInput buffer hook; the Mac reads pads through SDL |
 | Linux AppImage on a Steam Deck: portrait modes read as their landscape size (issue 102), `1.6.1-beta.1` | 58b0fcb | the Linux installer's `LinuxDisplay`; the Mac installer is its own |
 | A crash record in `KMRP\logs`: `kmrp-crash.log` and a minidump (`K1CrashRecord.cpp`, [`crash-record.md`](crash-record.md)) | 2026-11-15 | Windows' exception filter and minidumps. macOS already keeps a crash report of its own for every crash (Console, Crash Reports), which item 147 asks for |

@@ -53,6 +53,8 @@ row's stack-count label at `0x006C2704`), which made 83.
 
 *Since 2026-11-01 (audit E-1, E-2):* **84 runs, 33 relocations and 393 instructions**, every page read and execute. Three runs left the recipe: the stubs at `0x0045A850` and `0x004A1770`, which multiplied each font's metrics by a constant 1.0 with a list of fonts done, and the float at `0x00755788`, whose five readers (`0x006A74E0`, `0x006A7572`, `0x006A7951`, `0x006A7B6A`, `0x006A7F4F`) are all inside bytes other runs replace (scanned on the clean executable). The list of fonts was the only reason `.kfs` was writable. The list-row stub moved to the head of the page, so the run at `0x00417992` jumps to `0x0086F008`. The numbers below are as they stood before.
 
+*Since 2026-12-07:* **92 runs covering 855 guarded bytes, 31 relocations and 361 instructions**, and `windows-sites.json` has 75 records. Nine runs were added: the game's test of whether a list is too tall, padding plus item height, kept in nine places after gold v11 changed it to the item height alone in `OrganizeControls` (`0x0041B339`, `0x0041B3AE`). They are `CSWGuiListBox::IsOversized` (`0x0041A290`, the padding read becomes `xor eax, eax`), the list's `Draw` (`0x0041A47D`), the message popup's `FixMessageLabel` (`0x00625667`, `0x00625739`, `0x006257BD`, an `add` of the padding made a `mov`, and `0x006256A0`, `xor edx, edx`), and the `SetDescription` of the in-game options, the store and the quick-or-custom panel (`0x006AB0D9`, `0x006C0742`, `0x006F0964`), which decide whether the description's scroll bar shows. No branch in the executable lands inside any of the changed bytes: the only targets are the routines' starts (eight calls of `IsOversized`) and a `jge` to `0x006256A0` itself. One run left: the call at `0x0062B39B` in `CGuiInGame::SetCurrentPanel`'s map case, wrapped since gold so the HUD minimap's constructor ran through `.kui`. That case runs only while the flag at `0x007A2370` is 0; the flag is 1 in the executable and nothing writes it, so the wrapper never ran; it also returned with ESI changed. Its two relocations went with it, and `.kui` is 301 bytes. `Test-WindowsEngineSource.py` checks the new counts and keeps the run in its historical inventory's `removed` set.
+
 *Later on 2026-10-20 (after `4a1cd73`; counted from `build()` in memory):* **87 runs**
 covering **855** guarded bytes, and `windows-sites.json` has 70 records. The three new
 runs are feature 8: the third pair of movie display-mode operands, `0x00403EAD` and
@@ -68,7 +70,7 @@ module allocates them elsewhere and relocates references at runtime.
 
 | Page | Logical VA | Used bytes | Source emitter |
 | --- | --- | --- | --- |
-| `.kui` | `0x0086D000` | 445 | `build_map_icon_draw_wrapper`, `build_hit_test_center_fix`, `build_minimap_split_candidate`, `build_map_note_table` |
+| `.kui` | `0x0086D000` | 301 | `build_map_icon_draw_wrapper`, `build_hit_test_center_fix`, `build_map_note_table` (445 bytes with `build_minimap_split_candidate` until 2026-12-07) |
 | `.klb` | `0x0086E000` | 110 | `build_letterbox_scale_wrapper` |
 | `.kfs` | `0x0086F000` | 37 | `build_font_scale_wrapper` |
 | `.kwl` | `0x00870000` | 17 | `build_wrap_progress_fix` |
@@ -129,6 +131,9 @@ not the number of bytes whose values differ. Feature 1 is the core engine and
 resolution layout; feature 2 is movie playback. The per-site mechanisms are
 recorded in the [historical 68-run inventory](../reverse-engineering/binary-inventory.md#4-the-68-code-and-data-runs).
 
+*Updated 2026-12-07:* the nine list-test runs are in the table, marked "since
+2026-12-07", and the `0x0062B39B` row is gone: 92 rows covering 855 bytes.
+
 *Updated 2026-10-20:* the table has the three runs added since it was generated
 (`0x00405734`, `0x006256FC`, `0x006C2704`), so 84 rows covering 845 bytes, and the
 four movie display-mode operands, three runs, are feature 8, "Movie mode", since that
@@ -168,7 +173,9 @@ edit to the disk executable.
 | `0x0040BA83` | `0x00BA83` | 4 | `20feffff` | `60faffff` | Core |
 | `0x00415E0D` | `0x015E0D` | 5 | `8b465085c0` | `e9eed14500` | Core |
 | `0x00417992` | `0x017992` | 10 | `8b400c89410c8b4c246c` | `e9717645009090909090` | Core |
+| `0x0041A290` | `0x01A290` | 7 | `0fb681c0020000` | `33c09090909090` | Core (since 2026-12-07) |
 | `0x0041A2F2` | `0x01A2F2` | 15 | `8d043f2bc885db897c241c894c2424` | `e92d7d450090909090909090909090` | Core |
+| `0x0041A47D` | `0x01A47D` | 2 | `03c2` | `8bc2` | Core (since 2026-12-07) |
 | `0x0041B1C4` | `0x01B1C4` | 1 | `03` | `8b` | Core |
 | `0x0041B26B` | `0x01B26B` | 1 | `03` | `8b` | Core |
 | `0x0041B339` | `0x01B339` | 1 | `03` | `8b` | Core |
@@ -187,12 +194,15 @@ edit to the disk executable.
 | `0x005F5B3B` | `0x1F5B3B` | 12 | `80020000c7442410e0010000` | `700d0000c7442410a0050000` | Movie mode (8; Movies until 2026-10-20) |
 | `0x005F92A8` | `0x1F92A8` | 2 | `7537` | `9090` | Movie mode (8; since 2026-10-20, after `4a1cd73`) |
 | `0x0062540D` | `0x22540D` | 4 | `20000000` | `80000000` | Core |
+| `0x00625667` | `0x225667` | 2 | `03ca` | `8bca` | Core (since 2026-12-07) |
+| `0x006256A0` | `0x2256A0` | 7 | `0fb697c0020000` | `33d29090909090` | Core (since 2026-12-07) |
 | `0x006256DC` | `0x2256DC` | 11 | `b80100007c0b3d18010000` | `400600007c0b3d84030000` | Core |
 | `0x006256F6` | `0x2256F6` | 4 | `b8010000` | `40060000` | Core |
 | `0x006256FC` | `0x2256FC` | 27 | `83442438288b44242083c128894c242883e8148d4c243089442420` | `83442438288b44242083c128894c242883e8148d4c243089442420` | Core (since 2026-10-09) |
+| `0x00625739` | `0x225739` | 2 | `03d1` | `8bd1` | Core (since 2026-12-07) |
 | `0x00625759` | `0x225759` | 4 | `18010000` | `84030000` | Core |
+| `0x006257BD` | `0x2257BD` | 2 | `03ca` | `8bca` | Core (since 2026-12-07) |
 | `0x00626F95` | `0x226F95` | 4 | `20000000` | `80000000` | Core |
-| `0x0062B39B` | `0x22B39B` | 5 | `e8b0990600` | `e8901d2400` | Core |
 | `0x0068AC9F` | `0x28AC9F` | 5 | `e85cd4ffff` | `e85ca31e00` | Core |
 | `0x0068C4E3` | `0x28C4E3` | 4 | `00040000` | `700d0000` | Core |
 | `0x0068C4F4` | `0x28C4F4` | 8 | `05000074303d4006` | `00000074303d0000` | Core |
@@ -222,12 +232,14 @@ edit to the disk executable.
 | `0x006A7F3D` | `0x2A7F3D` | 55 | `0fbf436c0fbf7b6e89442414db442414d80d88577500e8342f05008bcf2bc88bc1992bc28b542410d1f82bf8897c24280fbf4b6c8b7e10` | `0fbf7b6e8bc783c0035199b906000000f7f9592bf88b542410897c2428909090909090909090909090909090909090900fbf4b6c6a645f` | Core |
 | `0x006A8C4C` | `0x2A8C4C` | 44 | `0fbf476c89442410db442410d80de45a7500e8292205000fbf4f6e2bc88bc1992bc28b542464d1f889442428` | `0fbf476e5083c00399b906000000f7f9592bc8894c24288b5424649090909090909090909090909090909090` | Core |
 | `0x006A8E1D` | `0x2A8E1D` | 9 | `f686081a000002744f` | `e91d521c0090909090` | Core |
+| `0x006AB0D9` | `0x2AB0D9` | 2 | `03c2` | `8bc2` | Core (since 2026-12-07) |
 | `0x006AB8EF` | `0x2AB8EF` | 4 | `2a000000` | `2a000000` | Core |
 | `0x006ACB20` | `0x2ACB20` | 4 | `2a000000` | `2a000000` | Core |
 | `0x006B4FA9` | `0x2B4FA9` | 4 | `38000000` | `38000000` | Core |
 | `0x006B527F` | `0x2B527F` | 4 | `38000000` | `38000000` | Core |
 | `0x006B5332` | `0x2B5332` | 36 | `130000004983e11583c1158bc18b4c24202bd0894424288b44242403ca83c025894c2420` | `13000000e9c5bc1b00909090909090909090909090909090909090909090909090909090` | Core |
 | `0x006B55E3` | `0x2B55E3` | 4 | `38000000` | `38000000` | Core |
+| `0x006C0742` | `0x2C0742` | 2 | `03d1` | `8bd1` | Core (since 2026-12-07) |
 | `0x006C265F` | `0x2C265F` | 4 | `38000000` | `38000000` | Core |
 | `0x006C2704` | `0x2C2704` | 49 | `33c983f8020f9ec18bd7897c242c4983e11583c1158bc12bd0894424288b44242003c28d8e340300008d54242089442420` | `33c983f8020f9ec18bd7897c242c4983e11583c1158bc12bd0894424288b44242003c28d8e340300008d54242089442420` | Core (since 2026-10-09) |
 | `0x006C2A23` | `0x2C2A23` | 4 | `38000000` | `38000000` | Core |
@@ -237,6 +249,7 @@ edit to the disk executable.
 | `0x006DE031` | `0x2DE031` | 1 | `02` | `02` | Core |
 | `0x006DE08E` | `0x2DE08E` | 6 | `83e91e83c01e` | `83e91e83c01e` | Core |
 | `0x006DE0D1` | `0x2DE0D1` | 13 | `90909090909090909090909090` | `90909090909090909090909090` | Core |
+| `0x006F0964` | `0x2F0964` | 2 | `03c2` | `8bc2` | Core (since 2026-12-07) |
 | `0x0075477C` | `0x35477C` | 4 | `00336900` | `00d18600` | Core |
 
 To regenerate these rows, import `tools/build_windows_engine.py` and print

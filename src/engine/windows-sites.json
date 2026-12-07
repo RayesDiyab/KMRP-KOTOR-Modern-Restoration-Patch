@@ -68,9 +68,19 @@
       "replacement": "e9717645009090909090"
     },
     {
+      "va": "0041A290",
+      "original": "0fb681c0020000",
+      "replacement": "33c09090909090"
+    },
+    {
       "va": "0041A2F2",
       "original": "8d043f2bc885db897c241c894c2424",
       "replacement": "e92d7d450090909090909090909090"
+    },
+    {
+      "va": "0041A47D",
+      "original": "03c2",
+      "replacement": "8bc2"
     },
     {
       "va": "0041B1C4",
@@ -163,6 +173,16 @@
       "replacement": "80"
     },
     {
+      "va": "00625667",
+      "original": "03ca",
+      "replacement": "8bca"
+    },
+    {
+      "va": "006256A0",
+      "original": "0fb697c0020000",
+      "replacement": "33d29090909090"
+    },
+    {
       "va": "006256DC",
       "original": "b80100007c0b3d1801",
       "replacement": "400600007c0b3d8403"
@@ -173,19 +193,24 @@
       "replacement": "4006"
     },
     {
+      "va": "00625739",
+      "original": "03d1",
+      "replacement": "8bd1"
+    },
+    {
       "va": "00625759",
       "original": "1801",
       "replacement": "8403"
     },
     {
+      "va": "006257BD",
+      "original": "03ca",
+      "replacement": "8bca"
+    },
+    {
       "va": "00626F95",
       "original": "20",
       "replacement": "80"
-    },
-    {
-      "va": "0062B39C",
-      "original": "b09906",
-      "replacement": "901d24"
     },
     {
       "va": "0068ACA1",
@@ -333,9 +358,24 @@
       "replacement": "e91d521c0090909090"
     },
     {
+      "va": "006AB0D9",
+      "original": "03c2",
+      "replacement": "8bc2"
+    },
+    {
       "va": "006B5336",
       "original": "4983e11583c1158bc18b4c24202bd0894424288b44242403ca83c025894c2420",
       "replacement": "e9c5bc1b00909090909090909090909090909090909090909090909090909090"
+    },
+    {
+      "va": "006C0742",
+      "original": "03d1",
+      "replacement": "8bd1"
+    },
+    {
+      "va": "006F0964",
+      "original": "03c2",
+      "replacement": "8bc2"
     },
     {
       "va": "0075477D",

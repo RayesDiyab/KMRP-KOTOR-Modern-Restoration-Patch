@@ -1934,9 +1934,10 @@ bool KmrpRuntimeIsFontK1(const char* name)
     return false;
 }
 
-// CAurTexture::LoadTXI's common return, before the texture reaches any font
-// layout consumer. EDI is still the texture here (0x00422CC1). Both loose TXI
-// and embedded TPC metadata have finished parsing, including resolution reloads.
+// CAurTextureBasic::Init's common return ("LoadTXI" here), before the texture reaches
+// any font layout consumer. EDI is still the texture here (0x00422CC1). Whichever of
+// Init's two paths ran (a loose .txi read, or the stored text parsed again, as on a
+// resolution reload) has finished.
 //
 // Scaling in a later GUI frame left the first line measured at the original
 // size and drawn at the new size. Apply the same five dimensional fields here,
@@ -2227,6 +2228,16 @@ bool Dimensions(int width, int height)
     // the newest set is searched first (and its roster before it), then the fonts, then
     // the common files. A set returned to is given again under a new name: a folder
     // already given keeps its place in the game's search.
+    //
+    // The older sets' tables stay given. CExoResMan::AddKeyTable (0x00406E20) gives a new
+    // table the lowest ID free from 1 to 63, and a resource carries its table's ID in six
+    // bits; with all 63 taken, new tables share ID 0 and a lookup can reach the wrong
+    // table's files. So a few dozen display-size changes in one run, fewer with many other
+    // tables open, would exhaust the IDs (none measured; the installer makes every size,
+    // so a change costs no time, only an ID). CExoResMan::RemoveResourceDirectory
+    // (0x004088D0) would give an old set's ID back, but it destroys the table under every
+    // resource still demanded from it, the textures on screen while the size changes,
+    // so it is not called before that is checked in the game.
     if (!registered) {
         if (!RegisterFolder(cache, "kmrpart") || !RegisterFolder(fontsView, "kmrpfont")) return false;
         registered = true;

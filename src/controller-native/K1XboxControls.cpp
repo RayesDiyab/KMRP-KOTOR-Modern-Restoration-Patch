@@ -309,10 +309,11 @@ constexpr std::ptrdiff_t K1_EQUIP_DESC_OFFSET = 0x33B8;
 // but Show only tests +0x24 before calling ActivateSoftwareMouse, so toggling
 // can build a second one. Leaving that pair alone avoids the whole problem.
 //
-// Parking off-screen panned the camera. MoveMouseToPosition forwards to
-// HandleMouseMove, whose first act is feeding the position into the 3D scene
-// view at param_1[9] as (x, height - y) scaled by 0.01, and SetMousePos clamps
-// the pointer to a screen edge - which is where edge-scroll panning lives.
+// Parking off-screen panned the camera. MoveMouseToPosition (0x0040C790) stores
+// the position, passes it to the input layer as (x, height - y - 1)
+// (CExoInput::SetMousePosition, which clamps the pointer to a screen edge - which is
+// where edge-scroll panning lives), then calls HandleMouseMove, which moves the
+// software cursor (manager+0x24).
 //
 // Near the top-centre dodges both: horizontally centred is neutral for edge
 // panning, and the small vertical inset keeps the cursor off the window edge
@@ -321,8 +322,11 @@ constexpr std::ptrdiff_t K1_EQUIP_DESC_OFFSET = 0x33B8;
 // +0x3D8: HideMouse ORs a reason in, ShowMouse clears one and only actually
 // shows the cursor once every reason has cleared. Holding a reason of our own
 // is what makes this stick - the engine shows the mouse itself at scene
-// transitions, and entering gameplay is one, but its ShowMouse passes its own
-// bits and so cannot clear ours.
+// transitions, and entering gameplay is one, and its ShowMouse passes its own
+// bits. Not every call does: CGuiInGame::ShowDialogReplies clears every reason
+// (ClearInputState(0xFFFF) at 0x00634116), ours included, so the cursor can show
+// for one frame when dialogue replies appear, until the next frame sets ours again
+// (the guarantee is that re-check, not the engine's restraint).
 //
 // An earlier attempt drove Win32 ShowCursor directly and lost that fight every
 // time gameplay started. The mask is also why HideSoftwareMouse is safe here
@@ -357,9 +361,7 @@ struct GameConfig {
     std::ptrdiff_t actionGroupSize;
     std::array<std::ptrdiff_t, 4> actionControlOffsets;
     int personalActionCount;
-    std::uintptr_t inGameMessagePanelVtable;
-    std::uintptr_t inGameFadePanelVtable;
-    std::uintptr_t inGamePausePanelVtable;
+    std::uintptr_t inGameFadePanelVtable;   // CSWGuiFade: a fade above the HUD is still gameplay
     std::uintptr_t keyboardDeviceIndex;
     std::uintptr_t getIsSelectable;
     std::uintptr_t setActiveControl;
@@ -369,7 +371,6 @@ struct GameConfig {
     std::uintptr_t targetPrevious;
     std::uintptr_t targetNext;
     std::uintptr_t activate;
-    std::uintptr_t cancelLastAction;
     std::uintptr_t handleGuiInputEvent;
 };
 
@@ -388,8 +389,6 @@ constexpr GameConfig K1_CONFIG = {
     {0x000, 0x1C4, 0x388, 0x54C},
     4,
     0x0074FC60,
-    0,
-    0,
     0x0074D3C8,
     0x004189D0,
     K1_SET_ACTIVE_CONTROL,
@@ -399,7 +398,6 @@ constexpr GameConfig K1_CONFIG = {
     0x006884B0,
     0x00688520,
     0x0068B970,
-    0x00688790,
     0x0040C8E0,
 };
 
@@ -1152,9 +1150,7 @@ bool IsGameplayHudActive(
         // CSWGuiBarkBubble too: a line of speech the game shows above the HUD without taking
         // input (AddPanel(bubble, 4, 1), and the input class stays the player's). While it
         // showed, the D-pad was dropped and A and B went to the world (audit PAD-4, issue 87).
-        if (vtable != config.inGameMessagePanelVtable &&
-            vtable != config.inGameFadePanelVtable &&
-            vtable != config.inGamePausePanelVtable &&
+        if (vtable != config.inGameFadePanelVtable &&
             vtable != K1_BARK_BUBBLE_PANEL_VTABLE) {
             return false;
         }
@@ -1480,11 +1476,22 @@ const ControllerPromptBinding* GetK1ControllerPrompts(
 // that border's CSWGuiBorderParams within the button: the params begin with the
 // DIMENSION, and the border's loaded corner image is the pointer just past them
 // (CSWGuiBorder: vtable, extent, params 0x54 long, corner, edge, fill).
+// With DIMENSION 0, CSWGuiBorder::Draw (0x004168C0) takes the corner image's own size
+// instead: its width across (GetImageWidth, the image's vtable +0x10) and its height
+// down (+0x0C). The callers inset all four sides by one number, so the width stands
+// for both.
 int K1ButtonFillInset(void* control, std::ptrdiff_t paramsOffset)
 {
     const char* const params = static_cast<const char*>(control) + paramsOffset;
-    const void* const corner = *reinterpret_cast<void* const*>(params + 0x54);
-    return corner ? *reinterpret_cast<const int*>(params) : 0;
+    void* const corner = *reinterpret_cast<void* const*>(params + 0x54);
+    if (!corner) return 0;
+    const int dimension = *reinterpret_cast<const int*>(params);
+    if (dimension != 0) return dimension;
+    if (!IsReadableK1(corner, sizeof(void*))) return 0;
+    void** const vtable = *reinterpret_cast<void***>(corner);
+    if (!IsReadableK1(vtable, 0x14)) return 0;
+    const int width = reinterpret_cast<int(__thiscall*)(void*)>(vtable[0x10 / 4])(corner);
+    return width > 0 && width < 4096 ? width : 0;
 }
 
 // A badge keeps its shape. It is a texture stretched over the area its button's
@@ -2034,7 +2041,7 @@ std::uintptr_t K1ReadWordGuarded(const void* at)
 }
 
 // The control a border's parameters belong to, and where in it they are: a label's at +0x70,
-// a button's or a toggle's border and highlight at +0x80 and +0xF4, a progress bar's border
+// a button's, a toggle's or an activated button's border and highlight at +0x80 and +0xF4, a progress bar's border
 // and progress at +0x7C and +0xF0; told by the control's vtable at the start, so a
 // parameters block that is none of these gives none.
 void* K1ControlOfParams(const void* params, std::ptrdiff_t* offset)
@@ -2044,6 +2051,7 @@ void* K1ControlOfParams(const void* params, std::ptrdiff_t* offset)
         {K1_GUI_LABEL_VTABLE, 0x70},
         {K1_GUI_BUTTON_VTABLE, K1_BUTTON_BORDER_PARAMS_OFFSET}, {K1_GUI_BUTTON_VTABLE, K1_BUTTON_HILIGHT_PARAMS_OFFSET},
         {K1_GUI_BUTTON_TOGGLE_VTABLE, K1_BUTTON_BORDER_PARAMS_OFFSET}, {K1_GUI_BUTTON_TOGGLE_VTABLE, K1_BUTTON_HILIGHT_PARAMS_OFFSET},  // CSWGuiButtonToggle
+        {K1_GUI_ACTIVATED_BUTTON_VTABLE, K1_BUTTON_BORDER_PARAMS_OFFSET}, {K1_GUI_ACTIVATED_BUTTON_VTABLE, K1_BUTTON_HILIGHT_PARAMS_OFFSET},  // CSWGuiActivatedButton
         {0x0073E7A0, 0x7C}, {0x0073E7A0, 0xF0},                                                  // CSWGuiProgressBar
     };
     for (const Kind& kind : kinds) {
@@ -2392,7 +2400,10 @@ void K1ControlPictures(void* control, bool queue)
     std::ptrdiff_t offsets[2] = {0, 0};
     if (vtable == K1_GUI_LABEL_VTABLE) {
         offsets[0] = 0x70;                                 // K1_BADGE_LABEL_PARAMS
-    } else if (vtable == K1_GUI_BUTTON_VTABLE) {
+    } else if (vtable == K1_GUI_BUTTON_VTABLE || vtable == K1_GUI_BUTTON_TOGGLE_VTABLE ||
+               vtable == K1_GUI_ACTIVATED_BUTTON_VTABLE) {
+        // A toggle and an activated button (Pazaak's Add Card) are buttons with the same
+        // border and highlight.
         offsets[0] = K1_BUTTON_BORDER_PARAMS_OFFSET;
         offsets[1] = K1_BUTTON_HILIGHT_PARAMS_OFFSET;
     } else if (vtable == 0x0073E7A0) {
@@ -3324,6 +3335,11 @@ bool ShowK1BadgeOverlay(void* control, const char resref[16], int tall = 0, bool
     entry->outside = outside;
     entry->caption = K1CaptionSignature(control);
     // Drawn while its button is: SyncK1BadgeOverlays keeps it so afterwards.
+    // Flag 2 also makes it hit by the mouse, and being appended last it is tested before
+    // its button (CSWGuiPanel::HitCheckMouse 0x0040B690 walks the list from the end), so a
+    // pointer over the glyph would hover or click the label, which ignores it. Harmless in
+    // practice: badges show only in controller mode with the cursor parked and hidden,
+    // and moving the mouse hides them at the next update, so it can last one frame.
     std::uint32_t& drawn = *reinterpret_cast<std::uint32_t*>(static_cast<char*>(label) + K1_BADGE_CONTROL_FLAGS);
     const bool buttonDrawn = (*reinterpret_cast<const std::uint32_t*>(
         static_cast<char*>(control) + K1_BADGE_CONTROL_FLAGS) & 2u) != 0;

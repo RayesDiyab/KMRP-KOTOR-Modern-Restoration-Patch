@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
+#include <vector>
 namespace {
 unsigned generation = 1;
 int measured = 0, organized = 0, bounded = 0;
@@ -353,6 +354,72 @@ int main() {
         for(Object* o:{&none,&item1,&item2})assert(At<Rect>(o->ptr(),4).height==84);
         for(Object* o:{&none,&item1,&item2})KmrpTextRowsForgetK1(o->ptr());
         KmrpTextRowsForgetK1(list.ptr());
+    }
+    // The other lists the game refills with the same rows into a list that restores its
+    // rows' extents (AddControls owned 0, restore 1, unequal 0). Each visit is the pool's
+    // first n rows, as the pools hand out entry n again:
+    //  - the in-game Inventory, its filter cycled (0x006B4A56; entries pooled at the
+    //    panel's +0x1DC0);
+    //  - a store, one row fewer after a sale and back after a purchase (0x006C09A5,
+    //    0x006C194B; the store's own pool);
+    //  - the Abilities screen's Skills tab, refilled from itself (0x006AD8E7): the entry
+    //    hook (KmrpListAddRowsK1) puts the skill rows back at the game's constant before
+    //    ClearControls restores the saved extents over it;
+    //  - level-up feats and powers charts, built again at the next level-up (0x006F31F7,
+    //    0x006F1698), with the same hook first.
+    // At 65% every row keeps the height of its first visit; back at 50% the game's.
+    {
+        struct Case { const char* name; std::uintptr_t vt; int height, natural, reset, grown; std::vector<int> visits; };
+        const Case cases[] = {
+            {"inventory filter", 0x7568F8, 84, 20, -1, 109, {3, 1, 2, 0, 3, 1}},
+            {"store sale and purchase", 0x756850, 84, 30, -1, 109, {3, 2, 3, 2, 3}},
+            {"skills tab refill", 0x755ED0, 84, 95, 84, 109, {3, 3, 3, 3}},
+            {"level-up charts", 0x7578A8, 100, 0, 100, 130, {2, 2, 2, 2}},
+        };
+        for (const Case& test : cases) {
+            for (int restore = 1; restore >= 0; --restore) {
+                Object pool[3];
+                for (Object& o : pool) { Init(o, test.vt, test.height, test.natural); Set(o.ptr(), nullptr, &At<Rect>(o.ptr(), 4)); }
+                void* refill[3] = {}; Rect refillSaved[3] = {}; int refillCount = 0;
+                const auto fill = [&](int n) {
+                    if (test.reset > 0)    // KmrpListAddRowsK1 at AddControls' entry
+                        for (int i = 0; i < n; ++i) At<Rect>(pool[i].ptr(), 4).height = test.reset;
+                    for (int i = 0; i < refillCount; ++i) if (restore) Set(refill[i], nullptr, &refillSaved[i]);
+                    refillCount = 0;
+                    for (int i = 0; i < n; ++i) { refill[i] = pool[i].ptr(); refillSaved[i] = At<Rect>(refill[i], 4); ++refillCount; }
+                    InitList(list, refill, refillSaved, refillCount, false);
+                    At<unsigned>(list.ptr(), 0x2BC) |= 8; Arrange(list.ptr(), nullptr);
+                    KmrpTextRowsK1(list.ptr());
+                };
+                textPercent = 50; ++generation;
+                fill(test.visits.front());
+                int first[3] = {};
+                for (int i = 0; i < test.visits.front(); ++i) first[i] = At<Rect>(pool[i].ptr(), 4).height;
+                textPercent = 65; ++generation;
+                for (int round = 0; round < 10; ++round)
+                    for (int n : test.visits) {
+                        fill(n);
+                        for (int i = 0; i < n; ++i) {
+                            const int height = At<Rect>(pool[i].ptr(), 4).height;
+                            if (height != test.grown) {
+                                std::cerr << test.name << " (restore " << restore << ") round " << round << " row " << i << ": " << height << "\n";
+                                std::abort();
+                            }
+                        }
+                    }
+                textPercent = 50; ++generation;
+                fill(test.visits.front());
+                for (int i = 0; i < test.visits.front(); ++i) {
+                    const int height = At<Rect>(pool[i].ptr(), 4).height;
+                    if (height != first[i] || height < test.height) {
+                        std::cerr << test.name << " (restore " << restore << ") back at 50%, row " << i << ": " << height << ", first " << first[i] << "\n";
+                        std::abort();
+                    }
+                }
+                for (Object& o : pool) KmrpTextRowsForgetK1(o.ptr());
+                KmrpTextRowsForgetK1(list.ptr());
+            }
+        }
     }
     std::cout<<"Native row adapter: expansion, shrink, counters, cache, scroll, selection, unequal mode, charts and list refills passed\n";
 }

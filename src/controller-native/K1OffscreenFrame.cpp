@@ -412,7 +412,7 @@ void WINAPI ReadPixelsForGame(GLint x, GLint y, GLsizei w, GLsizei h, GLenum for
     if (swapped) bind(kReadFramebuffer, frame);
 }
 
-// The game asks for the back or front buffer through a frame (0x0042CB34, and more), which a
+// The game asks for the back or front buffer through a frame (the glDrawBuffer call at 0x0042CB33, and more), which a
 // framebuffer object does not have: with KMRP's bound the driver refused every one with
 // INVALID_OPERATION, found with the error log above on 2026-11-02. K1DC translates these only for
 // its own targets and passes the rest on. On KMRP's buffer they mean its one colour attachment.

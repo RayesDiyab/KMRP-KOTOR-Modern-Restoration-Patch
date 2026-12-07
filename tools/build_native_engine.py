@@ -19,7 +19,8 @@ ROOT = Path(__file__).resolve().parents[1]
 #   mov eax, step ; add [esp+38], eax ; add ecx, eax ; mov [esp+28], ecx ;
 #   sar eax, 1 ; sub [esp+20], eax ; lea ecx, [esp+30] ; nop ; nop
 POPUP_STEP = bytes.fromhex('B8 28 00 00 00  01 44 24 38  01 C1  89 4C 24 28  D1 F8  29 44 24 20  8D 4C 24 30  90 90')
-# The store row's stack-count label (CSWGuiStoreItemEntry::SetExtent, 0x006C2650).
+# The workbench row's stack-count label (CSWUpgradeItemEntry::SetExtent, 0x006C2650, the
+# workbench's item list; the store and inventory rows are 0x006B5270's, the .ksc block).
 # The game makes it 21 wide (42 for three digits or more) and as tall as the icon,
 # at the row's top; the same 49 bytes by the inventory's rule: 21s or 42s wide,
 # 19s tall, right-aligned in the icon and its top at the icon less its height:
@@ -51,7 +52,7 @@ def resolution_fields():
         (450, [0x6256E3, 0x625759]), (800, [0x6256DC, 0x6256F6]),
         (64, [0x626F95, 0x62540D]), (25, [0x6DE012]),
         (30, [0x6DE0D3, 0x6DE0D8]),
-        # the popup's widening step; the store row's count label: width, height
+        # the popup's widening step; the workbench row's count label: width, height
         (40, [0x6256FD]), (21, [0x6C2708]), (19, [0x6C271D]),
     ]:
         add(3, base, addresses)

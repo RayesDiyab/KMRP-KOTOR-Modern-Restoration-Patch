@@ -48,7 +48,7 @@ Kind Type(void* row) {
         // CSWGuiInGameSkillEntry (skill and power rows; 0x6AB8E0): a highlight
         // label whose border +0x5C and highlight +0x140 are pinned to 0x2A, scaled.
         case 0x755ED0: return {0xD0, 0, false, 0x5C, 0x140, 0x1B4};
-        // CSWGuiSkillFlow (the feat and power charts' rows; 0x6CCE30).
+        // CSWGuiAbilityChain, "CSWGuiSkillFlow" here (the feat and power charts' rows; 0x6CCE30).
         case 0x7578A8: { Kind k; k.chart = true; return k; }
         default: return {};
     }
@@ -110,9 +110,9 @@ int IconMinimum(void* row, int baselineHeight) {
     const int padding = std::max(0, baselineHeight - found->second.icon);
     return std::min(32767, IconSide(found->second) + padding);
 }
-// A feat or power chart row (CSWGuiSkillFlow, 0x7578A8) lays out three cells, each a
+// A feat or power chart row (CSWGuiAbilityChain, 0x7578A8) lays out three cells, each a
 // square as tall as the row, at its left, centre and right (SetExtent, 0x006CCE30):
-// a CSWGuiFlowSkillStruct of 0x128 bytes from +0x5C, holding the cell's border, the
+// a CSWGuiAbilityNode of 0x128 bytes from +0x5C, holding the cell's border, the
 // feat icon (a CSWGuiImage at +0x74) and the lbl_indent background stretched over the
 // cell (+0xC8); and two lbl_skarr arrows (+0x3D4, +0x428) of a fixed 32 x 32, centred
 // between them. The cells, their borders and backgrounds follow the row's height. The

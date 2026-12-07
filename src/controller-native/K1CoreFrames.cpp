@@ -31,7 +31,7 @@ using FreeFn = void(__cdecl*)(void*);
 
 // Every save leaks one buffer per resource written.
 //
-// CERFFile::WriteResource hands a buffer to CExoFile::Write (0x005E69A0) and
+// CERFFile::WriteResource (CERFFile::AddFile, 0x005DDBC0) hands a buffer to CExoFile::Write (0x005E69A0) and
 // then abandons it -- the pointer in esi is never freed. Adopted from the Kotor
 // Patch Manager project's SaveGameMemoryLeak patch (Lane Dibello); the
 // ownership analysis is theirs and was reviewed there, not re-derived here.
@@ -66,7 +66,7 @@ void CorrectHardwareMipmapsK1()
     if (done) return;
     unsigned* const mask = reinterpret_cast<unsigned*>(K1_GL_EXTENSION_MASK);
     const unsigned* const sgis = reinterpret_cast<const unsigned*>(K1_GL_SGIS_MIPMAP_BIT);
-    const unsigned* const ati = reinterpret_cast<const unsigned*>(K1_GL_ATI_MIPMAP_BIT);
+    const unsigned* const ati = reinterpret_cast<const unsigned*>(K1_GL_ATI_SHADER_BIT);
     int* const answer = reinterpret_cast<int*>(K1_GL_MIPMAP_ANSWER);
     if (!IsReadableK1(mask, 4) || !IsReadableK1(sgis, 8) || !IsReadableK1(answer, 4)) { done = true; return; }
     using GetString = const unsigned char*(WINAPI*)(unsigned);

@@ -71,6 +71,12 @@ is now inert**: text sizing moved to the font atlases' own TXI metrics, so the
    `max(1, height / 720)` -- 1.0 at 800x600, 2.0 at 3440x1440, 12.0 at
    15360x8640, read back from the installer's output on 2026-09-24. The first
    float, the font hooks' (FILE `0x3DD000`), is 1.0 in gold and in every output.
+   *Reach (checked 2026-12-07):* the routine is `CSWGuiButton::SetStyle`
+   (`0x00417970`), which twelve control classes use and `CSWGuiButton::CopyStyle`
+   (`0x00418D80`) reaches, so every button styled through it is made taller by
+   the float, not only list rows. The Map screen's markers and notes are sized
+   again afterwards (`SetExtent` at `0x00694743` and `0x006949A8`). Which other
+   classes keep the taller height has not been listed.
    *Corrected 2026-09-24:* this item said the row height used the same constant
    as the font hooks, true only before text sizing moved to the atlases.
 3. **Dialogue letterbox** (`tools/build_letterbox_scale_wrapper.py`, no

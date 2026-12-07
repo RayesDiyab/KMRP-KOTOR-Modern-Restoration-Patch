@@ -18,6 +18,9 @@ def main():
              'NavigatePazaakHandK1', 'PazaakHandActionEnabledK1',
              'PressPazaakButtonK1', 'PazaakEndTurnK1', 'PazaakStandK1']
     functions = []
+    # The press rule the handlers share (a constexpr helper, which the pattern below skips).
+    begin = source.index('constexpr bool PressableK1(')
+    functions.append(source[begin:source.index('\n}', begin) + 2])
     for name in names:
         match = re.search(r'^(?:void\*|void|int|bool)(?: __fastcall)? ' + name + r'\([^;]*?\)\n\{', source, re.M)
         assert match, name

@@ -167,7 +167,9 @@ implements all 9. Seven replacements are the same length or shorter than
 what they replace and are patched in place with trailing NOPs. Two are
 longer and need a trampoline into a new `.klb` PE section:
 
-- `0x006A7CD0` (`CSWGuiDialog::SetRect`, sizes `LB_REPLIES`) — original 28
+- `0x006A7CD0` (in `CSWGuiDialogCinematic::SetExtent`, `0x006A7CA0`; sizes
+  `LB_REPLIES`, the list at +0x19C4; named `CSWGuiDialog::SetRect` until
+  2026-12-07): original 28
   bytes, replacement 58 bytes.
 - `0x006A8E1D` (`CSWGuiDialogCinematic::SetReplies`) — original 9 bytes,
   replacement 42 bytes. This one has an internal conditional branch that

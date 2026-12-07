@@ -312,6 +312,17 @@ update check in any case.
   plugged in (2026-12-06, the KPM test game), the old and the new build behave the same, and
   the new build's log counts no call for another device (`buf=N/0`).
 
+- **The minimap constructor's wrapper is out of the engine recipe.** The run at
+  `0x0062B39B` wrapped a call to the map panel's constructor that the game makes only while
+  the flag at `0x007A2370` is 0; it is 1 in the executable and nothing writes it, so the wrapper never ran; it
+  also returned with ESI changed. The recipe is now 92 runs of 855 bytes, 31 relocations and
+  361 instructions, and `.kui` 301 bytes ([`docs/windows-engine-source.md`](docs/windows-engine-source.md)).
+- **The controller drift check reads the export lists the modules link.** The tracked
+  `src/controller-native/exports.def` is the original project's list, kept for the upstream
+  diff; the modules link lists made from their hook tables at build time.
+  `tools/check_controller_drift.py` now checks that every name in those is defined by a
+  source.
+
 ### Fixed
 
 - **A crash with the Xbox-style HUD while the pad is on a target's actions.** A player's game
@@ -528,7 +539,15 @@ Built 2026-11-14 from `2497b9d` with these changes uncommitted.
   item 146). `NativeTextRowsHarness.cpp` gains the equipment refill, with and without the
   restore, at 65% and back at 50%; it fails on the old code and passes now.
   `Test-TextRows.py` and `Test-TextLayoutRows.py` pass, and the native runtime module builds.
-  **Not seen in the game.** Which other screens refill their lists this way was not checked.
+  **Not seen in the game.** *Since 2026-12-07* the other screens that refill a list with the
+  same rows are checked too: the inventory's filters, the store's sale and purchase lists,
+  the skills tab and the level-up charts. The harness runs each, with and without the
+  restore, ten times at 65% and back at 50%; all keep their heights, and the inventory case
+  fails when the fix is taken out. The table of callers is in
+  [`docs/1.6.1-issue-fixes.md`](docs/1.6.1-issue-fixes.md), issue 106. *Seen in game on
+  2026-12-07* at 65% and 3440x1440: the inventory's six filters cycled, the store's lists
+  switched eleven times, the abilities tab's skills, feats and powers cycled twice, and the
+  level-up power chart opened four times; every row kept its height and place.
 
 - **The credits at the game's own size and place (issue 103).** KMRP drew the credits
   twice the game's size, at the top of the screen, and the blocks that scroll ran faster
@@ -617,7 +636,8 @@ Built 2026-11-14 from `2497b9d` with these changes uncommitted.
   handler is now given no control, as the game's own calls give it. A button counts as
   enabled by bit `0x08` (what `SetEnabled` writes); `0x20` only means the mouse ignores it.
   `pazaak_actions_harness.cpp` gains the case; `Test-PazaakActions.py` fails on the old code
-  and passes on the new. **Not seen in game** (no Pazaak table in the test saves).
+  and passes on the new. *Seen in game on 2026-12-07*, with the pad alone: A End Turn
+  and Y Stand each worked on the first press.
 - **Stealth or a mine from the target's row started a fight (Xbox-style HUD).** Stealth,
   and the mines joined after the target's grenades (issue 113), are used through the target
   menu's use routine (`0x00689610`). With a hostile targeted out of combat, that routine
@@ -632,6 +652,68 @@ Built 2026-11-14 from `2497b9d` with these changes uncommitted.
   change of resolution after that only rescaled the old metrics, and the new size's atlas
   was drawn with the old size's coordinates. The resolution reload now clears the flag
   before it loads (`K1RuntimeResolution.cpp`). **Not seen in game.**
+- **Lists, their scroll bars and the message popup agree on when a list is too tall.**
+  KMRP's executable changes (gold v11) made the list layout (`OrganizeControls`,
+  `0x0041B339`, `0x0041B3AE`) call a list too tall by its item height alone, where the game
+  adds the padding. Nine other copies of the game's test kept the padding: the list's own
+  `IsOversized` (`0x0041A290`) and `Draw` (`0x0041A47D`), the message popup's sizing
+  (`FixMessageLabel`, `0x00625667`, `0x006256A0`, `0x00625739`, `0x006257BD`), and the
+  description boxes of the in-game options, the store and the quick-or-custom panel
+  (`SetDescription`, `0x006AB0D9`, `0x006C0742`, `0x006F0964`), which decide whether a scroll
+  bar shows. A list could be laid out as fitting while its scroll bar or the popup's size
+  said it did not. All nine now take the item height alone (`src/engine/windows-sites.json`,
+  75 records), and so does KMRP's own popup fit (`K1PopupFit.cpp`), which also fits the
+  message to its text plus the padding. No branch lands inside the changed bytes (checked on
+  the clean executable). `Test-WindowsEngineSource.py` passes. *Seen in game on
+  2026-12-07* at 3440x1440: seven short popups fit their text, and the in-game options,
+  store and inventory descriptions show the list's own scroll bar as before (drawn full when
+  the text fits). A popup long enough to scroll was not reached.
+- **A texture reference leaked on every look at a picture's size.** Reading a picture's size
+  (the Pazaak card strip, the class-selection art, the Pazaak setup picture, and drawn
+  captions' pictures in `K1TextLayout.cpp`) asked the game for a new texture reference
+  (`0x00423A60`, 0x18 bytes each) and never gave it back, some of them every frame. They are
+  released now through the game's own `AurTextureRelease` (`0x00420D70`), by
+  `K1CaptionInk::TextureRef`.
+- **One click sound for a pad press.** A on a screen's default button, on OK, Cancel or
+  Pazaak's Play, and stepping a row of choices played the button's own click (the game's
+  button plays it for a press) and a second one from KMRP (three for Pazaak's Play). KMRP's
+  extra sounds are removed. Recorded from the game's sound output on 2026-12-07: one click
+  for A and B on menus and for OK, Cancel, Pazaak's Wager and Play. The previous module
+  recorded the same for these, as the copies started in the same frame; it differed only
+  for Play pressed while disabled (next entry).
+- **A pad press no longer presses a button the game has disabled.** KMRP read bit `0x20` of a
+  control's flags as "disabled"; that bit only makes the mouse pass over it. The game's
+  disabled state is bit `0x08` cleared (`SetEnabled`), so A could press Pazaak's Play before
+  ten cards were chosen and bring up "choose your cards", which a mouse cannot. A press now
+  needs the control visible and enabled, and not passed over by the mouse.
+  `Test-PazaakActions.py` gains the disabled card. *Seen in game on 2026-12-07*: with no
+  cards and with nine, A on Play does nothing; with ten it asks to confirm. The previous
+  module brought up the ten-cards message.
+- **Free look's exit by the left stick asks what the game asks.** KMRP left free look when
+  the input class was 4; the game's own exit (`0x00621859`) tests the camera's mode byte
+  (`+0x6D`) for 5. KMRP now sends the exit only when that byte is 5. *Seen in game on
+  2026-12-07*: R3 enters free look (the byte reads 5), R3 and a left-stick push both leave
+  it (3), and LT and RT still cycle targets.
+- **Rumble: a blank `RumbleCutOff` is 10 m.** `LookUpRumble` ignored whether the 2DA had a
+  value, so a blank cutoff read as 0, and in Enhanced mode such a pattern played at full
+  strength at any distance. A cutoff not found is now the game's default, 10 m, as on the Mac.
+- **A controller cue whose control ID was taken replaced that control.** Binding a cue label
+  into a panel's control list (`InitControl`, `0x0040B930`) writes over whatever holds that
+  index. A taken index is now given back to its control and the label deleted, and a label
+  whose tag is not in the layout is deleted too, where it leaked.
+- **Drawn button fills inset like the game's border.** With a border's `DIMENSION` 0 and a
+  corner image, the game insets by the corner image's own size; KMRP inset by 0, so a drawn
+  fill was the corners' width too large on each side. `K1ButtonFillInset` now takes the
+  corner's width. Pazaak's Add Card (an activated button) and a toggle button now get their
+  exact-size pictures too, where they fell back to the stretched one. *Seen in game on
+  2026-12-07*: the Add Card badge shows, and the party-selection portraits and focus frame
+  look as before.
+- **The HUD's tallest description measured its string's buffer, not its text.**
+  `TallestDescription` (`K1XboxHud.cpp`) read a CExoString's buffer size as its length; it
+  now stops at the text's end.
+- **The 500 ms controller diagnostic polls only with debug logs on.** It read two analog
+  events with the consuming `PollInput` every half second whatever the setting; harmless,
+  but the diagnostic was useless without the log.
 ## [1.6.0] -- 2026-11-13
 
 **The released files.** Three installers, published on the `v1.6.0` release:

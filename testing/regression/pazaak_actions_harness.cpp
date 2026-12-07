@@ -8,7 +8,7 @@ template<class T> T* FieldAt(void* p, std::size_t n) { return reinterpret_cast<T
 constexpr auto K1_PAZAAK_GAME_DISPATCHER = 0x0067E8F0u;
 constexpr std::size_t K1_PAZAAK_CARD_MODE = 0x86E4, K1_PAZAAK_HAND_CARDS = 0x2DE0, K1_PAZAAK_HAND_STRIDE = 0x31C;
 constexpr std::size_t K1_PANEL_ACTIVE = 0x1C, K1_CTL_FLAGS = 0x44;
-constexpr unsigned K1_CTL_FLAG_VISIBLE = 2, K1_CTL_FLAG_SELECTABLE = 8, K1_CTL_FLAG_DISABLED = 0x20;
+constexpr unsigned K1_CTL_FLAG_VISIBLE = 2, K1_CTL_FLAG_SELECTABLE = 8, K1_CTL_FLAG_NO_MOUSE = 0x20;
 constexpr std::size_t K1_PAZAAK_END_TURN = 0x6C4C, K1_PAZAAK_STAND = 0x6E20;
 constexpr int K1_GUI_EVENT_CONFIRM = 0x27;
 constexpr std::size_t K1_PAZAAK_FLIPS = 0x62BC, K1_PAZAAK_FLIP_STRIDE = 0x1C4;
@@ -78,7 +78,7 @@ int main() {
     for (int index = 0; index < 4; ++index) {
         void* card = panel + K1_PAZAAK_HAND_CARDS + index * K1_PAZAAK_HAND_STRIDE;
         *FieldAt<void*>(panel, K1_PANEL_ACTIVE) = card;
-        *FieldAt<unsigned>(card, K1_CTL_FLAGS) = K1_CTL_FLAG_VISIBLE;
+        *FieldAt<unsigned>(card, K1_CTL_FLAGS) = K1_CTL_FLAG_VISIBLE | K1_CTL_FLAG_SELECTABLE;
         for (int mode = 0; mode < 3; ++mode) for (int state = 0; state <= 10; ++state) for (int value = -2; value <= 28; ++value) {
             *FieldAt<int>(panel, K1_PAZAAK_CARD_MODE) = mode;
             *FieldAt<int>(panel, 0x86D4) = state;
@@ -99,7 +99,8 @@ int main() {
         }
         *FieldAt<int>(panel, K1_PAZAAK_CARD_MODE) = 0;
         *FieldAt<int>(card, 0x304) = 12;
-        for (unsigned flags : {0u, K1_CTL_FLAG_VISIBLE | K1_CTL_FLAG_DISABLED}) {
+        // hidden; disabled (SetEnabled(0) clears the selectable bit); passed over by the mouse
+        for (unsigned flags : {0u, K1_CTL_FLAG_VISIBLE, K1_CTL_FLAG_VISIBLE | K1_CTL_FLAG_SELECTABLE | K1_CTL_FLAG_NO_MOUSE}) {
             *FieldAt<unsigned>(card, K1_CTL_FLAGS) = flags;
             flips = flashes = 0; PazaakFlipFocusedCardK1(panel);
             require(flips == 0 && flashes == 0, "Invisible/blocked card flipped");
@@ -118,7 +119,7 @@ int main() {
     *FieldAt<int>(panel, 0x86D4) = 3;
     for (int i = 0; i < 4; ++i) {
         void* card = panel + K1_PAZAAK_HAND_CARDS + i * K1_PAZAAK_HAND_STRIDE;
-        *FieldAt<unsigned>(card, K1_CTL_FLAGS) = 2;
+        *FieldAt<unsigned>(card, K1_CTL_FLAGS) = K1_CTL_FLAG_VISIBLE | K1_CTL_FLAG_SELECTABLE;
         *FieldAt<int>(card, 0x304) = i == 0 ? 12 : 3;
     }
     g_pazaakTable.handSlot = 0;

@@ -76,16 +76,19 @@ inline bool Prime(void* view, Draw draw) {
     pending.erase(found);
     int oldBuffer = 0;
     gl.get(0x0C01, &oldBuffer); // GL_DRAW_BUFFER
-    auto* effects = reinterpret_cast<int*>(scene + 0xD4);
+    // The scene's current room (Scene +0xD4, set by SetCurrentRoom, 0x00452C90). Scene::
+    // PreWarm (0x004511F0) runs FrameBufferModifications (0x00437520) only while it is
+    // set, and postprocessing can select FRONT/BACK itself, so it is cleared for this
+    // hidden pass and put back before the normal draw. With no current room every room is
+    // drawn in this pass, not only the visible ones. Depth/stencil are cleared by the
+    // native GUI scene viewport again for the visible pass.
+    auto* room = reinterpret_cast<void**>(scene + 0xD4);
     auto* frameTime = reinterpret_cast<float*>(K1_G_DELTA_T);
     struct Restore {
-        int* effects; int oldEffects; float* frameTime; float oldTime; DrawBuffer buffer; unsigned oldBuffer;
-        ~Restore() { *effects = oldEffects; *frameTime = oldTime; buffer(oldBuffer); }
-    } restore{effects, *effects, frameTime, *frameTime, gl.buffer, static_cast<unsigned>(oldBuffer)};
-    // Postprocessing can select FRONT/BACK itself. Keep it off in this hidden
-    // pass, then restore it before the normal draw. Depth/stencil are cleared by
-    // the native GUI scene viewport again for the visible pass.
-    *effects = 0;
+        void** room; void* oldRoom; float* frameTime; float oldTime; DrawBuffer buffer; unsigned oldBuffer;
+        ~Restore() { *room = oldRoom; *frameTime = oldTime; buffer(oldBuffer); }
+    } restore{room, *room, frameTime, *frameTime, gl.buffer, static_cast<unsigned>(oldBuffer)};
+    *room = nullptr;
     *frameTime = 0.0f; // native render-side animation also reads the global delta
     gl.buffer(0); // GL_NONE: no front/back color output
     int target = -1;

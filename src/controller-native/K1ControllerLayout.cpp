@@ -257,7 +257,8 @@ void updateConfirmBadges() {
 // resolution; it reuses the confirm boxes' A art, kmr?cnfa.
 //
 // Read from the clean executable, 2026-09-25:
-//   0x006A8B6C  the dialogue constructor stores vtable 0x755800, then loads
+//   0x006A8B6C  the dialogue constructor stores vtable 0x755800 (CSWGuiDialogCinematic,
+//               the conversation screen; the computer screens have their own), then loads
 //               "dialog" and calls ReleaseGff at 0x006A8C1E with it in place
 //   0x006A8BC7  LB_REPLIES is the CSWGuiListBox at panel+0x19C4
 //   0x006A7266  [panel+0x1DF8] bit 0 set: a line is playing, A skips it
@@ -275,14 +276,14 @@ constexpr unsigned K1_DIALOG_FLAGS = 0x1DF8;
 constexpr unsigned K1_DIALOG_HIGHLIGHT = 0x68;
 constexpr unsigned K1_LIST_ROWS = 0x29C;
 constexpr unsigned K1_LIST_ROW_COUNT = 0x2A0;
-constexpr unsigned K1_LIST_SELECTED = 0x2C8;           // int16, the list's own
+constexpr unsigned K1_LIST_SELECTED = 0x2C8;           // int16, the list's first row shown (logged only)
 constexpr int K1_DIALOG_MAX_ROWS = 64;
 struct DialogBadge {
     void* panel; void* label; char family; bool shown; int loggedCount;
 } dialogBadges[4] = {};
 
 // The highlighted reply's CSWGuiText: +0xD0 of what the row's vtable+0x50
-// returns -- the object CSWGuiDialog::SetReplyActive (0x006A6FC0) colours
+// returns: the object CSWGuiDialog::ResetReplyColor (0x006A6FC0) colours
 // through +0xE8, which is that text's parameters (+0x18).
 void* replyText(void* row) {
     if (!IsReadableK1(row,4)) return nullptr;

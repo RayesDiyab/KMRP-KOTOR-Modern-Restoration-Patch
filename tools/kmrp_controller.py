@@ -42,7 +42,6 @@ MODULE_SOURCE = NATIVE_DIR / "K1NativeJoystick.cpp"
 # code, the controller backend and the rumble mixer (K1Rumble.cpp).
 LEGACY_SOURCES = (NATIVE_DIR / "K1XboxControls.cpp", NATIVE_DIR / "K1InputDevice.cpp")
 KMRP_SOURCES = sorted(p for p in NATIVE_DIR.glob("*.cpp") if p not in LEGACY_SOURCES)
-EXPORTS_DEF = NATIVE_DIR / "exports.def"
 
 # Ownership is decided by which translation unit defines the export, so a new
 # hook classifies itself. KMRP is the native path; LEGACY_SOURCES are
@@ -71,6 +70,11 @@ def _defining_sources() -> dict:
         for name in re.findall(r"__cdecl\s+(\w+)\s*\(", text):
             owners.setdefault(name, owner)
     return owners
+
+
+def defined_exports() -> set:
+    """Every `extern "C" ... __cdecl` name a tracked source defines."""
+    return set(_defining_sources())
 
 
 def is_byte_patch(hook) -> bool:
