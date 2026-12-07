@@ -337,6 +337,15 @@ update check in any case.
 
 ### Fixed
 
+- **The debug menus' panel on the screen.** `assets/override-3440x1440/debug.gui`, loaded only
+  by the developers' debug menus (Create Item, and the powers, feats and skills one), had a
+  root of (790, 300, 3440, 840): stretched to the screen's width, it passed the right edge,
+  and `CSWGuiPanel::Draw` (`0x0040B760`) skips such a panel. It now has the game's own shape,
+  the 640x480 file scaled 3 times and placed in the centred 4:3 area like the other gold
+  screens: root (1063, 300, 1320, 840), list (15, 75, 1290, 750), its scroll bar
+  (15, 75, 30, 750), build label (15, 15, 1290, 60). `Test-LiveLayout.py` no longer leaves
+  the file out of its "root fits the screen" check, and `macos/tools/kmrp-livelayout-table.h`
+  was made again. Not seen in play: the menus need the game's debug mode.
 - **A crash with the Xbox-style HUD while the pad is on a target's actions.** A player's game
   crashed five times on 2026-11-26 at `0x00685840` (`CSWGuiMainInterfaceAction::IsActive`).
   To keep the target's name in the name bar, the HUD set the target menu's named slot

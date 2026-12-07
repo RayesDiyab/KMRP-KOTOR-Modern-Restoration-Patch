@@ -68,6 +68,7 @@ Mac's own code needs the change.
 | 165 | The credits at the game's size and place (issue 103) | uncommitted | Port |
 | 166 | The minimap's arrow sized and centred on the Xbox-style HUD (issue 66) | uncommitted | Port |
 | 167 | The map arrow and markers at the game's proportions: the minimap's arrow 32/120 of its window on both HUDs, the Map screen's markers (H // 2) / 256 (issue 66) | uncommitted | Port |
+| 179 | The debug menus' panel fits the screen (`debug.gui`, live layout table remade) | uncommitted | Shared |
 
 **Not yet fixed on Windows**, so nothing for the Mac yet: issues 66 (map arrow size), 103
 (credits), 119 (portrait tooltip), 118 (Pazaak End Turn), 120 (mouse and pad), 112 (second
@@ -731,6 +732,14 @@ module, is most likely a result of the deleting: the patch config still names th
 hooks, and the log line "KMRP's module was not told" says `kmrp.dylib` was not among the
 loaded images. Ask the reporter to check it again on a build with this fix and the module
 in place.
+
+## 179. The debug menus' panel fits the screen (Windows 2026-12-07)
+
+`assets/override-3440x1440/debug.gui`, which only the developers' debug menus load, had a
+root of (790, 300, 3440, 840), past the gold screen's right edge, so the game skipped the
+panel. It now has the game's own shape in the centred 4:3 area: root (1063, 300, 1320, 840).
+`macos/tools/kmrp-livelayout-table.h` was made again (four rows). **What the Mac needs:**
+nothing beyond a rebuild. It cannot be seen without the game's debug mode.
 
 ## Windows-only changes from 1.6.0 to 1.6.1 (nothing for the Mac)
 

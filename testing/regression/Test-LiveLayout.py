@@ -586,13 +586,9 @@ def main() -> int:
     rows = ll.table_by_file()
     # A root panel that does not fit the gold screen is never drawn there: CSWGuiPanel::Draw
     # (0x0040B760) skips a panel whose right or bottom edge passes the screen's. The gold
-    # tooltip6x4.gui's 2560x1600 root hid every tooltip at 3440x1440 (issue 119).
-    # debug.gui is left out: only the developers' debug menus load it (Create Item, and the
-    # powers, feats and skills one), and its gold root (790, 300, 3440, 840) has passed the
-    # right edge since the first commit. Unseen in play; fixing it is a separate change.
+    # tooltip6x4.gui's 2560x1600 root hid every tooltip at 3440x1440 (issue 119), and
+    # debug.gui's (790, 300, 3440, 840), stretched to the screen's width, hid the debug menus.
     for name, file_rows in rows.items():
-        if name == "debug.gui":
-            continue
         root_gold = file_rows.get(("", ""), (None, None))[1]
         if root_gold and (root_gold[0] < 0 or root_gold[1] < 0
                           or root_gold[0] + root_gold[2] > 3440 or root_gold[1] + root_gold[3] > 1440):

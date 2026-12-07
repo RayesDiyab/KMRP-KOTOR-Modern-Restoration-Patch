@@ -1137,11 +1137,11 @@ static const LLRow LL_ROWS_41[] = {  /* fade.gui */
     { "LBL_MSG", "", { 1, 0, 1, 0 }, { 0, 61, 1376, 41 }, LL_NO_PADDING, LL_NO_ALIGN, LL_NO_FILL, 0, LL_NO_DIMENSION },
 };
 static const LLRow LL_ROWS_42[] = {  /* debug.gui */
-    { "", "", { 1, 0, 1, 0 }, { 790, 300, 3440, 840 }, LL_NO_PADDING, LL_NO_ALIGN, LL_NO_FILL, 0, LL_NO_DIMENSION },
-    { "LB_OPTIONS", "", { 1, 0, 1, 0 }, { 39, 75, 3362, 750 }, LL_NO_PADDING, LL_NO_ALIGN, LL_NO_FILL, 0, LL_NO_DIMENSION },
+    { "", "", { 1, 0, 1, 0 }, { 1063, 300, 1320, 840 }, LL_NO_PADDING, LL_NO_ALIGN, LL_NO_FILL, 0, LL_NO_DIMENSION },
+    { "LB_OPTIONS", "", { 1, 0, 1, 0 }, { 15, 75, 1290, 750 }, LL_NO_PADDING, LL_NO_ALIGN, LL_NO_FILL, 0, LL_NO_DIMENSION },
     { "LB_OPTIONS", "PROTOITEM", { 2, 2, 2, 2 }, { 20, 30, 410, 30 }, LL_NO_PADDING, LL_NO_ALIGN, LL_NO_FILL, 0, LL_NO_DIMENSION },
-    { "LB_OPTIONS", "SCROLLBAR", { 1, 0, 1, 0 }, { 39, 75, 78, 750 }, LL_NO_PADDING, LL_NO_ALIGN, LL_NO_FILL, 0, LL_NO_DIMENSION },
-    { "LBL_BUILD", "", { 1, 0, 1, 0 }, { 39, 15, 3362, 60 }, LL_NO_PADDING, LL_NO_ALIGN, LL_NO_FILL, 0, LL_NO_DIMENSION },
+    { "LB_OPTIONS", "SCROLLBAR", { 1, 0, 1, 0 }, { 15, 75, 30, 750 }, LL_NO_PADDING, LL_NO_ALIGN, LL_NO_FILL, 0, LL_NO_DIMENSION },
+    { "LBL_BUILD", "", { 1, 0, 1, 0 }, { 15, 15, 1290, 60 }, LL_NO_PADDING, LL_NO_ALIGN, LL_NO_FILL, 0, LL_NO_DIMENSION },
 };
 static const LLRow LL_ROWS_43[] = {  /* ntscpat.gui */
     { "", "", { 1, 0, 1, 0 }, { 0, 0, 3440, 1440 }, LL_NO_PADDING, LL_NO_ALIGN, LL_NO_FILL, 0, LL_NO_DIMENSION },
