@@ -326,6 +326,16 @@ namespace Kmrp
             return GameExecutable.Identify(targetPath) == GameExecutable.Steam;
         }
 
+        /// <summary>The refusal for an executable KMRP does not install on: a translation's
+        /// own (TranslatedExecutable, issue 129) named, with a copy kept in KMRP\backups,
+        /// and any other file the message given.</summary>
+        private static InvalidDataException UnsupportedExecutable(string targetPath, string otherwise)
+        {
+            TranslatedExecutable translated = TranslatedExecutable.Identify(targetPath);
+            return new InvalidDataException(translated != null
+                ? translated.Refusal(translated.KeepCopy(targetPath)) : otherwise);
+        }
+
         /// <summary>The executable as this edition sees it: CD 1.03 or GOG's as the
         /// standalone accepts them, or Steam's.</summary>
         private static ExecutableState InspectSource(string targetPath)
@@ -798,7 +808,7 @@ namespace Kmrp
                     "the original swkotor.exe or swkotor.ini is missing or damaged, so it cannot " +
                     "be removed. Reinstall the game's original swkotor.exe, then install again.");
             if (!standalone && GameExecutable.Identify(targetPath) == null)
-                throw new InvalidDataException("This swkotor.exe is not the Steam, GOG or Editable 1.03 " +
+                throw UnsupportedExecutable(targetPath, "This swkotor.exe is not the Steam, GOG or Editable 1.03 " +
                     "version KMRP supports. No changes were made.");
             // A newer build than this one is never replaced by it: the window then offers
             // only Restore Original, and this refuses for the command line (the
@@ -863,7 +873,7 @@ namespace Kmrp
             // that was there before KMRP.
             GameExecutable exe = GameExecutable.Identify(targetPath);
             if (exe == null)
-                throw new InvalidDataException("swkotor.exe is not a version KMRP supports after the earlier " +
+                throw UnsupportedExecutable(targetPath, "swkotor.exe is not a version KMRP supports after the earlier " +
                     "install was removed, so nothing of this one was installed.");
             bool steam = exe.IsSteam;
             SafeReport(report, "Game version: " + exe.Name + ".");

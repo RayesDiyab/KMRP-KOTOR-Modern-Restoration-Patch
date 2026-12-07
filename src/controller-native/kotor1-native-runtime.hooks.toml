@@ -385,3 +385,82 @@ type = "pointer"
 [[hooks.parameters]]
 source = "esp+12"
 type = "pointer"
+
+# The female talk table, dialogF.tlk, for a female player (issue 129, K1TalkTableGender.cpp,
+# docs/translated-executables.md). The talk table's gender byte (+0x3C) becomes the player's,
+# kept between fetches, as in the European build 514081 the Polish and Russian translations
+# shipped. First the four instructions that set it on each fetch go: CTlkTable::Fetch storing
+# its caller's gender, GetSimpleString storing male, and CSWTlkTable::Fetch and its inline
+# copy storing the gender of the object a line is about. Each is one whole instruction, not a
+# branch target, and nothing after it reads AL or the byte before FetchInternal does.
+[[hooks]]
+address = 0x0041E566
+type = "simple"
+original_bytes = [0x88, 0x46, 0x3C]
+replacement_bytes = [0x90, 0x90, 0x90]
+
+[[hooks]]
+address = 0x0041E944
+type = "simple"
+original_bytes = [0xC6, 0x46, 0x3C, 0x00]
+replacement_bytes = [0x90, 0x90, 0x90, 0x90]
+
+[[hooks]]
+address = 0x005EE3BE
+type = "simple"
+original_bytes = [0x88, 0x46, 0x3C]
+replacement_bytes = [0x90, 0x90, 0x90]
+
+[[hooks]]
+address = 0x0062E197
+type = "simple"
+original_bytes = [0x88, 0x46, 0x3C]
+replacement_bytes = [0x90, 0x90, 0x90]
+
+# FetchInternal, back from its fallback to the male table (0x0041E2FC stores male, 0x0041E300
+# reads again): female again, as the European build does at the same place. `lea ecx,
+# [esp+0x20]` and `mov esi, eax`, replayed; EBX is the table. A return address, not a branch
+# target; EAX is the string read and is restored.
+[[hooks]]
+address = 0x0041E305
+type = "detour"
+function = "KmrpTalkFallbackDoneK1"
+original_bytes = [0x8D, 0x4C, 0x24, 0x20, 0x8B, 0xF0]
+[[hooks.parameters]]
+source = "ebx"
+type = "pointer"
+
+# CSWSCreatureStats, loading from GFF: Gender read and clamped to 4 in AL (0x005AFF2E to
+# 0x005AFF3A), IsPC read before it (+0x6C). `mov dl, [esi+0x88]`, replayed; the target of the
+# JMP at 0x005AFF37, at its first byte only.
+[[hooks]]
+address = 0x005AFF3C
+type = "detour"
+function = "KmrpTalkGenderStatsK1"
+original_bytes = [0x8A, 0x96, 0x88, 0x00, 0x00, 0x00]
+[[hooks.parameters]]
+source = "esi"
+type = "pointer"
+[[hooks.parameters]]
+source = "eax"
+type = "int"
+
+# Character creation's class selection, a character picked (0x006DB9B0): EDX the picked
+# character's creature, stored at the panel's +0x68 next. `push 0x22DC`, replayed.
+[[hooks]]
+address = 0x006DBA14
+type = "detour"
+function = "KmrpTalkGenderPickedK1"
+original_bytes = [0x68, 0xDC, 0x22, 0x00, 0x00]
+[[hooks.parameters]]
+source = "edx"
+type = "pointer"
+
+# The same panel's choice cleared (0x006F07D0, from the handler at 0x006F0E60): male again.
+# `mov eax, [esi+0x44]` and `and eax, 0xFFFFFCFF`, replayed; the target of the JE at
+# 0x006F07D8, at its first byte only.
+[[hooks]]
+address = 0x006F07DF
+type = "detour"
+function = "KmrpTalkGenderClearedK1"
+original_bytes = [0x8B, 0x46, 0x44, 0x25, 0xFF, 0xFC, 0xFF, 0xFF]

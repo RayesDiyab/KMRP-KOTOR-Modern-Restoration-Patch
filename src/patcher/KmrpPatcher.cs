@@ -4799,7 +4799,9 @@ namespace Kmrp
             if (state == ExecutableState.Missing)
                 stepVerify.SetSubtitle("No swkotor.exe here. Choose your KOTOR folder in step 1.");
             else if (state == ExecutableState.Unsupported)
-                stepVerify.SetSubtitle("This swkotor.exe is not the Steam, GOG or editable 1.03 version.");
+                stepVerify.SetSubtitle(TranslatedExecutable.Identify(target) != null
+                    ? TranslatedExecutable.Identify(target).Subtitle
+                    : "This swkotor.exe is not the Steam, GOG or editable 1.03 version.");
             else
                 stepVerify.SetSubtitle("This swkotor.exe could not be read.");
         }

@@ -154,6 +154,7 @@ TESTS = {
     "Test-ReverbRow": ("quick", py("Test-ReverbRow"), [], ""),
     "Test-RoomModel": ("quick", py("Test-RoomModel"), [], ""),
     "Test-SoundOptionsState": ("quick", py("Test-SoundOptionsState"), [], ""),
+    "Test-TalkTableGender": ("quick", py("Test-TalkTableGender"), [], ""),
     "Test-SwoopPrompt": ("quick", py("Test-SwoopPrompt"), [], ""),
     "Test-TextFitPolicy": ("quick", py("Test-TextFitPolicy"), [], ""),
     "Test-DisplayModePolicy": ("quick", py("Test-DisplayModePolicy"), [], ""),
@@ -182,7 +183,7 @@ SOURCE_ONLY = {
     "Test-EngineAddresses", "Test-FontInfo", "Test-GuiModelPreload", "Test-HandPrototypes", "Test-HrtfPolicy", "Test-HudOptions",
     "Test-JobQueue", "Test-NativeTextLayout", "Test-OffscreenFrame", "Test-PadCarry", "Test-PictureKey", "Test-ResourceFolder", "Test-ReverbMap",
     "Test-ReverbRow", "Test-RoomModel", "Test-RumbleMixer", "Test-RuntimeRelayout", "Test-SoundOptionsState",
-    "Test-TextFitPolicy", "Test-TextLayoutRows", "Test-TextRows",
+    "Test-TalkTableGender", "Test-TextFitPolicy", "Test-TextLayoutRows", "Test-TextRows",
     "Test-WavImage", "Test-WindowsKeyboardNavigation",
 }
 

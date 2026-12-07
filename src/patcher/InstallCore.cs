@@ -186,6 +186,126 @@ namespace Kmrp
         }
     }
 
+    /// <summary>The swkotor.exe two translations install in place of the game's own: the
+    /// European build 514081 their table was made for, which KMRP cannot patch (issue 129).
+    /// Both are recognised by SHA-256 alone, never accepted: a refusal names the
+    /// translation, keeps the file in KMRP\backups, and asks for the stock executable,
+    /// on which KMRP gives the translation its female talk table itself
+    /// (src/controller-native/K1TalkTableGender.cpp).
+    ///
+    ///   Polish    the Polish translation's, F96AC62B..., language 5 tables
+    ///   Russian   Allard's Russian translation's, 7B961A14...
+    ///
+    /// Both are 4,042,752 bytes, the length of the Editable and GOG files, with the header's
+    /// Characteristics at FILE 0x926 as theirs. Each is also known with the 4 GB flag set,
+    /// the hash computed from the unmodified file by setting the flag, as GameExecutable's.
+    /// docs/translated-executables.md has the differences from build 514077.</summary>
+    internal sealed class TranslatedExecutable
+    {
+        internal static readonly TranslatedExecutable Polish = new TranslatedExecutable("Polish",
+            "the Polish translation",
+            "F96AC62BEE256DAC66B3F7DA3ED62DA4005B4710868E33FD0DB51164015D8137",
+            "BEAB02769EBD83FAAE4BC8105D545FE736163808D937FAB7B45774080CF11ED3");
+        internal static readonly TranslatedExecutable Russian = new TranslatedExecutable("Russian",
+            "Allard's Russian translation",
+            "7B961A140667336D22B06686CBDCBE2DDDF8A0EA13C20A27B63BDC57A75D7628",
+            "ECF6FA433068E361674A26091C7AE1CD686AC6FEB15BCE2892C20E015AD13E76");
+        private static readonly TranslatedExecutable[] All = { Polish, Russian };
+
+        internal readonly string Name;
+        internal readonly string Description;
+        internal readonly string Hash;
+        internal readonly string LargeAddressAwareHash;
+
+        private TranslatedExecutable(string name, string description, string hash, string largeAddressAwareHash)
+        {
+            Name = name;
+            Description = description;
+            Hash = hash;
+            LargeAddressAwareHash = largeAddressAwareHash;
+        }
+
+        /// <summary>Which translation's executable this file is; null for any other file, a
+        /// missing one or one that cannot be read.</summary>
+        internal static TranslatedExecutable Identify(string path)
+        {
+            try
+            {
+                if (String.IsNullOrWhiteSpace(path) || !File.Exists(path) ||
+                    new FileInfo(path).Length != GoldPatch.SourceLength)
+                    return null;
+                return ForHash(GoldPatch.HashFile(path));
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        internal static TranslatedExecutable ForHash(string hash)
+        {
+            foreach (TranslatedExecutable exe in All)
+                if (hash == exe.Hash || hash == exe.LargeAddressAwareHash)
+                    return exe;
+            return null;
+        }
+
+        /// <summary>Where a refusal keeps this file, relative to the game folder.</summary>
+        internal string BackupName
+        {
+            get { return @"KMRP\backups\swkotor-" + Name.ToLowerInvariant() + "-514081.exe"; }
+        }
+
+        /// <summary>The installer's second step, in one line.</summary>
+        internal string Subtitle
+        {
+            get
+            {
+                return "This swkotor.exe is " + Description + "'s own. Restore the game's original " +
+                    "swkotor.exe (Steam: Verify integrity; GOG: Repair), then install.";
+            }
+        }
+
+        /// <summary>The refusal, whole.</summary>
+        internal string Refusal(bool kept)
+        {
+            return "This swkotor.exe is " + Description + "'s own executable, the European build 514081, " +
+                "which KMRP cannot patch. On the game's original executable KMRP shows the translation's " +
+                "female lines (its dialogf.tlk) itself. Restore the original swkotor.exe " +
+                "(Steam: Properties, Installed Files, Verify integrity of game files; GOG Galaxy: Manage " +
+                "installation, Verify / Repair), keep the translation's other files, and install again. " +
+                (kept ? "A copy of this swkotor.exe is in " + BackupName + ". "
+                      : "This swkotor.exe could not be copied to " + BackupName + ". ") +
+                "Nothing else was changed.";
+        }
+
+        /// <summary>A copy of the file at BackupName, unless one with the same hash is there
+        /// already; true when the copy is there afterwards. Never writes over a different
+        /// file: a second translated executable gets the same name only if it is the same.</summary>
+        internal bool KeepCopy(string executablePath)
+        {
+            try
+            {
+                string backup = GamePath.Combine(KmrpFolder.GameFolder(executablePath), BackupName);
+                string hash = GoldPatch.HashFile(executablePath);
+                if (File.Exists(backup))
+                    return GoldPatch.HashFile(backup) == hash;
+                Directory.CreateDirectory(Path.GetDirectoryName(backup));
+                string partial = backup + ".partial";
+                File.Copy(executablePath, partial, true);
+                if (GoldPatch.HashFile(partial) != hash)
+                {
+                    File.Delete(partial);
+                    return false;
+                }
+                File.Move(partial, backup);
+                return true;
+            }
+            catch (IOException) { return false; }
+            catch (UnauthorizedAccessException) { return false; }
+        }
+    }
+
     // Legacy executable identities are retained for validation and restoration.
     internal static class GoldPatch
     {

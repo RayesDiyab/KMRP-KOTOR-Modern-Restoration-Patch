@@ -781,6 +781,25 @@ built from this commit has it; no code changes. **How to check:** at HUD Size 10
 capsule behind each action slot ends inside the slot's blue outline on both sides, the fourth
 slot's right side included.
 
+## 181. The female talk table, `dialogf.tlk` (Windows 2026-12-08, issue 129)
+
+The Polish and Russian translations have a second talk table for the lines that change with
+the player's sex. On Windows KMRP's module now keeps the talk table's gender byte (`+0x3C`)
+at the player's sex instead of letting each fetch set it, as the European build 514081 does:
+four per-fetch writes NOPed and four detours (`src/controller-native/K1TalkTableGender.cpp`,
+every site and both builds' addresses in [`translated-executables.md`](translated-executables.md)).
+The installer refuses the two translated Windows executables by hash.
+
+**What the Mac needs:** first, whether the Mac game opens a `dialogf.tlk` at all (the Windows
+build's talk table opens the name with "F" added; look for the same in the Mac executable's
+talk table code). If it does, the same rule at the Mac's own addresses: the stores to the
+table's gender on each fetch removed, the gender set when the player's creature stats load
+(IsPC set), when character creation picks a character and when that choice is cleared, female
+again after the male fallback, and the GUI string cache emptied on a change. None of the
+Windows addresses apply. **How to check:** the Polish `dialog.tlk` and `dialogf.tlk` in the
+game folder and a female character: Trask's first line (StrRef 10314) reads "Spadłaś", a male
+character's "Spadłeś".
+
 ## Windows-only changes from 1.6.0 to 1.6.1 (nothing for the Mac)
 
 | Change | Commit | Why not the Mac |

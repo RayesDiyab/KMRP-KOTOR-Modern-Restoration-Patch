@@ -132,6 +132,29 @@ update check in any case.
 
 ### Added
 
+- **The female talk table, `dialogf.tlk`, on the original executables (issue 129).** The Polish
+  translation and Allard's Russian one have a second talk table for the lines that change with
+  the player's sex, and replaced `swkotor.exe` with the European build 514081 to read it, which
+  KMRP and KOTOR Patch Manager cannot patch. KMRP's module now gives the CD 1.03, GOG and Steam
+  executables that build's rule (`src/controller-native/K1TalkTableGender.cpp`,
+  [`docs/translated-executables.md`](docs/translated-executables.md)):
+  - **What the game had.** Build 514077 already opens `dialogf.tlk` and reads it when the talk
+    table's gender byte (`+0x3C`) is 1, but sets that byte on each fetch, almost always to
+    male, so a female player saw male lines.
+  - **What KMRP does.** Eight new hooks. Four `simple` hooks NOP the per-fetch writes
+    (`0x0041E566`, `0x0041E944`, `0x005EE3BE`, `0x0062E197`). Four detours set the byte from
+    the player: the player's stats loading (`0x005AFF3C`), a character picked at character
+    creation (`0x006DBA14`), that choice cleared (`0x006F07DF`), and female again after a line
+    missing from `dialogf.tlk` falls back to male (`0x0041E305`). A change empties the GUI
+    string cache, as the European build does. Without a `dialogf.tlk` the game reads
+    `dialog.tlk` either way, so English games are unchanged.
+  - **The installer** recognises the two translated executables by SHA-256 (with and without
+    the 4 GB flag), refuses them by name, keeps a copy in `KMRP\backups`, and says how to restore
+    the original on Steam and GOG. They are never accepted.
+  - Verified in play on GOG's executable with the Polish tables: female and male saves,
+    character creation and cancelling it, a cut-short `dialogf.tlk`. Not seen in play: Allard's
+    Russian tables, and Steam's executable. `Test-TalkTableGender.py` checks the hooks, their
+    bytes in the CD 1.03 and GOG files, and the recognised hashes.
 - **Display Mode: Fullscreen, Borderless Window or Windowed (issue 95).** A new arrow row on
   Advanced Graphics Options, between Anisotropy and Frame Buffer Effects, laid out like the
   Anti-aliasing row (the maintainer's design, 2026-12-07). Fullscreen is the default. The

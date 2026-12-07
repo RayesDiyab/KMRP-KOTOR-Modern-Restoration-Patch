@@ -106,6 +106,10 @@ PARAMETERS = {
     'KmrpControlDestroyedK1': [('ecx', 'pointer')],
     'KmrpListRowK1': [('esi', 'pointer'), ('ecx', 'pointer'), ('esp+32', 'pointer')],
     'KmrpListAddRowsK1': [('ecx', 'pointer'), ('esp+4', 'pointer')],
+    'KmrpTalkFallbackDoneK1': [('ebx', 'pointer')],
+    'KmrpTalkGenderStatsK1': [('esi', 'pointer'), ('eax', 'int')],
+    'KmrpTalkGenderPickedK1': [('edx', 'pointer')],
+    'KmrpTalkGenderClearedK1': [],
 }
 # KMRP's earlier patches, which this one replaces: the add-ons of the four-patch
 # edition (whose core had this id), and the experimental packages of 2026-10.
