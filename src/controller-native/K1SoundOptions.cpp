@@ -46,6 +46,7 @@
 #include "K1RoomReverb.h"
 #include "K1RuntimeEngine.h"
 #include "K1RuntimeLayout.h"
+#include "K1SoundOptionsState.h"
 #include "KmrpOptions.h"
 #include <algorithm>
 #include <cstdio>
@@ -75,16 +76,8 @@ const char* const kHrtfDescription =
 
 // ---- What a row chooses ---------------------------------------------------------------------
 
-struct Choice {
-    const char* noneName;              // the value shown when nothing can be chosen (greyed)
-    int (*offered)(int* values);       // the values that can be chosen now, left to right
-    const char* (*name)(int value);
-    int (*shownFor)();                 // the value in force for the saved choice
-    void (*choose)(int value);         // keeps a new one
-    int (*saved)();                    // the choice kept (may differ from shownFor: On where On cannot be)
-    bool (*visible)();                 // the row can be shown at all (with EAX on)
-    int byDefault;
-};
+using kmrp_sound_options::Choice;   // K1SoundOptionsState.h
+static_assert(kmrp_hrtf::kModes <= kmrp_sound_options::kMostValues, "a row's values fit");
 
 constexpr int kStandard = 0, kKmrp = 1;
 int ReverbOffered(int* values)
@@ -292,13 +285,7 @@ void __fastcall Default(void* panel, void*, void* control)
     // The game's Default turns EAX on: with KMRP's sound not open yet, what the output can do,
     // so Headphones 3D is shown and offers Auto (UI-1; EaxOn does the same).
     if (At<int>(panel, kEaxLevel) > 0 && !KmrpMilesEaxReadyK1()) KmrpMilesHrtfProbeK1();
-    for (Row& row : found->second.rows) {
-        if (!row.kind) continue;
-        int values[kmrp_hrtf::kModes];
-        const int n = row.kind->offered(values);
-        for (int i = 0; i < n; ++i)
-            if (values[i] == row.kind->byDefault) { row.pending = row.kind->byDefault; row.touched = true; }
-    }
+    for (Row& row : found->second.rows) kmrp_sound_options::Default(row);
     EaxText(panel, found->second);
 }
 
@@ -320,44 +307,26 @@ bool Rebind(void* control, std::uintptr_t handler, void* mine)
 // Whether ROW is shown: EAX on, as the screen has it (not yet stored), and the row's own need.
 bool Visible(void* panel, const Row& row)
 {
-    return At<int>(panel, kEaxLevel) > 0 && row.kind->visible();
+    return kmrp_sound_options::Visible(At<int>(panel, kEaxLevel) > 0, *row.kind);
 }
 // Whether it can be changed: shown, Force Software off, and something to choose.
 bool Changeable(void* panel, const Row& row, int offered)
 {
-    return Visible(panel, row) && At<unsigned>(panel, kForceSoftware) == 0 && offered > 0;
+    return kmrp_sound_options::Changeable(At<int>(panel, kEaxLevel) > 0, At<unsigned>(panel, kForceSoftware) != 0,
+                                          *row.kind, offered);
 }
 
 // The saved choices taken again: when the screen opens, after OK or Cancel.
 void TakeSaved(Panel& s)
 {
-    for (Row& row : s.rows) {
-        if (!row.kind) continue;
-        row.initial = row.pending = row.kind->shownFor();
-        row.touched = false;
-        row.shown = -1;
-    }
+    for (Row& row : s.rows) kmrp_sound_options::TakeSaved(row);
 }
 
-// The output's capability or the Reverb choice (F8) changed while the screen is open: an untouched
-// row shows the value in force again, a touched one keeps its value if it is still offered (else
-// the one in force).
+// The output's capability or the Reverb choice (F8) changed while the screen is open
+// (K1SoundOptionsState.h).
 void Recheck(Panel& s)
 {
-    for (Row& row : s.rows) {
-        if (!row.kind) continue;
-        int values[kmrp_hrtf::kModes];
-        const int n = row.kind->offered(values);
-        bool offered = false;
-        for (int i = 0; i < n; ++i) offered = offered || values[i] == row.pending;
-        const int inForce = row.kind->shownFor();
-        // A choice the output no longer offers is not the player's any more: untouched, so OK
-        // does not save the value in force over the one saved (second audit of 1.6.1).
-        if (!offered) row.touched = false;
-        if (!row.touched) row.pending = inForce;
-        row.initial = inForce;
-        row.shown = -1;
-    }
+    for (Row& row : s.rows) kmrp_sound_options::Recheck(row);
 }
 
 void Step(void* panel, void* control, int by)
@@ -370,13 +339,7 @@ void Step(void* panel, void* control, int by)
         int values[kmrp_hrtf::kModes];
         const int n = row.kind->offered(values);
         if (!Changeable(panel, row, n)) return;
-        int at = -1;
-        for (int i = 0; i < n; ++i) if (values[i] == row.pending) at = i;
-        const int next = at < 0 ? 0 : at + by;
-        if (next < 0 || next >= n || next == at) return;
-        row.pending = values[next];
-        row.touched = true;
-        PlayGuiSound(panel);
+        if (kmrp_sound_options::Step(row, by)) PlayGuiSound(panel);
         return;
     }
 }
@@ -393,8 +356,7 @@ void __fastcall Input(void* panel, void*, int event, int down)
     const auto found = closing ? g_panels.find(panel) : g_panels.end();
     if (found != g_panels.end() && !At<int>(panel, kDiscard)) {
         for (Row& row : found->second.rows)
-            if (row.kind && row.touched && Visible(panel, row) && row.pending != row.kind->saved())
-                row.kind->choose(row.pending);
+            if (row.kind && kmrp_sound_options::Keeps(row, Visible(panel, row))) row.kind->choose(row.pending);
     }
     EngineFn<void(__thiscall*)(void*, int, int)>(kGameInput)(panel, event, down);
     if (found == g_panels.end()) return;
@@ -602,7 +564,7 @@ void KmrpSoundOptionsStartK1()
     if (!GetPrivateProfileIntW(L"Sound", L"openal-eax", 1, options)) return;
     const int eax = static_cast<int>(GetPrivateProfileIntW(L"Sound Options", L"EAX", 0, ini));
     const bool once = !GetPrivateProfileIntW(L"KMRP Sound", L"EaxDefault", 0, ini);
-    if ((once && eax < 3) || eax == 1 || eax == 2) {
+    if (kmrp_sound_options::EaxToFullest(eax, once)) {
         WritePrivateProfileStringW(L"Sound Options", L"EAX", L"3", ini);
         char line[120];
         std::snprintf(line, sizeof line, "EAX %d set to 3 (%s)", eax, once ? "once: EAX on by default" : "EAX is On or Off");

@@ -617,15 +617,18 @@ Since 1.6.1 the Windows and Linux installers ship unmodified **OpenAL Soft 1.25.
 (`openal-soft-1.25.2-bin.zip`, SHA-256
 `67A0C4B800BD860C93C04F38CAF8CBE4875F9C84700AC430EFC451F70E265434`), so the game's EAX
 room sound works on any sound device ([issue 117](docs/eax-openal-soft.md)). It is
-installed as `KMRP\soft_oal.dll`, with its licence as `KMRP\openal-soft-LICENSE.txt`;
+installed as `KMRP\soft_oal.dll`, with its licence as `KMRP\openal-soft-LICENSE.txt`,
+whether the patch is installed with KMRP's own engine or with Kotor Patch Manager;
 an existing `soft_oal.dll` there that KMRP did not write is kept. KMRP's module loads
 it at run time and does not link against it, so a player may replace it with any
 other build of OpenAL Soft. The build downloads the archive under ignored `build/deps`
 and checks its hash (`tools/prepare_openal.ps1`).
 
 OpenAL Soft is free software under the **GNU Library General Public License,
-version 2**. Its source for this release is at the upstream
-[1.25.2 tag](https://github.com/kcat/openal-soft/tree/1.25.2). The licence text is
+version 2**. Its source for this build is attached to each KMRP release that carries
+the library, as `openal-soft-1.25.2-source.tar.gz` (the upstream
+[1.25.2 tag](https://github.com/kcat/openal-soft/tree/1.25.2) as an archive), so it
+is offered from the same place as the binary (LGPL version 2, section 4). The licence text is
 installed with the library, under a header naming the file it covers, its build and that
 source. The library contains a modified PFFFT, copyright (c)
 2023 Christopher Robinson, (c) 2013 Julien Pommier and (c) 2004 the University

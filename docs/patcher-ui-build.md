@@ -958,3 +958,21 @@ the resolution in the legacy `--apply` and `--in-place` forms selects
     `KmrpPatcher.cs`. `build_kmrp.ps1` refuses to compile while
     `AssemblyInfo.cs` disagrees with it. (Added 2026-09-24, after the
     `2.11.0-movieaspect` build was found reporting `2.10.0-mapnotes`.)
+16. OpenAL Soft, shipped since 1.6.1 (issue 117, `THIRD_PARTY_NOTICES.md`). It is
+    under the GNU LGPL version 2, whose section 4 asks that its source be offered
+    from the same place as the binary. Added 2026-12-07; the maintainer does each of these:
+    - Confirm `build/deps/openal-soft-1.25.2-bin.zip` still has the SHA-256 pinned in
+      `tools/prepare_openal.ps1` (the build refuses it otherwise).
+    - Confirm the installer's manifest resources include `Kmrp.openal.dll` and
+      `Kmrp.openal.license`, and that the licence's header names 1.25.2, that hash
+      and `openal-soft-1.25.2-source.tar.gz`, followed by the LGPL and LICENSE-pffft.
+    - Download the source archive of the upstream tag,
+      `https://github.com/kcat/openal-soft/archive/refs/tags/1.25.2.tar.gz`, record
+      its SHA-256 in the release directory, and attach it as
+      `openal-soft-1.25.2-source.tar.gz` to the same GitHub release as
+      `KMRP-Windows-<version>.exe` and the Linux AppImage. Do the same for every
+      later release that still carries the library, and update the name if the
+      pinned version changes.
+    - Run `python testing/regression/Test-OpenAlInstall.py`: both install routes
+      write the library and its licence, a `soft_oal.dll` the player put there is
+      kept, and Restore removes only what KMRP wrote.

@@ -253,9 +253,9 @@ update check in any case.
   `placeables.2da`'s label, then their textures) counted once when the area is entered, as they
   do not move, and creatures (by hit radius squared), the one thing that moves, once a second.
   Every room and placeable model of the game is measured beforehand into a map the module
-  reads directly (`macos/tools/kmrp-reverb-map.h`, made by `tools/build_reverb_map.py`, 969
-  rooms and 215 models; `Test-ReverbMap.py` catches a stale map); only what a mod replaces is
-  measured in the game. Outdoor rooms and rooms the game plays dry keep the game's sound. At
+  reads directly (`macos/tools/kmrp-reverb-map.h`, made by `tools/build_reverb_map.py`, all
+  1,283 rooms of the layouts and 221 models; `Test-ReverbMap.py` catches a stale or incomplete
+  map); only what a mod replaces is measured in the game, on the area's first frame. Outdoor rooms and rooms the game plays dry keep the game's sound. At
   doorways the rooms blend: within 4 m of a doorway the room across it is mixed in, half and
   half at the doorway, both its reverb and the game's background sound (the area's ambience,
   which the game set to each room's own volume as the player stepped in, so wind or a hum
@@ -534,6 +534,37 @@ update check in any case.
     a saved On when the output changed with the screen open. In the test game: Default, F8 with the
     screen open, a mistyped value and a hidden change, at 3440x1440 and 1920x1080. **Not
     heard:** nobody has listened to the new map or the corner blend yet.
+- **EAX in a game Kotor Patch Manager already manages (issue 117).** KMRP's installer wrote
+  OpenAL Soft (`KMRP\soft_oal.dll` and its licence) only when it installed its own engine, so
+  in a game KPM manages the game found no EAX 3 sound and fell back to Off. Both routes now
+  write it; a `soft_oal.dll` the player put there is still kept, and Restore still removes
+  only what KMRP wrote. A room measure that is not a finite positive number (a mod's broken
+  geometry) now leaves that room the game's own reverb, and a doorway pull whose weight is not
+  finite is left out of the blend, instead of sending values OpenAL Soft refuses. Five new tests run the code the module runs, not copies of it: the reverb rows
+  against every EAX limit and the game's 24 rows byte for byte, the Advanced Sound states,
+  the WAV voices on the real OpenAL Soft, the installer with and without a player's own
+  `soft_oal.dll`, and the measuring thread's queue. Details in
+  [`docs/audio-audit-1.6.1.md`](docs/audio-audit-1.6.1.md), **Follow-up**.
+- **The rooms' hum no longer swells under KMRP Reverb (issue 117).** Three of the game's room
+  types (Living Room, Carpeted Hallway, Padded Cell) keep almost nothing but the lows in their
+  reverb, so making their reverb as loud as chosen raised their lows about 12 dB past it, and
+  every room's lows 1 to 4.5 dB; and a far sound's reverb did not fade with its distance, so every
+  looping hum in an area reached the reverb nearly whole. Each room type's lows are now held to
+  the level chosen (a low shelf measured on OpenAL Soft itself, `tools/measure_reverb_rows.py`),
+  and beyond a sound's minimum distance its reverb falls with it. Standard Reverb is unchanged.
+  Measured, not heard yet: in `m02af_01a` the lows of the reverb fell 15 dB, and a sound 16 m away
+  now sends 12 dB less to it.
+- **KMRP Reverb has every room from the first moment (issue 117).** A room's first reverb could
+  count its placeables as absorbing nothing, because `placeables.2da` was read only when the first
+  room was worked out, on the measuring thread; its next figures, up to a second later, had them.
+  The table and any placeable model a mod adds are now read from the main menu, and whatever is
+  still missing when a room needs it is read there and then. The map also lacked the 314 rooms
+  whose files give nothing to measure (no walkmesh, or none of it walkable), so their doorways
+  were read in the game as the player came near; it now holds all 1,283 rooms of the game's
+  layouts, those with a zeroed shape that keeps the game's reverb, and the map's maker stops if
+  a layout's room is missing. A mod's rooms are measured together on the area's first frame,
+  about 4 ms each. Nothing changes in what is heard once the figures are in; Standard Reverb is
+  unchanged.
 - **The debug menus' panel on the screen.** `assets/override-3440x1440/debug.gui`, loaded only
   by the developers' debug menus (Create Item, and the powers, feats and skills one), had a
   root of (790, 300, 3440, 840): stretched to the screen's width, it passed the right edge,

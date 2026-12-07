@@ -90,9 +90,18 @@ int main(int argc, char **argv) {
     check(texture_material("lda_flr01") == -1, "a name that says nothing");
 
     /* Every room of the map: a room it can be. */
-    int closed = 0, bad = 0;
+    int closed = 0, bad = 0, unmeasured = 0;
+    const KmrpRoomShape zero = { 0 };
     for (int i = 0; i < KMRP_REVERB_MAP_ROOMS; i++) {
         const KmrpRoomShape *m = &kReverbMapRooms[i].shape;
+        /* A room whose files give nothing to measure: in the map all the same, all zero, so it
+         * keeps the game's reverb and is never measured in the game. */
+        if (m->floor_area == 0) {
+            if (memcmp(m, &zero, sizeof zero) != 0 && bad++ < 10)
+                printf("  map row %d (%s): no floor, yet not all zero\n", i, kReverbMapRooms[i].room);
+            unmeasured++;
+            continue;
+        }
         if (!finite_shape(m) || m->floor_area < 1 || m->cover < 0 || m->cover > 1.0001f || m->box[0] > m->box[1] ||
             m->box[2] > m->box[3]) {
             if (bad++ < 10) printf("  map row %d (%s): not a room\n", i, kReverbMapRooms[i].room);
@@ -111,6 +120,25 @@ int main(int argc, char **argv) {
     }
     check(bad == 0, "every row of the map is a room it can be");
     check(closed > 500, "the map has over 500 closed rooms");
+    /* Every room of every layout (the maintainer, 2026-12-07: "account for every single room in
+     * the prebuilt table"), counted by the maker apart from the rows it wrote. */
+    check(KMRP_REVERB_MAP_ROOMS == KMRP_REVERB_MAP_LAYOUT_ROOMS, "the map has every room of every layout");
+    check(unmeasured == KMRP_REVERB_MAP_UNMEASURED, "the rooms with nothing to measure are those the maker counted");
+    {
+        const float at[3] = { kReverbMapRooms[0].at[0], kReverbMapRooms[0].at[1], kReverbMapRooms[0].at[2] };
+        KmrpRoomShape found;
+        const KmrpDoorway *doors = NULL;
+        check(KmrpReverbMapRoom(kReverbMapRooms[0].room, at, &found) == 0 &&
+                  KmrpReverbMapDoorways(kReverbMapRooms[0].room, at, &doors) == kReverbMapRooms[0].doors,
+              "a map row is found by its name and place");
+        for (int i = 0; i < KMRP_REVERB_MAP_ROOMS; i++)
+            if (kReverbMapRooms[i].shape.floor_area == 0) {
+                const float z[3] = { kReverbMapRooms[i].at[0], kReverbMapRooms[i].at[1], kReverbMapRooms[i].at[2] };
+                check(KmrpReverbMapRoom(kReverbMapRooms[i].room, z, &found) == 0 && !found.closed,
+                      "a room with nothing to measure is found, and not closed");
+                break;
+            }
+    }
     for (int i = 0; i < KMRP_REVERB_MAP_DOORWAYS; i++) {
         const KmrpDoorway *d = &kReverbMapDoorways[i];
         if (d->to < 0 || d->to > 4096 || !isfinite(d->a[0]) || !isfinite(d->a[1]) || !isfinite(d->b[0]) || !isfinite(d->b[1])) {

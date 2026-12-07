@@ -654,7 +654,7 @@ $engineArgs = @(
     "/resource:$(Join-Path $kpmRuntimeDir 'binkw32.dll'),Kmrp.engine.proxy",
     "/resource:$(Join-Path $kpmSubmodule 'LICENSE'),Kmrp.engine.license")
 # OpenAL Soft and its licence, which the installer writes into KMRP's folder for EAX
-# (KpmEdition.cs, InstallEngine; tools/prepare_openal.ps1 pins them).
+# in either install route (KpmEdition.cs, Install; tools/prepare_openal.ps1 pins them).
 $engineArgs += "/resource:$(Join-Path $projectRoot 'build/deps/kmrp-openal.dll'),Kmrp.openal.dll"
 $engineArgs += "/resource:$(Join-Path $projectRoot 'build/deps/kmrp-openal-LICENSE.txt'),Kmrp.openal.license"
 # The patch's hooks as patch_config.toml blocks: the ones always installed, and one

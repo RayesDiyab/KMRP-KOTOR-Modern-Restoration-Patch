@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """KMRP Reverb's map (macos/tools/kmrp-reverb-map.h) is what tools/build_reverb_map.py makes from
 the code that is here now: the SHA-256s of kmrp-roomreverb.c, of the maker and of KmrpRoomShape's
-definition recorded in the map are theirs, and the map has rooms, doorways and models. No game required; when this fails, run
+definition recorded in the map are theirs, and the map has rooms, doorways and models, and every
+room of every layout. No game required; when this fails, run
 python tools/build_reverb_map.py GAME_FOLDER and keep the new map."""
 from pathlib import Path
 import hashlib
@@ -47,6 +48,14 @@ def main() -> int:
     rooms = re.search(r"#define KMRP_REVERB_MAP_ROOMS (\d+)", text)
     if rooms and rows != int(rooms.group(1)):
         failures.append(f"{rows} room rows, {rooms.group(1)} counted")
+    # Every room of every layout in chitin.key (the maintainer, 2026-12-07: "account for every
+    # single room in the prebuilt table"): the maker counts them apart from the rows it writes,
+    # and stops when one is missing; a map made before then records no count.
+    layout = re.search(r"#define KMRP_REVERB_MAP_LAYOUT_ROOMS (\d+)", text)
+    if not layout:
+        failures.append(f"{MAP.name} records no KMRP_REVERB_MAP_LAYOUT_ROOMS")
+    elif rooms and int(layout.group(1)) != int(rooms.group(1)):
+        failures.append(f"the map has {rooms.group(1)} rooms of the layouts' {layout.group(1)}")
     # The doorways (section 9.4): every room row's run of them lies inside the table.
     doors = re.search(r"#define KMRP_REVERB_MAP_DOORWAYS (\d+)", text)
     if not doors or int(doors.group(1)) < 100:

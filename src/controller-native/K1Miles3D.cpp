@@ -654,6 +654,12 @@ bool Recover()
     return reopened;
 }
 }  // namespace al
+}  // namespace
+
+// A voice given a sound (Unload, LoadWav), at file scope, where the al:: calls above are seen.
+#include "K1WavVoice.h"
+
+namespace {
 
 // ---- KMRP's providers, listener and voices -------------------------------------------------
 
@@ -764,7 +770,9 @@ void SendRoom(int row)
 // room the reverberant sound is the same everywhere and the direct sound falls 6 dB each time the
 // distance doubles; the game keeps a 3D sound at full volume up to its Miles minimum distance (4 m
 // for most), so every sound inside it had the reverb of one at 4 m, the player's own footsteps
-// too. With KMRP Reverb on, the source's EAX room send falls instead: 20 log10(d / start) dB
+// too. (Beyond the minimum distance, KMRP Reverb's rows lower the send with the direct sound since
+// 2026-12-07: room rolloff 1, HUM-2 in K1ReverbRow.h.) With KMRP Reverb on, closer than the start
+// the source's EAX room send falls instead: 20 log10(d / start) dB
 // closer than the start, the most 18 dB (an eighth of the distance), on top of the game's effects
 // level. The start is the minimum distance, but no farther than 2 m: the camera, where the
 // listener is, sits 1.9 m from the player (Miles trace, Enclave, 2026-12-07), and counted from
@@ -909,14 +917,7 @@ U __stdcall T_allocate(U p)
     Rare("AIL_allocate_3D_sample_handle(%08X) -> %08X", p, r);
     return r;
 }
-void Unload(Voice& v)
-{
-    if (!v.source) { v.buffer = 0; return; }
-    al::alSourceStop(v.source);
-    al::alSourcei(v.source, al::BUFFER, 0);
-    if (v.buffer) al::alDeleteBuffers(1, &v.buffer);
-    v.buffer = 0;
-}
+void Unload(Voice& v) { kmrp_wav_voice::Unload(v); }
 U __stdcall T_release(U s)
 {
     Guard g;
@@ -929,40 +930,8 @@ U __stdcall T_release(U s)
     }
     return real_release(s);
 }
-// The file image (K1WavImage.h): PCM, 8 or 16 bit, 1 or 2 channels. The voice's old buffer
-// goes first, so a file that cannot be played is silent: the game ignores set_file's result
-// and plays the voice anyway, and until 2026-12-07 it then played the voice's last sound
-// (docs/audio-audit-1.6.1.md, OA-1). Readable memory is asked of VirtualQuery for the header,
-// then for the size the header gives (at most 256 MB).
-bool LoadWav(Voice& v, const unsigned char* b, char (&what)[120])
-{
-    Unload(v);
-    if (!b || !IsReadableK1(b, 12)) { std::snprintf(what, sizeof what, "not readable"); return false; }
-    std::uint32_t riff;
-    std::memcpy(&riff, b + 4, 4);
-    const std::uint64_t want = std::uint64_t{riff} + 8;
-    if (want > (256u << 20) || !IsReadableK1(b, static_cast<std::size_t>(want))) {
-        std::snprintf(what, sizeof what, "WAV not readable (%u bytes)", riff);
-        return false;
-    }
-    KmrpWavImage w;
-    if (!KmrpReadWavImage(b, want, w, what, sizeof what)) return false;
-    const int alFormat = w.channels == 1 ? (w.bits == 8 ? al::FORMAT_MONO8 : al::FORMAT_MONO16)
-                                         : (w.bits == 8 ? al::FORMAT_STEREO8 : al::FORMAT_STEREO16);
-    al::alGetError();   // only this load's errors decide below; an earlier call's are not its
-    al::alGenBuffers(1, &v.buffer);
-    al::alBufferData(v.buffer, alFormat, w.data, static_cast<int>(w.dataSize), static_cast<int>(w.rate));
-    if (al::alGetError()) {   // never attach a buffer OpenAL refused: the voice stays silent
-        al::alDeleteBuffers(1, &v.buffer);
-        v.buffer = 0;
-        return false;
-    }
-    al::alSourcei(v.source, al::BUFFER, static_cast<int>(v.buffer));
-    al::alSourcef(v.source, al::PITCH, 1.0f);
-    al::alSourcei(v.source, al::LOOPING, 0);
-    v.rate = w.rate;
-    return !al::alGetError();
-}
+// The file image read into the voice (K1WavVoice.h): a file that cannot be played is silent.
+bool LoadWav(Voice& v, const unsigned char* b, char (&what)[120]) { return kmrp_wav_voice::LoadWav(v, b, what); }
 U __stdcall T_set_file(U s, U image)
 {
     Guard g;

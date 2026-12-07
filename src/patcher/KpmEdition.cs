@@ -901,6 +901,14 @@ namespace Kmrp
                 // An older KMRP's standalone K1DC (dinput8.dll and the .asi) out first: K1DC
                 // is one of the patches now, and both at once would change the same places.
                 InstallPlatform.RestoreDriverCompat(targetPath, report);
+                // OpenAL Soft for EAX (K1Miles3D.cpp loads KMRP\soft_oal.dll) whichever runtime
+                // loads KMRP's module: until 2026-12-07 only KMRP's own engine had it, and in a
+                // game KOTOR Patch Manager already manages EAX fell back to Off with nothing
+                // said (docs/audio-audit-1.6.1.md, KPM-1). A player's own is kept; the rows make
+                // Restore Original and a failed install's rollback take these out again, in
+                // either route, as they are not KPM's runtime (IsRuntimeRecord).
+                WriteOwnedUnlessTheirs(folder, KmrpFolder.OpenAl, ReadResource("Kmrp.openal.dll"), records, report);
+                WriteOwnedUnlessTheirs(folder, KmrpFolder.OpenAlLicense, ReadResource("Kmrp.openal.license"), records, report);
                 if (engine)
                 {
                     List<string> patches = ChosenPatches(folder, report);
@@ -1564,8 +1572,6 @@ namespace Kmrp
         {
             WriteOwned(folder, RuntimeName, ReadResource("Kmrp.engine.runtime"), records);
             WriteOwned(folder, KpmLicenseName, ReadResource("Kmrp.engine.license"), records);
-            WriteOwnedUnlessTheirs(folder, KmrpFolder.OpenAl, ReadResource("Kmrp.openal.dll"), records, report);
-            WriteOwnedUnlessTheirs(folder, KmrpFolder.OpenAlLicense, ReadResource("Kmrp.openal.license"), records, report);
             KeyValuePair<string, bool>[] options = PatchOptions();
             KeyValuePair<string, bool>[] controllerOptions = ControllerPatchOptions();
             Directory.CreateDirectory(GamePath.Combine(folder, PatchFolder));

@@ -1,7 +1,8 @@
 # Pinned official OpenAL Soft 1.25.2 binaries (EAX on any sound device, issue 117,
 # docs/eax-openal-soft.md); generated dependencies stay under ignored build/.
 # The installer writes its 32-bit soft_oal.dll and its licence (GNU LGPL 2) into the
-# game's KMRP folder (KpmEdition.cs, InstallEngine).
+# game's KMRP folder, in either install route (KpmEdition.cs, Install; until 2026-12-07
+# only with KMRP's own engine, InstallEngine).
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $deps = Join-Path $root 'build/deps'
@@ -31,7 +32,8 @@ This file is the licence of soft_oal.dll in this folder: OpenAL Soft 1.25.2, Win
 the unmodified official build (openal-soft-1.25.2-bin.zip, SHA-256
 67A0C4B800BD860C93C04F38CAF8CBE4875F9C84700AC430EFC451F70E265434), shipped with
 KMRP. OpenAL Soft is free software under the GNU Library General Public License,
-version 2, which follows. Its source for this build:
+version 2, which follows. Its source for this build is attached to the KMRP
+release this came with, as openal-soft-1.25.2-source.tar.gz, and is upstream at
 https://github.com/kcat/openal-soft/releases/tag/1.25.2
 The library contains a modified PFFFT, whose BSD-style licence follows the LGPL.
 

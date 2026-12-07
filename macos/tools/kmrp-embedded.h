@@ -87,7 +87,9 @@ double KmrpPlaceableAbsorption(const char *game, const char *key_path, const cha
 /* placeables.2da's rows into ROWS (up to ROOM): the rows read, -1 for none. */
 int KmrpPlaceableRows(const char *game, const char *key_path, KmrpPlaceableRow *rows, int room);
 /* The map (kmrp-reverb-map.h, the game's own files measured by tools/build_reverb_map.py): the
- * room model RESREF at POSITION, 0 found; a placeable model's absorption, below 0 when not there. */
+ * room model RESREF at POSITION, 0 found; a placeable model's absorption, below 0 when not there.
+ * It has every room of every layout in chitin.key: one whose files give nothing to measure with a
+ * zeroed shape (floor area 0, not closed), which keeps the game's reverb. */
 int KmrpReverbMapRoom(const char *resref, const float position[3], KmrpRoomShape *out);
 double KmrpReverbMapModel(const char *model, int *material);
 const char *KmrpReverbMaterialName(int material);

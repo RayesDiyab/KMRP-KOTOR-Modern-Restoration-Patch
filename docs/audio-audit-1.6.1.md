@@ -128,7 +128,7 @@ options screen, **IN** installer and licence.
 
 ### Design limitations (kept unless said)
 
-- **The KPM app route never installs `soft_oal.dll`.** A game KPM already manages takes this route. The module still sets EAX to 3, the game finds no level 3 provider and falls back to Off, and nothing says why.
+- **The KPM app route never installs `soft_oal.dll`.** A game KPM already manages takes this route. The module still sets EAX to 3, the game finds no level 3 provider and falls back to Off, and nothing says why. **Fixed later the same day as KPM-1** (see **Follow-up** below).
 - **No fallback to Miles per sound.** Once KMRP's provider is chosen, a sound it cannot load is silent.
 - **The 50 ms flush has no timer of its own.** It runs on the next call into the sound.
 - **Only Windows' default output is followed.**
@@ -206,7 +206,7 @@ again after RM-1 and RM-2 is described under **The map made again**.
 | UI-5 | The Reverb choice has a version (`KmrpRoomReverbChoiceVersionK1`); an open Advanced Sound shows a change made by F8 | `K1RoomReverb.cpp`, `K1SoundOptions.cpp` | Seen in game |
 | UI-6 | `[KMRP Sound] Reverb` is read as text: a number is a number (0 Standard), anything else is the default, KMRP | `KmrpRoomReverbChosenK1` | Seen in game (`Reverb=abc`) |
 | UI-7 | The copies' left and right links are the originals', moved into their own row | `K1SoundOptions.cpp` `Sideways` | Code read; Left on a row moves the focus to that row's own arrow, as on the game's EAX row (seen) |
-| IN-1 | The installed licence file starts with a header naming the file it covers, its build and hash, and where its source is | `tools/prepare_openal.ps1`, `THIRD_PARTY_NOTICES.md` | The file made by the build read. **Left for the release:** attach `openal-soft-1.25.2.tar.bz2` from the upstream release to KMRP's own release, so the source comes from the same place as the binary |
+| IN-1 | The installed licence file starts with a header naming the file it covers, its build and hash, and where its source is | `tools/prepare_openal.ps1`, `THIRD_PARTY_NOTICES.md` | The file made by the build read. **Left for the release:** attach the upstream 1.25.2 tag's source archive to KMRP's own release, so the source comes from the same place as the binary (the upstream release has no source archive of its own; the follow-up names the file, LIC-1) |
 | IN-2 | `docs/README.md` (built, not a plan; this file listed), the DLL's size (4,071,950 bytes), Default's effect on Reverb, both installers named, the Mac handoff rows given commit 0b829cd | docs | Read again |
 | IN-3 | `soft_oal.dll` is loaded with `LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR` and `SYSTEM32`, so its own imports never come from the game folder; an unpatched Windows 7 that refuses the flags gets the plain load | `K1Miles3D.cpp` `Load` | Built; it loaded in the game (the HRTF lines in the log) |
 | IN-4 | A download that fails its hash is deleted before the build stops | `tools/prepare_openal.ps1` | Run once with the good archive |
@@ -341,3 +341,169 @@ warnings; the new module (SHA-256 `AB5B9929...`, swapped into the test copy with
 manifest row) booted to the main menu and showed Advanced Sound right at 3440x1440. The
 in-game cases in the table above were run on the build before these fixes (`873F9C98...`);
 none of the four fixes touches what they showed.
+
+## Follow-up (release hardening)
+
+On top of `80ae467` (this report's first version), 2026-12-07, uncommitted. No new sound
+features and no retuning: the room map, the coefficients and Standard Reverb are as above.
+
+### Fixed
+
+| ID | What changed | Where | How it was checked |
+| --- | --- | --- | --- |
+| KPM-1 | OpenAL Soft (`KMRP\soft_oal.dll` and `KMRP\openal-soft-LICENSE.txt`) was written only when the installer put in KMRP's own engine. In a game Kotor Patch Manager already manages, the game found no EAX 3 provider and fell back to Off. Both routes now write it, through the same journal: a `soft_oal.dll` the player put there is kept and never recorded, a failed install rolls it back, Restore removes only files whose recorded hash still matches | `src/patcher/KpmEdition.cs` `Install` (moved out of `InstallEngine`) | `Test-OpenAlInstall`: fresh, the player's own DLL, the player's DLL swapped in after install, twice, rollback, a DLL in use; and a source check that both routes write it (fails on `80ae467`). The Linux installer compiles the same file and was built |
+| RR-1 | A room measure that is not a finite positive number (a mod's broken geometry) gave NaN or infinite fields, which OpenAL Soft refuses for the whole room. Such a room keeps the game's row | `K1ReverbRow.h` `FromRoom` | `Test-ReverbRow` odd measures; a copy without the guard fails |
+| RR-2 | A doorway pull whose weight is not finite is left out of the blend, and the loop never reads past the four pulls the array holds | `K1ReverbRow.h` `Adjust` | `Test-ReverbRow`; a copy without it fails |
+| LIC-1 | The installed licence header and `THIRD_PARTY_NOTICES.md` name the source archive attached to the KMRP release, so the source is offered from the same place as the binary (LGPL 2, section 4). The upstream release has only the binary archive; its source is the tag | `tools/prepare_openal.ps1`, `THIRD_PARTY_NOTICES.md`, item 16 of the release checklist in `patcher-ui-build.md` | Read. **The attaching is the maintainer's** |
+
+To test the code the module runs rather than copies of it, four parts moved unchanged into
+headers that the module and the tests both compile: the reverb rows (`K1ReverbRow.h`), the
+Advanced Sound rows' state (`K1SoundOptionsState.h`), the WAV voice (`K1WavVoice.h`) and the
+measuring thread's queue (`K1JobQueue.h`, the hand-written thread of `K1RoomReverb.cpp`). A
+second reviewer compared each moved function with `80ae467` line by line and found the same
+behaviour, apart from RR-1 and RR-2 and two harmless differences in `K1SoundOptions.cpp`: OK now
+asks each row whether it is shown before asking whether it was touched (same result, one more
+call into the capability per untouched row), and Step asks for the offered values twice.
+
+### Tests
+
+| Test | What it runs | Checks | A broken copy fails |
+| --- | --- | --- | --- |
+| `Test-ReverbRow` | the game's own 24 rows (read from the GOG `swkotor.exe` when there, else synthetic), Standard byte for byte, every closed room of the map, odd measures, two pulls of 0.5000001 with echo 0.25 (RM-3), 200,000 random blends, every field against EAX's limits compared as floats; since the hum fix, what `Apply` writes, field by field | 5,729,231 | 8 of 8 |
+| `Test-SoundOptionsState` | Default, Cancel, rows hidden by EAX Off, HRTF modes the output does not offer, S-1, the EAX 1 or 2 migration | all | 5 of 6; the sixth is equivalent with the real choices |
+| `Test-WavVoice` | `LoadWav` on the real `soft_oal.dll` (null output): refused files leave silence, recovery, 20,000 loads | 6,695; +0 KB | 3 of 3 |
+| `Test-OpenAlInstall` | the installer's own functions, compiled from `src/patcher` | all | the source check fails on `80ae467` |
+| `Test-JobQueue` | order, one thread, a thread Windows refuses, a job that throws, 2,000 wake-ups, the module's lock held while queueing | all | 4 of 4 |
+
+`run_regression.py --group quick --group ci`: 51 passed; `Test-KpatchSource` and
+`Test-ControllerKpatch` failed only because the packages built before held the old
+`THIRD_PARTY_NOTICES.md`, and passed after `build_kmrp.ps1` built them again; `check_links`
+failed only on files in the git-ignored `ignored\` folder (0 broken links in tracked files).
+`build_native_runtime.cmd` and `build_controller_standalone.cmd` built without warnings.
+
+Not covered by a test: `Test-SoundOptionsState` drives the header's functions through loops of
+its own, so a mistake in how `K1SoundOptions.cpp` calls them (two bools swapped in
+`Changeable`, say) would pass it; the source check in `Test-OpenAlInstall` reads the text of
+`Install`. OpenAL Soft also reads a player's `%APPDATA%\alsoft.ini`, which no variable hides
+(there is none on this PC).
+
+### Measured
+
+`python testing/benchmarks/Bench-Audio.py` (not in the regression suite) writes
+`build/audio-bench/results.md`. Each part alone in a loop, x86 `/O2`, on the maintainer's PC;
+two runs agreed. **Synthetic, not the game's frame time**, which was not measured.
+
+| What | Result |
+| --- | --- |
+| `KmrpMeasureRoom`, 10 largest rooms, files cached | 0.65 to 0.87 ms mean, 1.0 to 5.1 ms worst (`m12ab_01a`); on the worker thread, only for rooms not in the map |
+| `FromRoom` | 159 to 167 ns a room |
+| `Adjust`: Standard, one room, four pulls | 17 ns, 22 ns, 306 to 332 ns |
+| Doorway blend | 42 to 44 ns a call |
+| Rooms resent while walking through a doorway, 60 frames a second | 5.6 a second at 1.4 m/s, 19.8 at 5 m/s |
+| Queue | 84 to 88 ns a call; 1 million jobs in 93 to 109 ms; queued to running 1 us median, 42 us worst |
+| Queue memory | +7 to 14 MB after the first million jobs (the heap keeps the peak queue), then +0 and +0 |
+| OpenAL Soft open and close | 1.2 to 1.4 ms each; the first 50 cycles +6 handles and about 420 KB, the next 50 +0 threads, +0 handles, about 8 KB |
+| `EAXSet` of a whole row; a deferred set and process | 0.6 us; 0.3 us |
+| `LoadWav` of 1 s | 5 to 6 us; 20,000 loads +0 KB, +0 handles |
+
+The comment in `K1RoomReverb.cpp` that the room is resent "about ten times a second walking"
+depends on the speed: 5.6 to 19.8 measured.
+
+### Lifecycle, read again
+
+| Risk | Found |
+| --- | --- |
+| The detached worker at exit | Shutdown is as before: the thread is never waited on and ends with the process. In principle a worker killed while it holds `g_lock` or changes the result map could meet a static destructor; not seen, not fixed (it would need an architectural change) |
+| Locks | One order everywhere: the Miles lock, then `g_sentLock`; the reverb side lets `g_sentLock` go before it resends; `g_lock` then the queue's lock, and a job takes `g_lock` only after the queue's lock is let go. `Test-JobQueue` runs the last |
+| Output unplugged and back | The device callback only sets a flag; the reopen runs on the game's thread (OA-6, OA-8, S-2). **Not run on real hardware** |
+| Quit on WASAPI | The device is closed through the game's `close_provider`; a voice used after that makes harmless calls with no context. **Not run on real WASAPI** (OA-5) |
+| The log | Opened per line; two threads writing at once can lose a line, never crash |
+
+### Heard in the game: the hum
+
+The maintainer installed this build in the Steam game (2026-12-07, 17:42) and heard the hum of
+rooms too loud with KMRP Reverb, in `m08aa_10a` and `m02af_01a` by the log, and chose to fix
+both causes ("Fix both."). What the code and OpenAL Soft's source showed:
+
+| ID | Finding | Evidence |
+| --- | --- | --- |
+| HUM-1 | Three of the game's rows nearly strip the reverb's highs: Padded Cell and Living Room (room HF -6000 mB), Carpeted Hallway (-4000). Their energy in `kRowEnergy` was measured with a broadband click, so most of what is missing is the highs the row removes; `Apply` makes it up by raising the reverb, which then lands on the lows, where a hum is. At the middle room (85 m2) the late reverb is raised 15 dB (Padded Cell), 26 dB (Living Room) and 27 dB (Carpeted Hallway), against -5 to +8 dB for the rows that keep their highs | the rows read from `swkotor.exe`; `K1ReverbRow.h` `Apply`; `m02af_01a` is a Living Room: its late reverb +1114 mB under KMRP against -1104 mB under Standard, 22 dB more |
+| HUM-2 | The game's rows have room rolloff 0 and KMRP keeps it, so OpenAL Soft does not lower a source's reverb send with distance; only its decay-time factor applies (about 0.8 at 30 m in a 2.7 s room). Every looping hum in the area reaches the reverb nearly whole, however far away its direct sound has faded. Under Standard the reverb sits 12 to 26 dB lower, so this was not heard | OpenAL Soft 1.25.2 `alc/alu.cpp`, the wet path's distance attenuation (`roomrolloff`) and its decay transformation |
+
+**Fixed** (`K1ReverbRow.h` `Apply`, KMRP Reverb only; Standard still sends the game's rows byte
+for byte):
+
+- **HUM-1.** Each indoor row gets a room LF (EAX 3's low shelf, at the rows' 250 Hz LF reference)
+  that brings its reverb's energy below 250 Hz down to the level the whole is made up to
+  (`kRoomLF`). The rest of the reverb keeps the level chosen in `eax-openal-soft.md` 9.2. The
+  values were measured, not worked out: OpenAL Soft's shelf takes about 1.7 times its setting off
+  that band. `tools/measure_reverb_rows.py` renders each row through the installed OpenAL Soft
+  offline (`ALC_SOFT_loopback`, a click) and halves to each value; with it every row's lows land
+  within 8 mB. Living Room -870 mB, Carpeted Hallway -787, Padded Cell -714, the others -70 to
+  -265.
+- **HUM-2.** The rows' room rolloff is 1: beyond a sound's Miles minimum distance its send falls
+  with its direct sound. Inside it nothing changes (`K1Miles3D.cpp`'s nearer-sounds-drier rule).
+
+`python tools/measure_reverb_rows.py --check`, the two rooms of the log as `Apply` sends them, the
+click at 4 m (full volume) and 16 m (12 dB down), the reverb against the direct sound at 4 m.
+"Aim" is the level chosen, without the game's 0.6 effects level, which every case here leaves out:
+
+| Room | Sent as | Whole at 4 m | Below 250 Hz at 4 m | Below 250 Hz at 16 m |
+| --- | --- | ---: | ---: | ---: |
+| `m02af_01a`, Living Room, aim +0.6 dB | Standard | -38.9 dB | -18.9 dB | -22.1 dB |
+| | KMRP before | -5.8 dB | +13.7 dB | +13.1 dB |
+| | KMRP now | -18.6 dB | -1.7 dB | -14.3 dB |
+| `m08aa_10a`, Auditorium, aim -5.2 dB | Standard | -16.8 dB | -10.1 dB | -10.5 dB |
+| | KMRP before | -8.9 dB | -1.7 dB | -2.0 dB |
+| | KMRP now | -9.0 dB | -4.8 dB | -17.2 dB |
+
+The lows of `m02af_01a` land 2.3 dB under the aim, not on it: each row's room LF was found at
+the row's own decay (0.5 s for Living Room) and the room's is 2.71 s. In `m02af_01a` the whole
+reverb falls 12.8 dB with its lows, because nearly all of a Living Room's reverb is lows. Its
+reverb is still 20 dB louder than Standard's. `Test-ReverbRow` checks what `Apply` writes, field
+by field (the room LF, the rolloff at 0x68 beside the LF reference at 0x64, every field it does
+not own left as the game's); four broken copies of `Apply` fail it. **Not heard yet.**
+
+### Seen in the game: figures that came late
+
+The maintainer's play log (2026-12-07, 18:06 to 18:15) showed two things arriving after the
+room was entered, and the maintainer asked for neither to happen ("I want no catching up";
+"account for every single room in the prebuilt table"):
+
+| ID | Finding | Evidence |
+| --- | --- | --- |
+| LATE-1 | `placeables.2da` was queued to the worker by the first `Work` call, and `RowAbsorption` gave 0 until it was in, so a room's first sum counted its placeables as nothing; the next sum, up to a second later, had them | `in m13aa_03a (type 2): 5 placeables absorb 0.0 m2` at 18:06:43 and 18:13:24, `2.9 m2` for the same room after |
+| LATE-2 | The map maker skipped every room `measure_room` could not measure: 314 of the 1,283 rooms of the layouts (no walkmesh, an empty one, none of it walkable, and the layouts' `****` places). For those the module measured the doorways on the worker as the player came near, and would have measured the room too | `m08aa_10c (measured): 0 doorways`, `m13aa_01f`, `m14ad_05f` to `05h` and others in the log; `KmrpReverbMapWrite`'s `continue` |
+
+**Fixed:**
+
+- **LATE-2.** `KmrpReverbMapWrite` writes every room: one with nothing to measure gets a zeroed
+  shape (floor area 0, not closed), which keeps the game's reverb, and its doorways as before
+  (none, for all 314). Every model of `placeables.2da` is written too, one that cannot be read
+  (6) at 0, as it counts in the game. `tools/build_reverb_map.py` counts the layouts' rooms itself
+  from `chitin.key` and stops when one is missing, and records the count
+  (`KMRP_REVERB_MAP_LAYOUT_ROOMS`, `KMRP_REVERB_MAP_UNMEASURED`). The map: 1,283 rooms (the
+  969 it had keep the same shapes and doorways), 2,998 doorways, 221 models.
+- **LATE-1.** `placeables.2da` and the models of it the map lacks are read on the worker from the
+  first frame KMRP Reverb runs (`ReadAhead`, at the main menu); whatever is not in yet when a room
+  needs it is read on the game's thread there and then (`RowAbsorption`), so the first sum is
+  the final one, and the re-summing when a model came in is gone.
+- A room or doorways the map does not have (Override has the room's files, or a mod's layout)
+  are measured on the game's thread, every room of the area together on its first frame
+  (`Prepare`), not on the worker when first needed. That is 4.1 ms a room on average, 14.3 ms
+  at worst (measured above), once an area, and only for a mod's rooms. S-6 above no longer
+  applies: rooms are not queued.
+
+**Tests.** `Test-ReverbMap.py` fails when the map has fewer rooms than the layouts (checked
+against a map one room short); `Test-RoomModel.py` holds every zeroed row to all zero, checks
+the count of them against the maker's, and that such a room is found and left open (checked
+against a wrong count).
+
+### Left for the maintainer
+
+1. Attach `openal-soft-1.25.2-source.tar.gz` to the release (checklist item 16): a release
+   blocker under the LGPL.
+2. Listen (above), including Headphones 3D, which nobody has heard.
+3. Unplug and plug back the output while the game plays, and quit, on WASAPI.
+4. Install over a game Kotor Patch Manager manages and check `KMRP\soft_oal.dll` and EAX On.
+5. Frame time with KMRP Reverb on, walking through doorways.

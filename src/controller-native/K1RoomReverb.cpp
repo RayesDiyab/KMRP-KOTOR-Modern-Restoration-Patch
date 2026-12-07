@@ -17,13 +17,19 @@
 //                      longer in a big or soft one (see kMiddleAbsorption)
 // A is the room's surfaces, each by its material, its doorways into other rooms (which keep
 // none of the sound), and the things in it:
-//   the room       from the map, kmrp-reverb-map.h: every room of the game measured from its
-//                  own files beforehand (macos/tools/kmrp-roomreverb.c). A room whose model or
-//                  walkmesh the player's Override replaces, or one the map lacks, is measured
-//                  here instead, once, on a worker thread.
+//   the room       from the map, kmrp-reverb-map.h: every room of every layout of the game
+//                  measured from its own files beforehand (macos/tools/kmrp-roomreverb.c), those
+//                  with nothing to measure included. A room whose model or walkmesh the player's
+//                  Override replaces, or one of a layout the map does not know (a mod's), is
+//                  measured here instead, once, with every other room of its area, on the
+//                  first frame in the area.
 //   a placeable    its model's faces by material (placeables.2da's label first), from the map
 //                  by model name, else measured once. Placeables do not move, so the area's are
 //                  listed once when it is entered, and each room's sum is made once.
+// Nothing arrives late (the maintainer, 2026-12-07: "I want no catching up"): placeables.2da and
+// the models of it the map lacks are read on a worker thread from the first frame KMRP Reverb
+// runs (the main menu), and whatever is not there yet when a room needs it is read there and
+// then, so a room's first figures are its final ones.
 //   a creature     the one thing that moves, so counted once a second: 0.5 m2 for a person
 //                  (hit radius 0.25 m), growing with the square of its hit radius: a Hutt (1 m)
 //                  8 m2, a probe droid (0.2 m) 0.3 m2.
@@ -48,6 +54,8 @@
 // +0x08 (5 creature, 9 placeable), its position at +0x90; a creature's hit radius at [+0x340]+4
 // (set from appearance.2da's hitradius, 0x004ED721), a placeable's placeables.2da row at +0x230.
 #include "K1RoomReverb.h"
+#include "K1JobQueue.h"
+#include "K1ReverbRow.h"
 #include "K1EngineAddresses.h"
 #include "K1EngineMemory.h"
 #include "K1Miles3D.h"
@@ -62,16 +70,13 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
-#include <condition_variable>
 #include <cstdio>
 #include <cstring>
 #include <cwchar>
-#include <deque>
 #include <functional>
 #include <map>
 #include <mutex>
 #include <string>
-#include <thread>
 #include <vector>
 
 namespace {
@@ -80,42 +85,11 @@ namespace {
 
 std::mutex g_lock;   // the measurements, which the worker and the game's thread share
 // The jobs, under a lock of their own: jobs are queued with g_lock held, and a job takes
-// g_lock only after the queue's is let go.
-std::mutex g_jobLock;
-std::condition_variable g_wake;
-std::deque<std::function<void()>> g_jobs;
-bool g_working = false;
-
-void Worker()
-{
-    for (;;) {
-        std::function<void()> job;
-        {
-            std::unique_lock<std::mutex> lock(g_jobLock);
-            g_wake.wait(lock, [] { return !g_jobs.empty(); });
-            job = std::move(g_jobs.front());
-            g_jobs.pop_front();
-        }
-        try { job(); } catch (...) {}
-    }
-}
+// g_lock only after the queue's is let go (K1JobQueue.h).
+kmrp_reverb::JobQueue g_queue;
 void Queue(std::function<void()> job)
 {
-    {
-        std::lock_guard<std::mutex> lock(g_jobLock);
-        g_jobs.push_back(std::move(job));
-        // Counted as started only once it is: a thread that cannot be made leaves the job queued
-        // and the next Queue tries again, and nothing is thrown into the game's call
-        // (docs/audio-audit-1.6.1.md, RV-4). Until then the room keeps the game's own reverb.
-        if (!g_working) {
-            try {
-                std::thread(Worker).detach();
-                g_working = true;
-            } catch (...) {
-            }
-        }
-    }
-    g_wake.notify_one();
+    g_queue.Queue(std::move(job));
 }
 
 struct Paths { std::string game, key; };
@@ -152,20 +126,22 @@ void Log(const char* text)
     KmrpRuntimeLog(line);
 }
 
-// A room by its model's name and place: being measured, or its shape.
-struct Measured { bool done = false; bool read = false; KmrpRoomShape shape{}; };
+// A room by its model's name and place: its shape, whether its files could be read, whether it
+// came from the map, and whether its line has been logged (when the room is first worked out).
+struct Measured { bool read = false, mapped = false, said = false; KmrpRoomShape shape{}; };
 std::map<std::string, Measured> g_rooms;
 
-// placeables.2da's rows and what each absorbs, m2: below 0 not known (yet).
-bool g_tableAsked = false;
+// placeables.2da's rows and what each absorbs, m2: below 0 not known yet.
+bool g_rowsRead = false;
 std::vector<KmrpPlaceableRow> g_rows;
 std::vector<float> g_rowAbsorption;
-std::map<std::string, float> g_modelAbsorption;   // measured here: -1 being measured, -2 unreadable
-bool g_absorptionArrived = false;                 // a measured model came in: sum the room again
+std::map<std::string, float> g_modelAbsorption;   // measured here: below 0 unreadable (absorbs nothing)
 
 void ShapeLine(const char* name, const char* from, const KmrpRoomShape& s, char* line, std::size_t size)
 {
-    if (!s.closed)
+    if (s.floor_area <= 0)   // in the map with a zeroed shape: no walkmesh, or none of it walkable
+        std::snprintf(line, size, "%s (%s): nothing to measure (no walkable floor); the game's reverb", name, from);
+    else if (!s.closed)
         std::snprintf(line, size, "%s (%s): open (a ceiling over %.0f%% of its %.0f m2); the game's reverb", name, from,
                       s.cover * 100, s.floor_area);
     else
@@ -192,68 +168,13 @@ std::string Key(const Room& r)
 
 // ---- what is sent ---------------------------------------------------------------------------
 
-struct Reverb {
-    bool valid = false;
-    float decay = 0, size = 0, reflections = 0, reverb = 0;
-    int level = 0;   // mB: the reverb's energy wanted, against the direct sound's
-};
-
-// The rooms across the doorways near the player (kmrp-doorway-blend.h), at most this many.
-constexpr int kPullsMost = 4;
-// What is sent: the room's own reverb and, near a doorway, each room across it with its preset
-// type, its reverb (invalid: the game's row as it is) and its weight; the room's own weighs the rest.
-struct Blend {
-    Reverb own;
-    int pulls = 0;
-    struct Pull { int type = 0; Reverb reverb; float weight = 0; } pull[kPullsMost];
-};
-
-// How loud the reverb is. The reverberant sound in a room is 4/A of what the source sends out
-// (Sabine's diffuse field), so a room that absorbs half as much rings 3 dB louder. OpenAL Soft
-// keeps the reverb's energy the same whatever the decay time and environment size (measured on
-// 1.25.2, 2026-12-07: decay 0.5 to 8 s and size 2 to 50 m all within 1 dB), so the level has to
-// carry that difference.
-//
-// The maintainer's choice, 2026-12-07, of measured ones: the reverb as loud as the direct sound
-// in the middle room of the game: 85 m2, the median of the 718 closed rooms in kmrp-reverb-map.h
-// (a quarter of them under 62 m2, a quarter over 141). The game's presets put it 12 to 16 dB
-// under the direct sound indoors (Hallway -11.7 dB, Room -16.4 dB), too little to be heard under
-// the music and ambience ("I even went outside and it sounds the same"); a real room would put it
-// about 10 dB over at 4 m, where most of the game's 3D sounds stop being full volume (their Miles
-// minimum distance), which is wetter than the maintainer chose ("fully physical" was offered).
-constexpr double kMiddleAbsorption = 85.0;
-constexpr int kLevelLowest = -1500;   // mB: a vast hall (over 2,700 m2) is no quieter than this
-constexpr int kLevelHighest = 1000;   // mB: a closet (under 8.5 m2) is no louder than this
-// What each indoor preset row gives with its own levels and its room level at 0 mB: the reverb's
-// energy against the direct sound's, in mB. Measured offline with OpenAL Soft 1.25.2 (64-bit,
-// wave writer), a broadband click at the listener, the row rendered with and without reverb
-// (room -10000) and the difference taken (docs/eax-openal-soft.md, section 9.2). 0 for the rows
-// KMRP Reverb leaves alone.
-constexpr int kRowEnergy[24] = {
-    0,     -1080, -200, 750, -2160, -20, -330, -210, -190, -90, 150, -2300,
-    270,   200,   0,    0,   0,     0,   0,    0,    0,    960, 0,  0,
-};
-// Gears of War 4 split a sound's energy into the initial (its first 10 ms) and the reflected (10 to
-// 210 ms), held what a small room adds to a sound to +3 dB of the +12 dB its simulation gave, and
-// kept the reverb in "a sensible dB range" (Raghuvanshi et al., "Project Triton", The Coalition,
-// 2017). As loud as the direct sound, a small room's short reverb put a copy of every footstep as
-// loud as the step into the 200 ms after it (m13aa_02g, 0.6 s: +0.9 dB; the game's Hallway -12.2
-// dB): the maintainer heard it "smeared ... almost doubled" and chose (2026-12-07) to hold the
-// reverb in that window at least 6 dB under the sound. EAX has one late reverb, so the cap lowers
-// the room's whole reverb: it falls on short reverbs, nearly all of whose sound is in that window,
-// and hardly on a big room's long one, mostly after 210 ms (m13aa_03a, 4.5 s: -5 dB there).
-constexpr int kAfterSoundMost = -600;   // mB
-// The game's effects level on every 3D sound, 0.6 (set at 0x005D8813), is the source's room send:
-// 2000 log10(0.6).
-constexpr int kEffectsLevel = -444;
+using namespace kmrp_reverb;   // Reverb, Blend, the constants, Indoor (K1ReverbRow.h); JobQueue (K1JobQueue.h)
 std::mutex g_sentLock;   // the reverb the sound thread reads (KmrpRoomReverbAdjustK1)
 Blend g_sent;
 
 bool g_chosen = true;
 bool g_chosenRead = false;
 long g_choiceVersion = 0;
-
-bool Indoor(int type) { return (type >= 1 && type <= 13) || type == 21; }
 
 bool IniPath(wchar_t (&path)[MAX_PATH]) { return KmrpGamePath(path, L"swkotor.ini"); }
 
@@ -279,39 +200,94 @@ void* ServerArea(void*& server)
     return IsReadableK1(area, 0x19C) ? area : nullptr;
 }
 
-// What placeables.2da's row ROW absorbs, m2; 0 while it is being measured.
+// placeables.2da's rows, Override's first.
+std::vector<KmrpPlaceableRow> ReadRows()
+{
+    std::vector<KmrpPlaceableRow> rows(4096);
+    const Paths& p = GamePaths();
+    const int count = KmrpPlaceableRows(p.game.c_str(), p.key.c_str(), rows.data(), static_cast<int>(rows.size()));
+    rows.resize(count > 0 ? static_cast<std::size_t>(count) : 0);
+    return rows;
+}
+
+// The rows taken, unless they already were. g_lock held.
+void TakeRows(std::vector<KmrpPlaceableRow> rows)
+{
+    if (g_rowsRead) return;
+    g_rowsRead = true;
+    g_rows = std::move(rows);
+    g_rowAbsorption.assign(g_rows.size(), -1.0f);
+}
+
+std::string Lower(std::string text)
+{
+    for (char& c : text) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return text;
+}
+
+// A model's absorption from the map, below 0 when it is not there or Override has the model.
+double MappedModel(const std::string& model)
+{
+    return InOverride(model, L"mdl") ? -1 : KmrpReverbMapModel(model.c_str(), nullptr);
+}
+
+// A model the map lacks, measured: m2 (at most 100), below 0 when it cannot be read.
+float MeasureModel(const std::string& model, const std::string& label)
+{
+    const Paths& p = GamePaths();
+    int material = 0;
+    const double a = KmrpPlaceableAbsorption(p.game.c_str(), p.key.c_str(), model.c_str(), label.c_str(), &material);
+    char line[200];
+    std::snprintf(line, sizeof line, "%s (measured): %s, absorbs %.2f m2", model.c_str(), KmrpReverbMaterialName(material), a);
+    Log(line);
+    return a < 0 ? -2.0f : static_cast<float>(std::min(a, 100.0));
+}
+
+// The worker's job, queued on the first frame KMRP Reverb runs: placeables.2da's rows, then every
+// model of them the map lacks (a mod's), so all are known before any area is entered.
+void ReadAhead()
+{
+    std::vector<KmrpPlaceableRow> rows = ReadRows();
+    {
+        std::lock_guard<std::mutex> lock(g_lock);
+        TakeRows(std::move(rows));
+        rows = g_rows;
+    }
+    for (const KmrpPlaceableRow& row : rows) {
+        const std::string model = Lower(row.model);
+        if (model.empty() || MappedModel(model) >= 0) continue;
+        {
+            std::lock_guard<std::mutex> lock(g_lock);
+            if (g_modelAbsorption.count(model)) continue;
+        }
+        const float a = MeasureModel(model, row.label);
+        std::lock_guard<std::mutex> lock(g_lock);
+        g_modelAbsorption.emplace(model, a);
+    }
+}
+
+// What placeables.2da's row ROW absorbs, m2: what the worker has not read yet is read here and
+// now, so it is never counted as nothing. g_lock held.
 float RowAbsorption(int row)
 {
+    if (!g_rowsRead) TakeRows(ReadRows());
     if (row < 0 || row >= static_cast<int>(g_rows.size())) return 0;
     if (g_rowAbsorption[row] >= 0) return g_rowAbsorption[row];
-    std::string model = g_rows[row].model;
-    for (char& c : model) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    if (model.empty()) { g_rowAbsorption[row] = 0; return 0; }
-    if (!InOverride(model, L"mdl")) {
-        const double mapped = KmrpReverbMapModel(model.c_str(), nullptr);
-        if (mapped >= 0) { g_rowAbsorption[row] = static_cast<float>(mapped); return g_rowAbsorption[row]; }
+    const std::string model = Lower(g_rows[row].model);
+    float a = 0;
+    if (!model.empty()) {
+        const double mapped = MappedModel(model);
+        if (mapped >= 0) {
+            a = static_cast<float>(mapped);
+        } else {
+            auto found = g_modelAbsorption.find(model);
+            if (found == g_modelAbsorption.end())
+                found = g_modelAbsorption.emplace(model, MeasureModel(model, g_rows[row].label)).first;
+            a = found->second < 0 ? 0 : found->second;
+        }
     }
-    const auto found = g_modelAbsorption.find(model);
-    if (found != g_modelAbsorption.end()) {
-        if (found->second == -1) return 0;            // being measured
-        g_rowAbsorption[row] = found->second < 0 ? 0 : found->second;
-        return g_rowAbsorption[row];
-    }
-    g_modelAbsorption[model] = -1;
-    const std::string label = g_rows[row].label;
-    Queue([model, label] {
-        const Paths& p = GamePaths();
-        int material = 0;
-        const double a = KmrpPlaceableAbsorption(p.game.c_str(), p.key.c_str(), model.c_str(), label.c_str(), &material);
-        char line[200];
-        std::snprintf(line, sizeof line, "%s (measured): %s, absorbs %.2f m2", model.c_str(),
-                      KmrpReverbMaterialName(material), a);
-        Log(line);
-        std::lock_guard<std::mutex> lock(g_lock);
-        g_modelAbsorption[model] = a < 0 ? -2.0f : static_cast<float>(std::min(a, 100.0));
-        g_absorptionArrived = true;
-    });
-    return 0;
+    g_rowAbsorption[row] = a;
+    return a;
 }
 
 // ---- the things in the area -----------------------------------------------------------------
@@ -379,13 +355,9 @@ double Creatures(const KmrpRoomShape& s, int& count)
     return total;
 }
 
-// The placeables in the room: summed once a room (all again when a measured model comes in).
+// The placeables in the room: summed once a room, every row's absorption known when summed.
 double Placeables(const KmrpRoomShape& s, const std::string& key, int& count)
 {
-    if (g_absorptionArrived) {
-        g_absorptionArrived = false;
-        g_still.clear();
-    }
     const auto found = g_still.find(key);
     if (found != g_still.end()) { count = found->second.count; return found->second.absorption; }
     Still sum;
@@ -480,39 +452,31 @@ bool RoomRecords(unsigned char*& first, int& count)
     return count > 0 && count <= 4096 && IsReadableK1(first, static_cast<std::size_t>(count) * 0x48);
 }
 
-// A room's doorways: from the map, else (Override has its walkmesh, or the map lacks it) measured
-// once on the worker; null until known. g_lock held.
-struct Doors { bool done = false; std::vector<KmrpDoorway> list; };
-std::map<std::string, Doors> g_doors;
+// A room's doorways: from the map, else (Override has its walkmesh, or the map does not know its
+// layout) measured here and now, once; every room of the area's on its first frame (Prepare).
+// Never null. g_lock held.
+std::map<std::string, std::vector<KmrpDoorway>> g_doors;
 const std::vector<KmrpDoorway>* DoorwaysOf(const Room& room, const std::string& key)
 {
     auto found = g_doors.find(key);
     if (found == g_doors.end()) {
-        Doors d;
+        std::vector<KmrpDoorway> list;
         const KmrpDoorway* mapped = nullptr;
         const int n = InOverride(room.name, L"wok") ? -1 : KmrpReverbMapDoorways(room.name, room.at, &mapped);
         if (n >= 0) {
-            d.done = true;
-            d.list.assign(mapped, mapped + n);
+            list.assign(mapped, mapped + n);
         } else {
-            Queue([room, key] {
-                const Paths& p = GamePaths();
-                KmrpDoorway measured[256];
-                const int got = KmrpMeasureDoorways(p.game.c_str(), p.key.c_str(), room.name, measured, 256);
-                {
-                    std::lock_guard<std::mutex> lock(g_lock);
-                    Doors& doors = g_doors[key];
-                    doors.done = true;
-                    if (got > 0) doors.list.assign(measured, measured + got);
-                }
-                char line[160];
-                std::snprintf(line, sizeof line, "%s (measured): %d doorways", room.name, got);
-                Log(line);
-            });
+            const Paths& p = GamePaths();
+            KmrpDoorway measured[256];
+            const int got = KmrpMeasureDoorways(p.game.c_str(), p.key.c_str(), room.name, measured, 256);
+            if (got > 0) list.assign(measured, measured + got);
+            char line[160];
+            std::snprintf(line, sizeof line, "%s (measured): %d doorways", room.name, got);
+            Log(line);
         }
-        found = g_doors.emplace(key, std::move(d)).first;
+        found = g_doors.emplace(key, std::move(list)).first;
     }
-    return found->second.done ? &found->second.list : nullptr;
+    return &found->second;
 }
 
 // The room's doorways with those it lacks added from the other side: 115 of the map's doorways
@@ -520,8 +484,8 @@ const std::vector<KmrpDoorway>* DoorwaysOf(const Room& room, const std::string& 
 // the blend seen from one side only, the step through such a doorway would move it from half to
 // nothing at once. A doorway of another room of the area into this one (its transition is this
 // record's index) is taken as this room's into that one, unless this room has one into it.
-// Worked out once every room of the area is known (null until then); keyed by the room and its
-// place in the layout. g_lock held.
+// Worked out once, from every room of the area; keyed by the room and its place in the layout.
+// g_lock held.
 std::map<std::string, std::vector<KmrpDoorway>> g_withBack;
 const std::vector<KmrpDoorway>* DoorwaysBothWays(const unsigned char* first, int count, int self,
                                                  const std::vector<KmrpDoorway>& own, const std::string& key)
@@ -536,7 +500,6 @@ const std::vector<KmrpDoorway>* DoorwaysBothWays(const unsigned char* first, int
         if (j == self) continue;
         const Room other = RoomOf(first + static_cast<std::size_t>(j) * 0x48);
         const std::vector<KmrpDoorway>* theirs = DoorwaysOf(other, Key(other));
-        if (!theirs) return nullptr;   // still being measured
         bool has = false;
         for (const KmrpDoorway& d : own) has = has || d.to == j;
         if (has) continue;
@@ -748,63 +711,48 @@ void ToggleKey()
     Say(KmrpRoomReverbChosenK1() ? "KMRP Reverb" : "Standard Reverb");
 }
 
+// A room's shape: from the map, else (Override has its model or walkmesh, or the map does not know
+// its layout) measured here and now, once; every room of the area's on its first frame (Prepare).
+// g_lock held.
+Measured& ShapeOf(const Room& room, const std::string& key)
+{
+    auto found = g_rooms.find(key);
+    if (found != g_rooms.end()) return found->second;
+    Measured m;
+    if (!InOverride(room.name, L"wok") && !InOverride(room.name, L"mdl") &&
+        KmrpReverbMapRoom(room.name, room.at, &m.shape) == 0) {
+        m.read = m.mapped = true;
+    } else {
+        const Paths& p = GamePaths();
+        m.read = KmrpMeasureRoom(p.game.c_str(), p.key.c_str(), room.name, room.at, &m.shape) == 0;
+    }
+    return g_rooms.emplace(key, m).first->second;
+}
+
 // The reverb KMRP Reverb gives ROOM (its key KEY): invalid while the room keeps the game's own
-// row (not an indoor preset, open, or not taken from the map or measured yet). OWN: the room the
-// player is in, whose figures are logged when they change (CHANGED: the room has just changed).
+// row (not an indoor preset, open, or nothing to measure). OWN: the room the player is in, whose
+// figures are logged when they change (CHANGED: the room has just changed).
 Reverb Work(const Room& room, const std::string& key, bool own, bool changed)
 {
     if (!Indoor(room.type)) return Reverb{};
     KmrpRoomShape shape{};
-    bool ready = false, read = false;
+    bool read = false;
     {
         std::lock_guard<std::mutex> lock(g_lock);
-        if (!g_tableAsked) {
-            g_tableAsked = true;
-            Queue([] {
-                static KmrpPlaceableRow rows[4096];
-                const Paths& p = GamePaths();
-                const int count = KmrpPlaceableRows(p.game.c_str(), p.key.c_str(), rows, 4096);
-                std::lock_guard<std::mutex> inner(g_lock);
-                g_rows.assign(rows, rows + (count > 0 ? count : 0));
-                g_rowAbsorption.assign(g_rows.size(), -1.0f);
-                g_absorptionArrived = true;
-            });
+        Measured& m = ShapeOf(room, key);
+        read = m.read;
+        shape = m.shape;
+        if (!m.said) {
+            m.said = true;
+            char line[320];
+            if (!m.read)
+                std::snprintf(line, sizeof line, "%s: its walkmesh or model cannot be read; the game's reverb", room.name);
+            else
+                ShapeLine(room.name, m.mapped ? "map" : "measured", m.shape, line, sizeof line);
+            Log(line);
         }
-        auto found = g_rooms.find(key);
-        if (found == g_rooms.end()) {
-            const std::string name = room.name;
-            Measured m;
-            if (!InOverride(name, L"wok") && !InOverride(name, L"mdl") &&
-                KmrpReverbMapRoom(room.name, room.at, &m.shape) == 0) {
-                m.done = m.read = true;
-                char line[320];
-                ShapeLine(room.name, "map", m.shape, line, sizeof line);
-                Log(line);
-            } else {
-                Queue([room, key] {
-                    const Paths& p = GamePaths();
-                    KmrpRoomShape s{};
-                    const bool ok = KmrpMeasureRoom(p.game.c_str(), p.key.c_str(), room.name, room.at, &s) == 0;
-                    {
-                        std::lock_guard<std::mutex> lock(g_lock);
-                        Measured& measured = g_rooms[key];
-                        measured.done = true;
-                        measured.read = ok;
-                        measured.shape = s;
-                    }
-                    char line[320];
-                    if (!ok) std::snprintf(line, sizeof line, "%s: its walkmesh or model cannot be read; the game's reverb", room.name);
-                    else ShapeLine(room.name, "measured", s, line, sizeof line);
-                    Log(line);
-                });
-            }
-            found = g_rooms.emplace(key, m).first;
-        }
-        ready = found->second.done;
-        read = found->second.read;
-        shape = found->second.shape;
     }
-    if (!ready || !read || !shape.closed) return Reverb{};
+    if (!read || !shape.closed) return Reverb{};
     int creatures = 0, placeables = 0;
     double moving, still;
     {
@@ -814,21 +762,8 @@ Reverb Work(const Room& room, const std::string& key, bool own, bool changed)
     }
     const double empty = shape.absorption + shape.openings;
     const double absorption = empty + still + moving;
-    Reverb e;
-    e.valid = true;
-    e.decay = static_cast<float>(std::clamp(0.161 * shape.volume / absorption, 0.1, 20.0));
-    e.size = static_cast<float>(std::clamp(std::cbrt(static_cast<double>(shape.volume)), 1.0, 100.0));
-    const double path = 4.0 * shape.volume / shape.surface / 343.0;
-    e.reflections = static_cast<float>(std::clamp(path, 0.0, 0.3));
-    e.reverb = static_cast<float>(std::clamp(1.5 * path, 0.0, 0.1));
-    e.level = std::clamp(static_cast<int>(std::lround(1000.0 * std::log10(kMiddleAbsorption / absorption))),
-                         kLevelLowest, kLevelHighest);
-    // The reverb's share in the 10 to 210 ms after a sound, the tail falling 60 dB in the decay
-    // time from the reverb delay on; held to kAfterSoundMost under the sound itself.
-    const auto left = [&](double t) { return std::pow(10.0, -6.0 * std::max(0.0, t - e.reverb) / e.decay); };
-    const double share = std::max(1e-6, left(0.010) - left(0.210));
-    const int after = e.level + static_cast<int>(std::lround(1000.0 * std::log10(share)));
-    if (after > kAfterSoundMost) e.level -= after - kAfterSoundMost;
+    int after = 0;
+    const Reverb e = FromRoom(shape.volume, shape.surface, absorption, &after);
     // Written to kmrp-kpm.log (always on, opened and closed for each line) when the player enters
     // a room; each change of the creatures in it only with debug logs, as that is up to once a
     // second in a busy room (docs/audio-audit-1.6.1.md, RV-2).
@@ -848,28 +783,6 @@ Reverb Work(const Room& room, const std::string& key, bool own, bool changed)
     return e;
 }
 
-// The game's row ROW changed by KMRP Reverb's REVERB for a room: decay, size and delays from the
-// room, the room level to 0 mB and the row's reflections and late reverb moved together by what
-// is missing, so the row keeps its own balance of early and late sound and its filters.
-void Apply(int row, const Reverb& e, unsigned char* p)
-{
-    if (!e.valid || !Indoor(row)) return;
-    std::memcpy(p + 0x04, &e.size, 4);
-    std::memcpy(p + 0x18, &e.decay, 4);
-    std::memcpy(p + 0x28, &e.reflections, 4);
-    std::memcpy(p + 0x3C, &e.reverb, 4);
-    const std::int32_t room = 0;
-    const int missing = e.level - (kRowEnergy[row] + kEffectsLevel);
-    std::int32_t reflections = 0, reverb = 0;
-    std::memcpy(&reflections, p + 0x24, 4);
-    std::memcpy(&reverb, p + 0x38, 4);
-    reflections = std::clamp(reflections + missing, -10000, 1000);   // EAX 3's ranges
-    reverb = std::clamp(reverb + missing, -10000, 2000);
-    std::memcpy(p + 0x0C, &room, 4);
-    std::memcpy(p + 0x24, &reflections, 4);
-    std::memcpy(p + 0x38, &reverb, 4);
-}
-
 }  // namespace
 
 namespace {
@@ -887,10 +800,37 @@ void KmrpRoomReverbFrameK1()
 }
 
 namespace {
+// The area's rooms on its first frame: each one's shape and doorways, so none is measured on the
+// way through it (the map has every room of the game's own layouts; this measures a mod's).
+void Prepare()
+{
+    unsigned char* first = nullptr;
+    int count = 0;
+    if (!RoomRecords(first, count)) return;
+    static std::string prepared;
+    char area[24];
+    std::snprintf(area, sizeof area, "#%d", count);
+    const std::string which = Key(RoomOf(first)) + area;
+    if (which == prepared) return;
+    prepared = which;
+    std::lock_guard<std::mutex> lock(g_lock);
+    for (int j = 0; j < count; ++j) {
+        const Room room = RoomOf(first + static_cast<std::size_t>(j) * 0x48);
+        const std::string key = Key(room);
+        if (Indoor(room.type)) ShapeOf(room, key);
+        DoorwaysOf(room, key);
+    }
+}
+
 void Frame()
 {
     KmrpMilesRoomFadeK1();
     ToggleKey();
+    static bool readAhead = false;   // placeables.2da and its models the map lacks: from the main menu
+    if (!readAhead && KmrpRoomReverbChosenK1() && KmrpMilesEaxReadyK1() && !GamePaths().key.empty()) {
+        readAhead = true;
+        Queue(ReadAhead);
+    }
     static DWORD last = 0;
     static std::map<std::string, Reverb> worked;   // this second's reverbs, by room key
     const DWORD now = GetTickCount();
@@ -901,6 +841,7 @@ void Frame()
         Send(Blend{});
         return;
     }
+    Prepare();
     // Each room's reverb is worked out again once a second (its creatures move) and when the game
     // moves the player into another room; the weights at the doorways follow every frame.
     if (changed || now - last >= 1000) {
@@ -930,8 +871,7 @@ void Frame()
 
 bool KmrpEaxWholeFieldK1(unsigned offset)
 {
-    return offset == 0x00 || offset == 0x0C || offset == 0x10 || offset == 0x14 || offset == 0x24 || offset == 0x38 ||
-           offset == 0x6C;
+    return WholeField(offset);
 }
 
 void KmrpRoomReverbAdjustK1(int row, unsigned char* p)
@@ -941,63 +881,5 @@ void KmrpRoomReverbAdjustK1(int row, unsigned char* p)
         std::lock_guard<std::mutex> lock(g_sentLock);
         b = g_sent;
     }
-    Apply(row, b.own, p);
-    if (!b.pulls) return;
-    // Near a doorway: each room across it, its own row as KMRP Reverb has it, mixed in by its
-    // weight, field by field as the fade moves them (levels in mB, so in decibels); the
-    // environment's index and the flags are the heaviest room's.
-    unsigned char rows[kPullsMost][0x70];
-    float weights[kPullsMost];
-    int n = 0;
-    double own = 1.0;
-    float heaviest = 0;
-    int heaviestAt = -1;
-    for (int k = 0; k < b.pulls; ++k) {
-        const Blend::Pull& pull = b.pull[k];
-        if (pull.type < 0 || pull.type >= 24 || !(pull.weight > 0)) continue;
-        std::memcpy(rows[n], reinterpret_cast<const void*>(K1_ROOM_REVERB_TABLE + static_cast<std::uintptr_t>(pull.type) * 0x70),
-                    0x70);
-        Apply(pull.type, pull.reverb, rows[n]);
-        weights[n] = pull.weight;
-        own -= pull.weight;
-        if (pull.weight > heaviest) { heaviest = pull.weight; heaviestAt = n; }
-        ++n;
-    }
-    if (!n) return;
-    if (own < 0) own = 0;
-    const bool theirs = heaviest > own;
-    // Each field is held between the smallest and largest of the values mixed: weights summed in
-    // float could reach 1.0000001 and put a field one step past EAX's maximum (echo time
-    // 0.25000003 at 1.8% of places with three rooms near), and OpenAL Soft then refuses the whole
-    // room (docs/audio-audit-1.6.1.md, RM-3).
-    for (unsigned o = 0; o < 0x70; o += 4) {
-        if (o == 0x00 || o == 0x6C) {
-            if (theirs) std::memcpy(p + o, rows[heaviestAt] + o, 4);
-        } else if (KmrpEaxWholeFieldK1(o)) {
-            std::int32_t v;
-            std::memcpy(&v, p + o, 4);
-            double sum = own * v, lo = v, hi = v;
-            for (int k = 0; k < n; ++k) {
-                std::memcpy(&v, rows[k] + o, 4);
-                sum += weights[k] * v;
-                lo = std::min(lo, static_cast<double>(v));
-                hi = std::max(hi, static_cast<double>(v));
-            }
-            v = static_cast<std::int32_t>(std::lround(std::clamp(sum, lo, hi)));
-            std::memcpy(p + o, &v, 4);
-        } else {
-            float v;
-            std::memcpy(&v, p + o, 4);
-            double sum = own * v;
-            float lo = v, hi = v;
-            for (int k = 0; k < n; ++k) {
-                std::memcpy(&v, rows[k] + o, 4);
-                sum += weights[k] * v;
-                lo = std::min(lo, v);
-                hi = std::max(hi, v);
-            }
-            v = std::clamp(static_cast<float>(sum), lo, hi);
-            std::memcpy(p + o, &v, 4);
-        }
-    }
+    Adjust(row, b, reinterpret_cast<const unsigned char*>(K1_ROOM_REVERB_TABLE), p);
 }

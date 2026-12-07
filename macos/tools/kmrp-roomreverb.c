@@ -805,7 +805,13 @@ double KmrpReverbMapModel(const char *model, int *material) {
 /* The map's maker (tools/build_reverb_map.py) calls this once: every room of every layout in
  * chitin.key, then every model of placeables.2da, chitin.key's files alone, each as one line
  * to OUT. Rooms: "R name x y z" and the shape's fields, then a line for each of its doorways,
- * "D ax ay bx by to"; models: "M model material absorption". */
+ * "D ax ay bx by to"; models: "M model material absorption".
+ * Every room is written, so the game never measures one of its own (the maintainer, 2026-12-07:
+ * "account for every single room in the prebuilt table"): a room whose files give nothing to
+ * measure (no walkmesh, an empty one, or none of it walkable; and a layout's "****" places:
+ * 314 of the 1,283 rooms in 2026-12) with a zeroed shape, its floor area 0, which keeps the
+ * game's reverb, and its doorways all the same.
+ * So is every model: one that cannot be read absorbs nothing, as it would in the game. */
 int KmrpReverbMapWrite(const char *key_path, FILE *out) {
     Buffer key = read_file(key_path);
     if (!key.data || key.size < 24 || memcmp(key.data, "KEY V1  ", 8) != 0) { free(key.data); return 1; }
@@ -838,7 +844,7 @@ int KmrpReverbMapWrite(const char *key_path, FILE *out) {
             left--;
             const float position[3] = { x, y, z };
             KmrpRoomShape s;
-            if (measure_room(NULL, &key, key_path, word, position, &s) != 0) continue;
+            if (measure_room(NULL, &key, key_path, word, position, &s) != 0) memset(&s, 0, sizeof s);
             fprintf(out, "R %s %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %d %d %d\n",
                     word, x, y, z, s.floor_area, s.floor_z, s.box[0], s.box[1], s.box[2], s.box[3], s.cover, s.ceiling,
                     s.height, s.volume, s.surface, s.absorption, s.openings, s.closed, s.floor, s.wall);
@@ -859,7 +865,7 @@ int KmrpReverbMapWrite(const char *key_path, FILE *out) {
         if (!rows[r].model[0]) continue;
         int material = 0;
         const double a = placeable_absorption(NULL, &key, key_path, rows[r].model, rows[r].label, &material);
-        if (a >= 0) fprintf(out, "M %s %d %.9g\n", rows[r].model, material, a);
+        fprintf(out, "M %s %d %.9g\n", rows[r].model, material, a >= 0 ? a : 0.0);
     }
     free(rows);
     free(key.data);
