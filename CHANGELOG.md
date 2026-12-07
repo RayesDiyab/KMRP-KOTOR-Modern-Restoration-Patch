@@ -132,6 +132,18 @@ update check in any case.
 
 ### Added
 
+- **Which KOTOR Patch Manager patches go with KMRP (issue 127).**
+  [`docs/kpm-compatibility.md`](docs/kpm-compatibility.md) lists every patch in KPM's
+  catalog (release 0.8.2) against everything KMRP's installer can put in, measured by the new
+  `tools/kpm_compat_matrix.py`: every hook of every patch against KMRP's 123 spans, the
+  controller patch's 40 and the three bundled patches'. Every overlap is a declared conflict;
+  none is left undeclared. Read from the patches, two pairs KPM does not stop: High FPS
+  Fixes and Post-Combat Movement Fix fix the same post-combat lock in neighbouring code (High
+  FPS lists the patch's old ids as conflicts, not `post-combat-movement-fix-v1`), and KPM's
+  catalog has a newer Marked Empty Containers under the same id and version as the one KMRP
+  bundles. Borderless Fullscreen was played beside KMRP on 2026-12-07 and works (issue 95);
+  KPM writes it into `swkotor.exe`, so not on Steam. The README's KPM section links the
+  document.
 - **KMRP Original HD in every KOTOR translation's letters (issue 122).** A game whose text
   is Polish, Czech, Hungarian, Russian, Ukrainian, Greek, Turkish or Baltic now shows its
   letters in KMRP's HD font. Until now every KMRP font held Windows-1252 alone, so such a

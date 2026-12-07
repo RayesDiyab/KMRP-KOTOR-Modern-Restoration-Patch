@@ -421,6 +421,12 @@ released it. With Marked Empty Containers on, the default, it adds
 - With KPM 0.7.1, tick *Use library proxy* in KPM before pressing Apply (press
   Uninstall All if it is greyed out), or only KPM's Launch starts the game patched.
 - `--export-kpm-patches <folder>` writes the `.kpatch` files out for sharing.
+- **Before ticking other KPM patches, check
+  [docs/kpm-compatibility.md](docs/kpm-compatibility.md).** It lists every patch in KPM's
+  catalog: which KMRP already contains (4 GB, the memory fixes, Movie Patch, Alt Tab Patch:
+  leave them off), which to leave off with KMRP's options (Post-Combat Movement Fix with
+  High FPS Fix; Cube Map Fix and Soft Shadows Fix with Driver Compatibility), and which
+  share no code with KMRP. Never install two copies of the same fix.
 
 [docs/kpm-edition.md](docs/kpm-edition.md) describes both ways.
 

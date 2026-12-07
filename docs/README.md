@@ -58,6 +58,7 @@ Design and build documentation. Engine analysis lives one level over, in
 | Document | What it covers |
 | --- | --- |
 | [mod-build-compatibility.md](mod-build-compatibility.md) | Accepted executables, K1CP, K1R and KOTORganizer, KOTOR Patch Manager's hash boundary, and measured limits for other executable patchers. |
+| [kpm-compatibility.md](kpm-compatibility.md) | **For players with KOTOR Patch Manager:** every patch in KPM's catalog beside KMRP: built in, leave off, conflicts, or no shared bytes, each measured (`tools/kpm_compat_matrix.py`), and what was played. |
 | [eax-openal-soft.md](eax-openal-soft.md) | **Plan, not built (issue 117):** how the game decides its EAX level, why DSOAL breaks, and the plan to give the game EAX room reverb through OpenAL Soft with no `dsound.dll`. |
 | [third-party-driver-compat.md](third-party-driver-compat.md) | **K1 Modern Driver Compatibility**, bundled with Synchro's permission: what it fixes on each vendor, every byte it writes, and the check that none of its eight sites collides with KMRP's. |
 | [mod-file-inventory.md](mod-file-inventory.md) | How each kind of a mod's file is merged with KMRP's. |
