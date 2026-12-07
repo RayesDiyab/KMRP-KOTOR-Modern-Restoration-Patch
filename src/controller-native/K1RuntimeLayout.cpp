@@ -7,6 +7,7 @@
 #include "K1PartyRosterState.h"
 #include "K1TextOptions.h"
 #include "K1HudOptions.h"
+#include "K1DisplayMode.h"
 #include "K1TextLayout.h"
 #include "K1TextRows.h"
 #include "../../macos/tools/kmrp-iconsize.h"
@@ -730,6 +731,7 @@ extern "C" void __cdecl KmrpPanelDestroyedK1(void* panel)
 {
     KmrpTextOptionsDestroyedK1(panel);
     KmrpHudOptionsDestroyedK1(panel);
+    KmrpDisplayModeDestroyedK1(panel);
     KmrpPcHudForgetK1(panel);
     KmrpTextLayoutForgetPanelK1(panel);
     KmrpPartyBindingsK1().erase(panel);   // CapturePartyRoster's, so a panel made at this address finds its own

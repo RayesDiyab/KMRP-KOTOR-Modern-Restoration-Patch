@@ -5,6 +5,7 @@
 #endif
 #include "K1KpmApplier.cpp"
 #include "K1RuntimeEngine.h"
+#include "K1DisplayMode.h"
 #include "K1RuntimeResolution.h"
 #include "K1RuntimeAssets.h"
 #include "NativeEngine.generated.h"
@@ -220,6 +221,7 @@ BOOL WINAPI DllMain(HINSTANCE module, DWORD reason, LPVOID)
         KmrpInstallOffscreenFrame();
         KmrpSettleSavedDisplayMode();
         KmrpStartAtDisplaySize();
+        KmrpDisplayModeStartK1();   // Fullscreen, Borderless or Windowed (K1DisplayMode.cpp)
     }
     return TRUE;
 }

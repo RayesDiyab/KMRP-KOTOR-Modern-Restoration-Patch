@@ -67,7 +67,7 @@ cl /nologo /Z7 /MP /Brepro /std:c++17 /O2 /fp:strict /EHsc /MT /LD /DKMRP_NATIVE
   src\controller-native\K1MovieActivation.cpp src\controller-native\K1CrashRecord.cpp ^
   src\controller-native\K1StatusSummary.cpp src\controller-native\K1PartyPortraits.cpp ^
   src\controller-native\K1PopupFit.cpp src\controller-native\K1GrantedPopup.cpp ^
-  src\controller-native\K1KeyboardNavigation.cpp ^
+  src\controller-native\K1KeyboardNavigation.cpp src\controller-native\K1DisplayMode.cpp ^
   build\native-runtime\kmrp-guiblend.obj ^
   build\native-runtime\kmrp-abilityicons.obj build\native-runtime\kmrp-gameart.obj ^
   build\native-runtime\kmrp-swoophud.obj build\native-runtime\kmrp-guiadapt.obj build\native-runtime\kmrp-merge.obj ^

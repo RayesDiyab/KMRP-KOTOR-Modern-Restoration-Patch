@@ -16,6 +16,7 @@
 #include "K1TextLayout.h"
 #include "K1TextOptions.h"
 #include "K1HudOptions.h"
+#include "K1DisplayMode.h"
 
 #include <windows.h>
 #include <cstdint>
@@ -107,6 +108,7 @@ extern "C" void __cdecl KmrpCoreGuiWorkK1(void* guiManager)
     KmrpResolutionObservedK1(guiManager);
     KmrpTextOptionsFrameK1(guiManager);
     KmrpHudOptionsFrameK1(guiManager);  // the HUD Size page, its button above Text Size's (K1HudOptions.cpp)
+    KmrpDisplayModeFrameK1(guiManager); // Advanced Graphics' Display Mode row (K1DisplayMode.cpp)
     KmrpPcHudFrameK1(guiManager);       // the mouse and keyboard HUD placed and sized (K1PcHud.cpp)
     KmrpListRowsFrame(guiManager);      // the lists of newly loaded panels (K1RuntimeLayout.cpp, "List rows")
     UpdateCursorConfinementK1();

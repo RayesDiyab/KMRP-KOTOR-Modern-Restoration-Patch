@@ -24,7 +24,7 @@ versions when the file names none, as KPM 0.8 reads them).
 
 | Part | id | Spans | Bytes | Where they come from |
 | --- | --- | --- | --- | --- |
-| KMRP | `kmrp` | 123 | 809 | the engine recipe's runs, the large-address flag, every hook site of the patch, the module's own sites among them (`tools/check_kpm_overlaps.py`) |
+| KMRP | `kmrp` | 124 | 811 | the engine recipe's runs, the large-address flag, every hook site of the patch, the module's own sites among them (`tools/check_kpm_overlaps.py`). 123 and 809 until 2026-12-07, when the Display Mode hook at `0x005F1956` came; no row of the matrix changed |
 | Native Controller Mod + Xbox HUD | `kmrp-controller` | 40 | 247 | its `.kpatch`'s `kotor1.hooks.toml` |
 | High FPS Fixes 1.0.1 (D3M0) | `high-fps-fixes` | 36 | 518 | the bundled `.kpatch` |
 | K1 Marked Empty Containers 1.0.0 (ShaeMyName) | `k1-marked-empty-containers` | 1 | 5 | the bundled `.kpatch` |
@@ -58,7 +58,7 @@ places. Those were found by reading what each patch does (section 3).
 | Post-Combat Movement Fix | `post-combat-movement-fix-v1` | **Leave off with High FPS Fix** | | High FPS Fixes (1) | section 3.1 |
 | KOTOR 1 Cube Map Fix | `cube-map-fix` | **Leave off with Driver Compatibility** | Driver Compatibility (1) | | declared by Driver Compatibility, which does the same job |
 | KOTOR 1 Soft Shadows Fix | `soft-shadows-fix` | **Leave off with Driver Compatibility** | Driver Compatibility (2) | | declared by Driver Compatibility |
-| Borderless Fullscreen | `borderless_fullscreen` | **Works (GOG and CD)** | | | Played 2026-12-07, section 3.2. Not on Steam: KPM writes it into `swkotor.exe` |
+| Borderless Fullscreen | `borderless_fullscreen` | **Built in, not needed** | | | KMRP's Display Mode row has Borderless Window, on every copy including Steam (section 3.2). KPM's works beside KMRP on GOG and CD (played 2026-12-07); a game that has it starts in KMRP's Borderless Window |
 | Semi-Transparent Letterbox | `semi-transparent-letterbox` | No shared bytes | | | changes only the letterbox's alpha (read, `docs/kpm-edition.md`); not played |
 | Additional Console Commands | `additional-console-commands` | No shared bytes | | | not played |
 | AurPostString Enabled | `enable-script-aurpoststring` | No shared bytes | | | not played |
@@ -134,6 +134,14 @@ patches (`PatchApplicator.cs`, step 4.5). The Steam executable refuses to start 
 changed, so on Steam KPM's version cannot work. The same bytes given as a run-time hook, as
 in this test, change nothing on disk and would work on Steam too; that would be a KMRP option,
 not KPM's patch.
+
+**Since 2026-12-07 it is one** (CHANGELOG, Unreleased): Display Mode on Advanced Graphics
+Options, with Fullscreen, Borderless Window and Windowed. KMRP writes the style operand at
+`0x0044DC0D` in memory for the chosen mode, and its own hook at `0x005F1956` lets the game
+make a window at the desktop's own size (the game's mode switch went full screen there). With
+KPM's patch also installed, the executable holds `0x90000000` already: a game whose
+`swkotor.ini` has no `[KMRP Display]` key yet starts as Borderless Window, so nobody who had
+KPM's patch loses it; after that KMRP's row decides, and Windowed gets its frame back.
 
 ## 4. Keeping this current
 

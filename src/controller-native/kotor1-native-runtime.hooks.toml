@@ -52,6 +52,18 @@ type = "detour"
 function = "KmrpModeSwitchK1"
 original_bytes = [0x83, 0x3D, 0x2C, 0x3A, 0x7A, 0x00, 0x01]
 
+# A window at any size (issue 95, K1DisplayMode.cpp). With AllowWindowedMode on and a
+# window asked for, the mode switch made one only when the size was smaller than the
+# desktop both ways (0x005F1958 to 0x005F199F) and went full screen at the desktop's own
+# size, the size Borderless Window always has. `jne 0x005F19A1` becomes `jmp`: the flag
+# asked for is the one used. Full screen is not affected: its flag takes this jump already,
+# and without AllowWindowedMode the switch never reaches it (0x005F1947).
+[[hooks]]
+address = 0x005F1956
+type = "simple"
+original_bytes = [0x75, 0x49]
+replacement_bytes = [0xEB, 0x49]
+
 # Back from Alt-Tab in full screen without the rebuild (issue 96; KmrpFullscreenReturnK1,
 # K1RuntimeResolution.cpp). The main window procedure's WM_ACTIVATEAPP has called the
 # renderer's +0x1C (the game's gamma ramp and display mode again) and stores 2 at

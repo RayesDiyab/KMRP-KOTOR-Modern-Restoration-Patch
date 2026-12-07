@@ -17,6 +17,7 @@
 #include "K1RuntimeAssets.h"
 #include "K1RuntimeLayout.h"
 #include "K1DisplayModePolicy.h"
+#include "K1DisplayMode.h"
 
 namespace {
 // Written only at GUI size-change/frame hooks, on the game's GUI thread.
@@ -354,6 +355,7 @@ void KmrpStartAtDisplaySize()
 // reloaded them (play-tested 2026-10-04).
 extern "C" void __cdecl KmrpModeSwitchK1()
 {
+    KmrpDisplayModeSizeK1();   // Borderless: the desktop's size, whatever mode was chosen
     const int width = *reinterpret_cast<const int*>(K1_SCREEN_WIDTH);
     const int height = *reinterpret_cast<const int*>(K1_SCREEN_HEIGHT);
     if (!KmrpRuntimeDimensions(width, height)) return;

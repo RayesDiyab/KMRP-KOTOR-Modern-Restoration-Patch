@@ -9,6 +9,7 @@
 void KmrpRuntimeLog(const char* line) { std::puts(line); }
 void KmrpTextOptionsDestroyedK1(void*) {}
 void KmrpHudOptionsDestroyedK1(void*) {}
+void KmrpDisplayModeDestroyedK1(void*) {}
 void KmrpPcHudForgetK1(void*) {}
 void KmrpTextLayoutFontsChangedK1() {}
 void KmrpTextLayoutTrackPanelK1(void*, const char*) {}

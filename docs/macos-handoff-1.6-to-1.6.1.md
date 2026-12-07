@@ -745,6 +745,7 @@ nothing beyond a rebuild. It cannot be seen without the game's debug mode.
 
 | Change | Commit | Why not the Mac |
 | --- | --- | --- |
+| Display Mode on Advanced Graphics: Fullscreen, Borderless Window, Windowed (issue 95, `K1DisplayMode.cpp`, hook `0x005F1956`); the controller patch sends Left and Right to a focused button with its own `0x2F`/`0x30` events, so the pad steps that row | uncommitted | Windows window styles and the Windows mode switch. The Mac game's window is the Mac port's own, and the Mac's controller code has no such row to step |
 | The controller drift check reads the export lists the modules link; `exports.def` documented as the upstream copy | uncommitted | Windows build tooling |
 | Comments and names corrected after the December engine-contact read (camera, movie, panel, rumble, HUD, hook tables), and notes on the resource tables and font line steps | uncommitted | comments, no change in behaviour |
 | The controller module fills only the joystick the engine asks for (no change in play: the engine asks for device 0 alone) | uncommitted | the Windows DirectInput buffer hook; the Mac reads pads through SDL |

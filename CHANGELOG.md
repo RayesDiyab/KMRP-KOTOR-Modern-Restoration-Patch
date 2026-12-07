@@ -132,6 +132,46 @@ update check in any case.
 
 ### Added
 
+- **Display Mode: Fullscreen, Borderless Window or Windowed (issue 95).** A new arrow row on
+  Advanced Graphics Options, between Anisotropy and Frame Buffer Effects, laid out like the
+  Anti-aliasing row (the maintainer's design, 2026-12-07). Fullscreen is the default. The
+  choice is made when OK is pressed, through the game's own mode switch, as a new resolution
+  is; Cancel forgets it, and Default leaves it, as it leaves the resolution. The row's
+  description says what each mode does.
+  - **What the game had.** No such option in any menu. A windowed game needs two
+    `swkotor.ini` keys, `AllowWindowedMode=1` (read once at start, into `0x007A3A30`) and
+    `FullScreen=0`, and its window always has a title bar (`mov esi, 0x02CF0000` at
+    `0x0044DC0C`). The mode switch (`SetVideoMode`, `0x005F1830`) made a window only when the
+    size was smaller than the desktop's in both directions, so at the desktop's own size it
+    went full screen anyway.
+  - **What KMRP does** (`src/controller-native/K1DisplayMode.cpp`). The mode is kept in the
+    game's two keys and one of KMRP's, `[KMRP Display] Borderless=1`; without KMRP that file is
+    the game's framed window. The style operand at `0x0044DC0D` is written at run time for the
+    mode: `0x90000000` (`WS_POPUP | WS_VISIBLE`) for Borderless, the bytes KOTOR Patch Manager's
+    Borderless Fullscreen writes into the executable, which a Steam copy cannot take. It is
+    written only over the game's style or KMRP's own; another patch's is left and logged. A
+    new `simple` hook at `0x005F1956` (`75 49` to `EB 49`) skips the desktop-size test. In
+    Borderless every mode switch takes the desktop's size; Windowed keeps the size chosen in
+    Graphics Options. The row is the Anisotropy row's three buttons cloned, laid out again
+    every frame from the screen's own rectangles, with the three check boxes moved down one
+    row. A game with KPM's Borderless Fullscreen already written into its executable, and no
+    `[KMRP Display]` key yet, starts as Borderless Window, so it is not lost
+    ([`docs/kpm-compatibility.md`](docs/kpm-compatibility.md), section 3.2).
+  - **Correction, the same day: the game's current mode index is stale.** The first version
+    switched with the mode index the game keeps (`+0x1A0` of `CClientExoAppInternal`). That
+    index is the 640x480 mode the start-up movies use, so the first switch put the display at
+    640x480 and the main menu was gone after going back to Fullscreen. The mode is now looked
+    up from the `swkotor.ini` size and refresh rate (the desktop's in Borderless).
+  - **Controller patch:** Left and Right on a focused button that has its own left and right
+    events (`0x2F`, `0x30`) now go to that button, so the pad steps the new row. A general
+    rule, not a check for this row.
+  - **Seen in game** on 2026-12-07 (GOG 1.03 with KPM, 3440x1440): Fullscreen to Borderless
+    (window style `0x94000000` at (0,0), 3440x1440), to Windowed (`0x16CF0000`, title bar
+    with minimise, maximise and close), back to Fullscreen with the menu in place; Windowed
+    at 2560x1440; a start in each mode; keyboard Left on the row. **Not checked yet:**
+    Alt-Tab in each mode, the pad on the row, a Steam copy, and a display smaller than the
+    game's size. At the desktop's own size a Windowed game's frame does not fit: Windows
+    shortens the client to 3440x1421 and the bottom edge is under the taskbar.
 - **Which KOTOR Patch Manager patches go with KMRP (issue 127).**
   [`docs/kpm-compatibility.md`](docs/kpm-compatibility.md) lists every patch in KPM's
   catalog (release 0.8.2) against everything KMRP's installer can put in, measured by the new

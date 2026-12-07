@@ -6735,6 +6735,29 @@ constexpr CycleRowK1 K1_CYCLE_ROWS[] = {
     {K1_OPTIONS_SOUND_ADVANCED_PANEL_VTABLE, 0x031C, 0x06A4, 0x04E0},   // Advanced Sound: EAX
 };
 
+// Is `control` a plain button with a handler of its own for `event`? A control's events are
+// the array at +0x38 (element, count), twelve bytes each: the object, the handler and the
+// event (CSWGuiControl::AddEvent, 0x0041AB20; HandleInputEvent, 0x00418750, calls the first
+// one whose event matches).
+bool ButtonHandlesEventK1(void* control, int event)
+{
+    if (!IsReadableK1(control, 0x48) || *static_cast<std::uintptr_t*>(control) != K1_GUI_BUTTON_VTABLE) {
+        return false;
+    }
+    const auto* const events = *FieldAt<const std::uint8_t*>(control, 0x38);
+    const int count = *FieldAt<int>(control, 0x3C);
+    if (count <= 0 || count > 64 || !IsReadableK1(events, static_cast<std::size_t>(count) * 12)) {
+        return false;
+    }
+    for (int i = 0; i < count; ++i) {
+        const std::uint8_t* const entry = events + i * 12;
+        if (*reinterpret_cast<const int*>(entry + 8) == event && *reinterpret_cast<void* const*>(entry + 4)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // The row `control` belongs to -- its value or either arrow -- or null.
 const CycleRowK1* CycleRowForK1(void* panel, void* control)
 {
@@ -7102,6 +7125,14 @@ bool NavigateFocusK1(int dx, int dy)
             return true;
         }
         from = static_cast<char*>(panel) + row->value;
+    }
+    // Any other button that has Left and Right of its own: KMRP's Display Mode row (issue 95,
+    // K1DisplayMode.cpp) and any mod's row made the same way register 0x2F/0x30 on the value
+    // button, as Gameplay's Difficulty does. The press goes to the button, as a click goes to
+    // an arrow, and the focus stays.
+    if (dy == 0 && dx != 0 && ButtonHandlesEventK1(active, DirectionEventK1(dx, 0))) {
+        SendControlEventK1(active, DirectionEventK1(dx, 0), 1);
+        return true;
     }
 
     // Character creation's Portrait screen: Left and Right pick the previous and
