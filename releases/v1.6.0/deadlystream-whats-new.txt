@@ -1,0 +1,69 @@
+[b]Controller[/b]
+[list]
+[*]The original Xbox game's controls: LB pauses, RB switches party member, the triggers change target, X queues, Y flourishes, B disengages, Start opens the last menu
+[*]Remapping on the Controller Layout screen
+[*]Xbox-style HUD action row as in the Xbox manual: own Force powers with an enemy targeted, Stealth in the row
+[*]Y, B, X and the D-pad work in every fight; A on an action slot works
+[*]Pazaak with the pad as on the Xbox, side deck screen included
+[*]Swoop racing and the gun turret with the pad
+[*]Button pictures drawn sharp at every size
+[*]Fixed: running faster or the wrong way after a quick stick flick; spinning on long diagonals
+[*]Free look looks up and down with the right stick
+[*]Left stick walks conversation replies and character creation
+[*]Galaxy map moves planet to planet, description follows
+[*]Fixed: A on a message box clicking the button behind it; the A that skips a movie pressing the next screen's button
+[*]Mouse takes over at once when moved; stray cursor hidden while using the pad
+[*]Bluetooth DualSense found again after Steam's idle timer switched it off
+[*]Controller patch alone adds button prompts to a GUI mod's screens
+[/list]
+
+[b]Text, HUD and icons[/b]
+[list]
+[*]Text Size and Font page: four text sizes
+[*]HD Font, the game's font redrawn sharp, as the new default; Original Font; Modded Font for fonts in Override
+[*]Text too long for its box drawn at the largest size that fits; rows, icons and feat and power charts grow with it
+[*]Icon Size for feat, Force power and skill icons
+[*]HUD Size for every part of both HUDs, 25% to 100%
+[/list]
+
+[b]Menus and mods[/b]
+[list]
+[*]Live Adaptive Layout: 73 of 85 menu layouts laid out as the game runs, a mod's included
+[*]A mod's copy of a file KMRP changes keeps both sets of changes
+[*]Fixed: shop item list running off the screen
+[*]Galaxy map planets where the game has them; a mod's destinations kept
+[*]Layout for KOTOR Patch Manager's 32-slot party roster
+[*]Marked Empty Containers (ShaeMyName)
+[/list]
+
+[b]Graphics, movies and Alt-Tab[/b]
+[list]
+[*]Every frame drawn offscreen: no menu flashing on NVIDIA's layered present mode; Auto HDR and RTX HDR keep working; no NVIDIA setting changed
+[*]K1 Modern Driver Compatibility 2.0.1 as a KOTOR Patch Manager patch, under Proton too
+[*]Fixed: black screen at non-default brightness with anti-aliasing on
+[*]Fixed: stall opening screens with KMRP's art under K1 Modern Driver Compatibility
+[*]16:9 movies on ultrawide screens; no screen reset after a movie
+[*]Fixed: keyboard and mouse lost after the startup movies
+[*]Alt-Tab in full screen returns without rebuilding the window
+[*]A saved resolution the display no longer has is replaced
+[*]Fixed: black 3D models on class selection and the main menu
+[/list]
+
+[b]Installer[/b]
+[list]
+[*]57 MiB instead of 140
+[*]Every resolution prepared during install; starts and resolution changes in about 1.5 seconds
+[*]Upgrade keeps your settings
+[*]Apply New Settings
+[*]KMRP's files in one KMRP folder
+[*]Windows compatibility mode on swkotor.exe turned off
+[*]Checks before starting, Repair when needed, nothing left half-installed
+[*]Fixed: Restore Original with the game running; Restore Original leaving KOTOR Patch Manager's runtime behind
+[/list]
+
+[b]Linux and macOS[/b]
+[list]
+[*]Native Linux installer (AppImage)
+[*]macOS updated to 1.6, Mac App Store game supported
+[*]macOS: FTD's latest Widescreen Patch and Stray Bug Fixes, plus K1 Shader Fixes, MP3 Playback Fix and Anti-Crash Prophylactics
+[/list]
