@@ -464,7 +464,32 @@ on restart".
 | No font in Override | The row is not there; a saved 3 is read as HD Font and left in the file, for when the fonts come back |
 | Default | HD Font, as before |
 | What it shows | Each name `Override` has as a `.tga` with its `.txi` and no `.tpc`: fitted to its drawn size when larger (below), else copied as it is. A name with a `.tpc` there, or only part of a pair, is left out of KMRP's fonts folder, so the game reads it from `Override`. KMRP's HD Font for the names `Override` lacks |
-| Original Font, HD Font | KMRP's own for all 18 names, `Override`'s or not: KMRP's fonts folder is searched before `Override`. Until 2026-11-08 every font `Override` had was left to it whatever the choice. A `.tpc` in `Override` still wins, as the game prefers that format wherever it is |
+| Original Font, HD Font | KMRP's own for all 18 names, `Override`'s or not: KMRP's fonts folder is searched before `Override`. Until 2026-11-08 every font `Override` had was left to it whatever the choice. Where `Override` has the name as a `.tpc` at the start, KMRP's font is linked as a `.tpc` too (since 2026-12-08, issue 133; below) |
+
+**Correction, 2026-12-08: "A `.tpc` in `Override` still wins".** Until that day the row above
+ended with those words, written as if the `.tpc` won the whole font. It won only the picture:
+the game prefers a `.tpc` to a `.tga` wherever each is, but takes the loose `.txi` from the
+folder searched first, KMRP's. So the translation's atlas was drawn with KMRP's letter
+places, and every screen showed garbage. Seen with the Czech translation (issue 133), which
+puts 14 of the 18 names in `Override` as `.tpc` files: in HD Font the main menu and the
+conversations were unreadable. Moving the 14 aside made HD Font draw all the Czech
+correctly. Now `ListOverrideFonts` records which names `Override` has as a `.tpc`
+(`overrideTpcAtStart`). For those names, `CachedFontTpc` makes KMRP's atlas into a `.tpc` in
+the cache, beside the `.tga` it is made from (`K1FontTpc.h`): uncompressed RGBA, one mip,
+rows bottom up, the TXI appended as a TPC carries its own. It is linked under the name, with
+the `.txi`. The game then finds KMRP's `.tpc` first and draws it with KMRP's letter places.
+Seen on 2026-12-08 in a scratch copy of the GOG game with the Czech translation, at
+3440x1440:
+- HD Font draws the Czech menu and Crattis's first line correctly, pixel for pixel as with
+  the 14 `.tpc` files moved out of `Override`. The run's fonts folder
+  holds the 14 names as `.tpc` and the other 4 as `.tga`.
+- Original Font, which has no Windows-1250 letters of its own and so leaves the game's
+  fonts, shows the translation's fonts as before.
+- Modded Font shows the translation's fonts as before.
+
+`Test-FontTpc` (quick group) checks the conversion against four HD atlases with their
+Windows-1250 TXIs and a coloured one, stored both ways up. Not seen in play: a change of
+text size while such a `.tpc` is in use, which makes the font again by the same code.
 
 The game lists a folder once, when it is given one (`RegisterFolder`), so the names in
 KMRP's fonts folder are fixed then (`fontListed`): a change of style later only changes

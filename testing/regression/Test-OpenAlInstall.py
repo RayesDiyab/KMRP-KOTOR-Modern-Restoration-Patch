@@ -31,7 +31,9 @@ def both_routes():
     calls = [m.start() for m in re.finditer(r'WriteOwnedUnlessTheirs\(folder, KmrpFolder\.OpenAl(License)?,', text)]
     assert len(calls) == 2, f'expected the two OpenAL writes once each, found {len(calls)}'
     start = text.index('InstallJournal records = new InstallJournal(targetPath, width, height);')
-    engine = text.index('                if (engine)\n', start)   # read_text gives \n line ends
+    # The `if (engine)` that opens InstallEngine's block: since 2026-12-08 (issue 129) a
+    # one-line `if (engine)` for K1DC's run files comes first in the try block.
+    engine = text.index('                if (engine)\n                {\n', start)   # read_text gives \n line ends
     deliver = text.index('kpatchFolder = DeliverKpatches(', start)
     for at in calls:
         assert start < at < engine < deliver, 'an OpenAL write is not in Install before `if (engine)`'

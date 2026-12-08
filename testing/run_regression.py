@@ -138,6 +138,7 @@ TESTS = {
     "Test-FontInfo": ("quick", py("Test-FontInfo"), [], ""),
     "Test-CodePage": ("quick", py("Test-CodePage"), [], ""),
     "Test-AtlasAtSize": ("quick", py("Test-AtlasAtSize"), [], ""),
+    "Test-FontTpc": ("quick", py("Test-FontTpc"), [], ""),
     "Test-PadCarry": ("quick", py("Test-PadCarry"), [], ""),
     "Test-ActionSlotEvent": ("quick", py("Test-ActionSlotEvent"), [], ""),
     "Test-GameArtFailure": ("quick", py("Test-GameArtFailure"), [], ""),

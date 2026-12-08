@@ -100,6 +100,7 @@ Mac's own code needs the change.
 | 186 | Every controller glyph at 80% of its button or of one text line (the dialogue A 100%), HUD cues as they were (issue 131) | 0588f67 | Port |
 | 187 | Every HD Font and Original Font glyph on whole pixels: each atlas cell made again at its drawn size (`K1AtlasAtSize.h`, replaces item 155's packing) | 0588f67 | Port |
 | 188 | Bastila's blade yellow in her party selection picture, `po_pbastila3.tga` (issue 134) | 022bade | Shared: rebuild |
+| 189 | KMRP's font linked as a `.tpc` where the override has the name as one (`K1FontTpc.h`; issue 133) | uncommitted | Port |
 
 **Not fixed on Windows**, so nothing for the Mac yet (2026-12-07): issue 120 (mouse and pad;
 the README now points at Steam Input's layout, no code change), and the gameplay reports
@@ -949,6 +950,32 @@ as yellow light over what is behind it, the core at the green's brightness (`E15
 **What the Mac needs:** nothing but a rebuild. `macos/build.sh` reads the same
 `assets/override-3440x1440` folder. **How to check:** the party selection screen with
 Bastila's portrait focused shows her blade yellow.
+
+## 189. KMRP's font as a `.tpc` where the override has one (Windows 2026-12-08, issue 133)
+
+With HD Font, a font name the override held as a `.tpc` drew garbage on Windows. The game
+prefers a `.tpc` to a `.tga` wherever each is, so the override's picture won; the loose `.txi`
+came from KMRP's fonts folder, searched first, so KMRP's letter places won. Seen with the
+Czech translation, which ships 14 of the 18 names as `.tpc` files. Original Font in
+Windows-1252 links the same way. Windows now records at the start which names the override
+has as a `.tpc`. For those names it makes the cached atlas into a `.tpc` and links that under
+the name, with the `.txi`
+([`src/controller-native/K1FontTpc.h`](../src/controller-native/K1FontTpc.h), plain C++17, no
+Windows code: uncompressed RGBA, one mip, rows bottom up, the TXI appended). Seen in a scratch
+copy of the GOG game with the Czech translation: all three styles read correctly.
+
+**What the Mac needs:** in `macos/patches/kmrp-assets/fonts.cpp`:
+
+| Mac site | Was | Now |
+| --- | --- | --- |
+| `State` | `inView[18]` | also `bool tpcAtStart[18]`, set when the override list is first read: the name's override base exists with `.tpc` |
+| `LinkFonts`, KMRP's font (after `CachedFont`) | `Link(tga, name + ".tga")` | where `tpcAtStart[i]`: a `.tpc` beside the cached `.tga` (same path, `.tpc` extension), made once with `KmrpFontTpc::FromTga(tga, txi, tpc)` and written atomically; then `Link(tpc, name + ".tpc")` instead of the `.tga` link. The `.txi` link is unchanged |
+| `LinkFonts`, `fresh` and a name not in view | unlinks `.tga` and `.txi` | also unlinks `.tpc` |
+
+Modded Font is unchanged: a name with a `.tpc` in the override stays out of the view. **How to
+check:** `testing/regression/font_tpc_harness.cpp` (`Test-FontTpc.py`) built with clang must
+pass as on Windows. In play: a `.tpc` font in the override (any of the 18 names), HD Font
+chosen: the menus read correctly and show KMRP's letters, not pieces of the override's.
 
 ## Windows-only changes from 1.6.0 to 1.6.1 (nothing for the Mac)
 

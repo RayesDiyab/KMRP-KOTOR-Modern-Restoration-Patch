@@ -620,6 +620,32 @@ update check in any case.
 
 ### Fixed
 
+- **HD Font and Original Font no longer draw garbage over a translation's fonts (issue 133).**
+  The Czech translation puts 14 of the game's 18 font names in `Override` as `.tpc` files. The
+  game prefers a `.tpc` to a `.tga` wherever each is, so with HD Font its pictures won. But
+  the loose `.txi`, the letter places, came from KMRP's fonts folder, which is searched
+  first. Every menu and conversation then showed pieces of the wrong letters. Original Font
+  in Windows-1252 links its fonts the same way, so it would have done the same over any
+  `.tpc` font in `Override`. That follows from the code; it was not seen.
+  - **The fix.** Where `Override` has a font name as a `.tpc` at the start, the module now
+    links KMRP's font under that name as a `.tpc` too (`src/controller-native/K1FontTpc.h`,
+    `CachedFontTpc` in `K1RuntimeAssets.cpp`): the cached atlas, uncompressed RGBA, with its
+    TXI appended.
+  - **Seen on 2026-12-08** in a scratch copy of the GOG game with the Czech translation, at
+    3440x1440:
+    - HD Font draws the Czech main menu and Crattis's first line correctly, pixel for pixel
+      as HD Font draws them with the 14 `.tpc` files moved out of `Override`.
+    - Original Font, which leaves the game's own fonts in Windows-1250, shows the
+      translation's fonts as before.
+    - Modded Font, chosen by itself at the first start, shows the translation's fonts as
+      before.
+  - **Checks.** `Test-FontTpc` (quick group) checks the header, every texel, the appended
+    TXI, and glyphs read through the TXI's corners. Its own checks fail on a TPC with red and
+    blue swapped or its rows flipped.
+  - **Not seen in play:** a change of text size with such a `.tpc` in use, and the Mac. The
+    account is in [`docs/ingame-text-options.md`](docs/ingame-text-options.md), "Modded Font:
+    the fonts in Override", whose row "A `.tpc` in `Override` still wins" was wrong and is
+    corrected there.
 - **Bastila's blade is yellow in her party selection picture (issue 134).** Reported on Nexus
   Mods: the party selection preview showed her with a green double blade. The preview is not
   a model of her: the engine shows a fixed picture named after her portrait plus `3`

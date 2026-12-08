@@ -47,6 +47,7 @@
 #include "K1AssetPack.h"
 #include "K1CodePage.h"
 #include "K1AtlasAtSize.h"
+#include "K1FontTpc.h"
 #include "K1PartyRosterGui.h"
 #include "K1PartyRosterState.h"
 #include "K1ResourceFolder.h"
@@ -618,14 +619,21 @@ bool OverridePair(unsigned i)
     return !base.empty() && Exists(base + L".tga") && Exists(base + L".txi") && !Exists(base + L".tpc");
 }
 
-// Override as the game lists it, once, at the start: the font names it has (2026-11-08).
+// Override as the game lists it, once, at the start: the font names it has (2026-11-08), and
+// those it has as a .tpc (2026-12-08), which KMRP's own font must meet as a .tpc to be seen
+// (K1FontTpc.h).
 bool overrideAtStart[18] = {};
+bool overrideTpcAtStart[18] = {};
 bool overrideFontsListed = false;
 void ListOverrideFonts()
 {
     if (overrideFontsListed) return;
     overrideFontsListed = true;
-    for (unsigned i = 0; i < 18; ++i) overrideAtStart[i] = OverrideFont(fontNames[i]);
+    for (unsigned i = 0; i < 18; ++i) {
+        overrideAtStart[i] = OverrideFont(fontNames[i]);
+        const std::wstring base = OverrideFontBase(fontNames[i]);
+        overrideTpcAtStart[i] = !base.empty() && Exists(base + L".tpc");
+    }
 }
 
 // `fontheight` out of a .txi's text, or 0.
@@ -898,6 +906,24 @@ bool CachedFont(const char* atlasPrefix, const char* txiPrefix, unsigned i, floa
     return true;
 }
 
+// A cached font (CachedFont's pair) as a .tpc beside it, made the first time: for a name
+// Override has as a .tpc, which would otherwise win the picture from the .tga while the
+// .txi won the letter places (K1FontTpc.h, issue 133). Called under the build lock.
+bool CachedFontTpc(const std::wstring& txiPath, const std::wstring& tgaPath, std::wstring& tpcPath)
+{
+    if (tgaPath.size() < 4) return false;
+    tpcPath = tgaPath.substr(0, tgaPath.size() - 4) + L".tpc";
+    if (GetFileAttributesW(tpcPath.c_str()) != INVALID_FILE_ATTRIBUTES) return true;
+    std::vector<unsigned char> tga, txi, tpc;
+    if (!Read(tgaPath, tga) || !Read(txiPath, txi) || !KmrpFontTpc::FromTga(tga, txi, tpc)) return false;
+    const std::wstring work = tpcPath + L".tmp" + Pid();
+    if (!WriteNew(work, tpc) || !MoveFileExW(work.c_str(), tpcPath.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+        DeleteFileW(work.c_str());
+        return false;
+    }
+    return true;
+}
+
 // The metrics the blend helper measures captions with: dialogfont16x16 in HD Original at
 // the default text size for a screen `height` lines high, the TXI the build gives the
 // helper (build_native_assets.shared_font_txi), made as CachedFont made that font until
@@ -1009,7 +1035,9 @@ bool fontListed[18] = {};
 // wherever it is, or a part of a pair) is left out of the folder, as all of Override's were
 // until that day, so the game reads it from Override; KMRP's HD Font stands in for the names
 // Override lacks. Original Font and HD Font show KMRP's own for every name, Override's or
-// not (a .tpc in Override still wins by its format). Until 2026-11-08 every font Override had
+// not: as a .tpc where Override has a .tpc of the name (since 2026-12-08, issue 133; until
+// then the .tpc won the picture by its format while KMRP's .txi won the letter places, and a
+// translation's fonts drew garbage), else as a .tga. Until 2026-11-08 every font Override had
 // was left out, whatever the choice.
 //
 // The fonts are read with the TXI for the game's code page (StyleTxiPrefix; issue 122,
@@ -1049,10 +1077,8 @@ bool ApplyTextPreferences()
         overrideFontHeights[fontNames[i]] = target;
         const std::wstring name = fontsView + L"\\" + Wide(fontNames[i]);
         if (!fontListed[i]) {
-            if (!registered) {
-                DeleteFileW((name + L".tga").c_str());
-                DeleteFileW((name + L".txi").c_str());
-            }
+            if (!registered)
+                for (const auto* extension : {L".tga", L".tpc", L".txi"}) DeleteFileW((name + extension).c_str());
             continue;
         }
         std::wstring txi, tga;
@@ -1078,11 +1104,17 @@ bool ApplyTextPreferences()
             continue;
         }
         if (!txiPrefix) continue;   // listed for Override's font, no longer chosen: as it was
+        // Where Override has the name as a .tpc, which the game prefers to a .tga wherever
+        // each is, KMRP's font is shown as a .tpc too, or the translation's atlas would be
+        // drawn with KMRP's letter places (K1FontTpc.h; issue 133, 2026-12-08).
+        std::wstring tpc;
         {
             Locked lock;
             if (!CachedFont(atlasPrefix, txiPrefix, i, sized, drawn, txi, tga)) return false;
+            if (overrideTpcAtStart[i] && !CachedFontTpc(txi, tga, tpc)) return false;
         }
-        if (!Link(tga, name + L".tga") || !Link(txi, name + L".txi")) return false;
+        if (tpc.empty() ? !Link(tga, name + L".tga") : !Link(tpc, name + L".tpc")) return false;
+        if (!Link(txi, name + L".txi")) return false;
     }
     return true;
 }
