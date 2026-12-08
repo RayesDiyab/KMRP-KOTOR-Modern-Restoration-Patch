@@ -100,7 +100,7 @@ Mac's own code needs the change.
 | 186 | Every controller glyph at 80% of its button or of one text line (the dialogue A 100%), HUD cues as they were (issue 131) | 0588f67 | Port |
 | 187 | Every HD Font and Original Font glyph on whole pixels: each atlas cell made again at its drawn size (`K1AtlasAtSize.h`, replaces item 155's packing) | 0588f67 | Port |
 | 188 | Bastila's blade yellow in her party selection picture, `po_pbastila3.tga` (issue 134) | 022bade | Shared: rebuild |
-| 189 | KMRP's font linked as a `.tpc` where the override has the name as one (`K1FontTpc.h`; issue 133) | uncommitted | Port |
+| 189 | KMRP's font linked as a `.tpc` where the override has the name as one (`K1FontTpc.h`; issue 133) | 2abe697 | Port |
 
 **Not fixed on Windows**, so nothing for the Mac yet (2026-12-07): issue 120 (mouse and pad;
 the README now points at Steam Input's layout, no code change), and the gameplay reports
