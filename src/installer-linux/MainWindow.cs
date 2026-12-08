@@ -1067,6 +1067,14 @@ namespace Kmrp
         {
             if (running)
                 return;
+            // Each file hashed and read once for this refresh (FileReadMemo, handoff item 196),
+            // as MainForm.RefreshStatus does; forgotten when it ends.
+            using (FileReadMemo.Begin())
+                RefreshOnce();
+        }
+
+        private void RefreshOnce()
+        {
             string target = Executable();
             InstallPlatform.GameFolder = folder.Length > 0 ? folder : null;
             ExecutableState state = target.Length > 0 ? PatchOperations.Inspect(target) : ExecutableState.Missing;

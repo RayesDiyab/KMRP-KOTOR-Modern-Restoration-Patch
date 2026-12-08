@@ -56,8 +56,9 @@ inline int controlTextWidth(void* control, unsigned textAt, int& lineHeight) {
     const float spacing=font.spacing*100.0f;
     float width=0.0f;
     int glyphs=0;
-    for (int i=0;i<256;++i) {
-        if (!IsReadableK1(string+i,1) || string[i]=='\0') break;
+    const int readable=static_cast<int>(ReadableSpanK1(string,256));  // one query per region (handoff 192)
+    for (int i=0;i<readable;++i) {
+        if (string[i]=='\0') break;
         if (string[i]=='\n') continue;
         width+=font.Span(string[i])*texels;
         ++glyphs;

@@ -517,6 +517,27 @@ update check in any case.
 
 ### Changed
 
+- **Less work in the module, the installer, the art helpers and the build (the Mac's
+  optimization list, items 192 to 199).** Each item is written up, with what was measured and
+  what the list had wrong, in
+  [`docs/windows-handoff-2026-12-08.md`](docs/windows-handoff-2026-12-08.md).
+  - The caption ink and three other loops ask Windows whether memory is readable once a
+    region, not once a letter (`ReadableSpanK1`, `K1EngineMemory.h`).
+  - The HUD and controller preloads, and the swoop prompt out of a race, return before any
+    work when there is none.
+  - One installer refresh hashes `swkotor.exe` once instead of 7 to 9 times (`FileReadMemo`,
+    `InstallCore.cs`), on Windows and Linux: *measured* 127 ms to 28 ms. The memo lives for
+    one refresh only, so a change made outside the installer is still seen.
+  - `kmrp-abilityicons.c`, `kmrp-gameart.c` and the controller preload read the texture pack's
+    lists once and then only the textures they need (`macos/tools/kmrp-erf.h`), never the whole
+    111 MB pack, which on Windows is read inside the game's 32-bit process. The same files byte
+    for byte; *measured* 1.7 times faster.
+  - The build unpacks SDL and OpenAL Soft only when they changed and keeps the reference tool
+    and the blend table while their inputs are unchanged. A build with nothing changed takes
+    10 s. The resource tools no longer read a whole font atlas for its width or write the
+    glyph bank twice; all 2,888 resource files compared are the same bytes.
+  - **Not seen in the game:** the module's changes were checked by the quick test group only.
+
 - **Every controller glyph sized by one rule (issue 131).** A glyph is 80% as tall as the
   element it belongs to, 10% clear above and below, its width from its own proportions. The
   element is a button, or one line of text: a dialogue reply that wraps gets the same A as a
@@ -619,6 +640,17 @@ update check in any case.
   source.
 
 ### Fixed
+
+- **The build kept nothing of its module step again (since 2026-12-07).**
+  `tools/prepare_openal.ps1` rewrote OpenAL Soft's licence in `build/deps` on every build, the
+  same text with a new time, and the module step counts that folder by size and time. So every
+  build since issue 117's commit made the runtime, both modules and the art pack again. The
+  licence is now written only when its text changes, and `Test-BuildCache` finds the step kept
+  when nothing changed.
+- **A 2DA table could be written with bytes missing.** `kmrp-2da.h` skipped an append that
+  found no memory and still returned the table. Now it returns none, and `kmrp-gameart.c` and
+  the run-time merge already answer that (the merge uses the mod's table as it is). Follows
+  from the code; no such failure was seen.
 
 - **HD Font and Original Font no longer draw garbage over a translation's fonts (issue 133).**
   The Czech translation puts 14 of the game's 18 font names in `Override` as `.tpc` files. The

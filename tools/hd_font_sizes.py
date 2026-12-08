@@ -109,8 +109,11 @@ def shared_font_txi(name, height):
     text = hd_original(name, '.txi').read_text()
     own = f32(fontheight(text))
     factor = target / own
-    atlas = hd_original(name, '.tga').read_bytes()
-    width = atlas[12] | atlas[13] << 8
+    # Its width from the TGA header alone: the atlas is 16 MB (64 MB for dialogfont32x32),
+    # and only bytes 12 and 13 are wanted (handoff item 195, 2026-12-08).
+    with hd_original(name, '.tga').open('rb') as atlas:
+        header = atlas.read(18)
+    width = header[12] | header[13] << 8
     fitted = int(f32(width * f32(target / own)) + 0.5)
     keys = {'fontheight', 'baselineheight', 'texturewidth', 'spacingR', 'spacingB'}
     out = []

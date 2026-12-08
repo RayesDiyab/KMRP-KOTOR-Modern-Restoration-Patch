@@ -17,13 +17,23 @@ if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $expected) {
     Remove-Item -LiteralPath $archive -Force
     throw 'OpenAL Soft archive hash mismatch; refusing this dependency (the download was deleted).'
 }
-Expand-Archive -LiteralPath $archive -DestinationPath $deps -Force
+# Extracted again only when the archive or anything extracted from it changed
+# (tools/dependency_stamp.ps1, handoff item 199).
+. (Join-Path $PSScriptRoot 'dependency_stamp.ps1')
 $package = Join-Path $deps 'openal-soft-1.25.2-bin'
+$made = @((Join-Path $deps 'kmrp-openal.dll'), (Join-Path $deps 'kmrp-openal-LICENSE.txt'))
+$stamp = Join-Path $deps 'openal-soft-1.25.2-bin.state.sha256'
+if (Test-DependencyCurrent $stamp (Get-DependencyState $expected @($package) $made)) {
+    Write-Host 'Verified OpenAL Soft 1.25.2 x86 (unchanged since it was extracted).'
+    return
+}
+Remove-Item -LiteralPath $stamp -Force -ErrorAction SilentlyContinue
+Expand-Archive -LiteralPath $archive -DestinationPath $deps -Force
 $dll = Join-Path $package 'bin/Win32/soft_oal.dll'
 $bytes = [IO.File]::ReadAllBytes($dll)
 $pe = [BitConverter]::ToInt32($bytes, 0x3c)
 if ([BitConverter]::ToUInt16($bytes, $pe + 4) -ne 0x14c) { throw 'OpenAL Soft must be x86.' }
-Copy-Item -LiteralPath $dll -Destination (Join-Path $deps 'kmrp-openal.dll')
+Copy-Item -LiteralPath $dll -Destination $made[0]
 # The DLL holds a modified PFFFT whose licence must travel with binaries, so the
 # installed licence file is OpenAL Soft's COPYING followed by LICENSE-pffft, under a
 # header that says what it covers and where its source is (IN-1).
@@ -40,5 +50,12 @@ The library contains a modified PFFFT, whose BSD-style licence follows the LGPL.
 '@
 $licence = $header + (Get-Content -Raw -LiteralPath (Join-Path $package 'COPYING')) + "`r`n`r`n" +
     (Get-Content -Raw -LiteralPath (Join-Path $package 'LICENSE-pffft'))
-[IO.File]::WriteAllText((Join-Path $deps 'kmrp-openal-LICENSE.txt'), $licence)
+# Written only when its text changed: rewritten on every build, its new time changed the
+# fingerprint of build\deps, which build_kmrp.ps1's module and art pack steps count by
+# size and time, so neither step could be kept from 2026-12-07 to 2026-12-08 (handoff item 199).
+if (-not (Test-Path -LiteralPath $made[1] -PathType Leaf) -or
+    [IO.File]::ReadAllText($made[1]) -cne $licence) {
+    [IO.File]::WriteAllText($made[1], $licence)
+}
+Set-Content -LiteralPath $stamp -Value (Get-DependencyState $expected @($package) $made) -Encoding ascii
 Write-Host 'Verified OpenAL Soft 1.25.2 x86.'

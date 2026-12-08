@@ -61,6 +61,7 @@ static const char *TUTORIAL_ICONS[][2] = {
 #define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 
 #include "kmrp-file.h"
+#include "kmrp-erf.h"
 #include "kmrp-image.h"
 typedef struct { char name[32]; Buffer file; } Output;
 
@@ -250,26 +251,24 @@ unsigned char *KmrpReadPreloadTexture(const char *game, const char *assets, cons
                                   : preload_tpc(data, (size_t)length, width, height)) : NULL;
         free(data); return rgba; /* Never silently replace a mod's unsupported texture. */
     }
+    /* The key list in one read, not a seek and a read per key (handoff item 197; kmrp-erf.h). */
     snprintf(path, sizeof path, "%s/TexturePacks/swpc_tex_gui.erf", game);
-    FILE *f = kmrp_fopen(path, "rb");
-    if (!f) return NULL;
-    uint8_t head[160], key[24], resource[8];
+    KmrpErf erf;
+    if (kmrp_erf_open(&erf, path) != KMRP_ERF_READ) return NULL;
     uint8_t *rgba = NULL;
-    if (fread(head, 1, sizeof head, f) != sizeof head) { fclose(f); return NULL; }
-    const uint32_t count = u32(head + 16), keys = u32(head + 24), resources = u32(head + 28);
-    for (uint32_t i = 0; i < count && i < 100000; ++i) {
-        if (fseek(f, (long)keys + (long)i * 24, SEEK_SET) || fread(key, 1, 24, f) != 24) break;
+    for (uint32_t i = 0; i < erf.key_count && i < 100000; ++i) {
+        const uint8_t *key = erf.keys + (size_t)i * KMRP_ERF_KEY;
         char ref[17] = {0}; memcpy(ref, key, 16);
         if (u16(key + 20) != TYPE_TPC || strcasecmp(ref, name)) continue;
         const uint32_t id = u32(key + 16);
-        if (id >= count || fseek(f, (long)resources + (long)id * 8, SEEK_SET) || fread(resource, 1, 8, f) != 8) break;
+        if (id >= erf.resource_count) break;
+        const uint8_t *resource = erf.resources + (size_t)id * KMRP_ERF_RESOURCE;
         const uint32_t length = u32(resource + 4);
-        uint8_t *data = length && length <= (64u << 20) ? malloc(length) : NULL;
-        if (data && !fseek(f, (long)u32(resource), SEEK_SET) && fread(data, 1, length, f) == length)
-            rgba = preload_tpc(data, length, width, height);
+        uint8_t *data = length && length <= (64u << 20) ? kmrp_erf_read(&erf, u32(resource), length) : NULL;
+        if (data) rgba = preload_tpc(data, length, width, height);
         free(data); break;
     }
-    fclose(f); return rgba;
+    kmrp_erf_close(&erf); return rgba;
 }
 
 static uint8_t *flip_rows(const uint8_t *pixels, int width, int height) {
@@ -308,29 +307,32 @@ static Buffer tga(const uint8_t *bottom_up, int width, int height) {
     return b;
 }
 
-/* The first TPC entry of `resref` in the ERF, as the build's exporters took it. */
-static int find_tpc(const Buffer *erf, const char *resref, const uint8_t **data, size_t *size) {
-    uint32_t entries = u32(erf->data + 16), keys = u32(erf->data + 24), resources = u32(erf->data + 28);
-    for (uint32_t i = 0; i < entries; i++) {
-        size_t key = keys + (size_t)i * ERF_KEY_SIZE, res = resources + (size_t)i * ERF_RESOURCE_SIZE;
-        if (key + ERF_KEY_SIZE > erf->size || res + ERF_RESOURCE_SIZE > erf->size) return 0;
-        if (u16(erf->data + key + 20) != TYPE_TPC) continue;
+/* The first TPC entry of `resref` in the ERF, as the build's exporters took it, read on its
+ * own (kmrp-erf.h). 1 found, with *data to free; 0 missing; -1 not read. */
+static int find_tpc(KmrpErf *erf, const char *resref, uint8_t **data, size_t *size) {
+    for (uint32_t i = 0; i < erf->count; i++) {
+        const uint8_t *key = erf->keys + (size_t)i * ERF_KEY_SIZE, *res = erf->resources + (size_t)i * ERF_RESOURCE_SIZE;
+        if (u16(key + 20) != TYPE_TPC) continue;
         char name[17] = { 0 };
-        memcpy(name, erf->data + key, 16);
+        memcpy(name, key, 16);
         if (strcasecmp(name, resref) != 0) continue;
-        uint32_t offset = u32(erf->data + res), length = u32(erf->data + res + 4);
+        uint32_t offset = u32(res), length = u32(res + 4);
         if ((uint64_t)offset + length > erf->size) return 0;
-        *data = erf->data + offset; *size = length;
+        if (!(*data = kmrp_erf_read(erf, offset, length))) return -1;
+        *size = length;
         return 1;
     }
     return 0;
 }
 
-static int add_texture(const Buffer *erf, const char *resref, const char *out_name, int size, int nearest_on_multiples) {
-    const uint8_t *tpc; size_t tpc_size;
-    if (!find_tpc(erf, resref, &tpc, &tpc_size)) return fail("a texture is missing from the texture pack");
+static int add_texture(KmrpErf *erf, const char *resref, const char *out_name, int size, int nearest_on_multiples) {
+    uint8_t *tpc; size_t tpc_size;
+    const int found = find_tpc(erf, resref, &tpc, &tpc_size);
+    if (found < 0) return fail("the texture pack could not be read");
+    if (!found) return fail("a texture is missing from the texture pack");
     int w, h;
     uint8_t *bottom_up = decode_tpc(tpc, tpc_size, &w, &h);
+    free(tpc);
     if (!bottom_up) return fail("a texture in the pack is in an unexpected format");
     uint8_t *top_down = flip_rows(bottom_up, w, h);
     uint8_t *scaled = nearest_on_multiples && w == h && size % w == 0
@@ -446,8 +448,6 @@ static int add_tutorial_table(const char *key_path) {
 #ifdef KMRP_EMBEDDED
 /* Windows standalone module: called once per resolution, in the game process. */
 #define main gameart_main
-static Buffer embedded_pack;
-#define erf embedded_pack
 #endif
 int main(int argc, char **argv) {
 #ifndef KMRP_EMBEDDED
@@ -462,18 +462,19 @@ int main(int argc, char **argv) {
     derivations_length = 0;
     int height = atoi(argv[3]);
     if (height < 480) { fprintf(stderr, "kmrp-gameart: bad height\n"); return 2; }
-#ifdef KMRP_EMBEDDED
-    erf = read_file(argv[1]);
-#else
-    Buffer erf = read_file(argv[1]);
-#endif
-    if (!erf.data || erf.size < 32 || memcmp(erf.data, "ERF ", 4) != 0) { fail("the texture pack could not be read"); return 1; }
+    /* The key and resource lists, then each texture alone: never the whole 111 MB pack
+     * (handoff item 197, 2026-12-08; kmrp-erf.h). */
+    KmrpErf erf;
+    if (kmrp_erf_open(&erf, argv[1]) != KMRP_ERF_READ) { fail("the texture pack could not be read"); return 1; }
 
     int frame_size = scaled_size(FRAME_BASE, height), icon_size = scaled_size(TUTORIAL_ICON_BASE, height);
-    for (size_t i = 0; i < COUNT(FRAMES); i++)
-        if (!add_texture(&erf, FRAMES[i], FRAMES[i], frame_size, 0)) return 1;
-    for (size_t i = 0; i < COUNT(TUTORIAL_ICONS); i++)
-        if (!add_texture(&erf, TUTORIAL_ICONS[i][0], TUTORIAL_ICONS[i][1], icon_size, 1)) return 1;
+    int made = 1;
+    for (size_t i = 0; made && i < COUNT(FRAMES); i++)
+        made = add_texture(&erf, FRAMES[i], FRAMES[i], frame_size, 0);
+    for (size_t i = 0; made && i < COUNT(TUTORIAL_ICONS); i++)
+        made = add_texture(&erf, TUTORIAL_ICONS[i][0], TUTORIAL_ICONS[i][1], icon_size, 1);
+    kmrp_erf_close(&erf);
+    if (!made) return 1;
     if (!add_tutorial_table(argv[2])) return 1;
 
     kmrp_mkdir(argv[4]);
@@ -500,16 +501,12 @@ int main(int argc, char **argv) {
 }
 
 #ifdef KMRP_EMBEDDED
-#undef erf
 int KmrpGameArt(const char *erf, const char *key, unsigned height, const char *outdir) {
     char text[16];
     snprintf(text, sizeof text, "%u", height);
     char *args[] = { "kmrp-gameart", (char *)erf, (char *)key, text, (char *)outdir };
     for (size_t i = 0; i < output_count; i++) free(outputs[i].file.data);
     output_count = 0;
-    int result = gameart_main(5, args);
-    /* The command-line tool exits after one run; here the pack is 100 MB per call. */
-    free(embedded_pack.data); embedded_pack.data = NULL; embedded_pack.size = 0;
-    return result;
+    return gameart_main(5, args);
 }
 #endif

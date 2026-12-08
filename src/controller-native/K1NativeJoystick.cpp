@@ -8491,16 +8491,24 @@ void UpdateSwoopPromptK1()
     static void* original = nullptr;
     static void* glyphs[4]{};
     static unsigned long retryAfter[4]{};
+    // Whether the material may hold a pad glyph rather than the race's own picture. Out of a
+    // race with nothing swapped there is nothing to do, so the model walk below is skipped
+    // (handoff item 193, 2026-12-08). Not `!original`, as first proposed: `original` is kept
+    // after the first race and never cleared, so that guard would never return again. While
+    // `swapped` is set the walk still runs out of a race, so the race's picture is put back.
+    static bool swapped = false;
+    if (!swapped && InputClassK1() != K1_CLASS_MINIGAME) return;
     void* const material = SwoopPromptMaterialK1();
-    if (!material) return;
+    if (!material) { swapped = false; return; }
     void* const current = *static_cast<void**>(material);
     bool known = current != nullptr && current == original;
     for (void* glyph : glyphs) known |= glyph != nullptr && current == glyph;
     if (!known) {
         const char* const name = SwoopTextureNameK1(current);
-        if (!name || _strnicmp(name, "abutton", 8) != 0) return;
+        if (!name || _strnicmp(name, "abutton", 8) != 0) { swapped = false; return; }
         EngineFn<AssignTextureRefFn>(K1_ASSIGN_TEXTURE_REF)(&original, current);
     }
+    swapped = current != original;
     const bool usePad = InputClassK1() == K1_CLASS_MINIGAME &&
                         g_stick.padPresent && IsControllerInputActiveK1();
     const int family = g_stick.glyphFamily >= 0 && g_stick.glyphFamily < 4 ? g_stick.glyphFamily : 0;
@@ -8534,6 +8542,7 @@ void UpdateSwoopPromptK1()
     }
     if (wanted && wanted != current) {
         EngineFn<AssignTextureRefFn>(K1_ASSIGN_TEXTURE_REF)(material, wanted);
+        swapped = wanted != original;
     }
 }
 } // namespace

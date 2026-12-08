@@ -82,3 +82,33 @@ inline bool IsReadableK1(const void* p, std::size_t size)
     }
     return true;
 }
+
+// How many bytes from p, up to cap, are committed and readable right now, by the same
+// test as IsReadableK1: one VirtualQuery per memory region, not one per byte. For a loop
+// over a string's letters that used to ask IsReadableK1(chars + i, 1) for each letter
+// (handoff item 192, 2026-12-08; VirtualQuery costs more under Proton): ask once, then
+// read up to the answer.
+inline std::size_t ReadableSpanK1(const void* p, std::size_t cap)
+{
+    if (!LooksLikePointerK1(p) || cap == 0) {
+        return 0;
+    }
+    const std::uintptr_t room = UINTPTR_MAX - reinterpret_cast<std::uintptr_t>(p);
+    if (cap > room) {
+        cap = room;
+    }
+    constexpr DWORD readable = PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY |
+        PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY;
+    const std::uint8_t* const start = static_cast<const std::uint8_t*>(p);
+    const std::uint8_t* const end = start + cap;
+    const std::uint8_t* at = start;
+    while (at < end) {
+        MEMORY_BASIC_INFORMATION info{};
+        if (!VirtualQuery(at, &info, sizeof(info)) || info.State != MEM_COMMIT ||
+            !(info.Protect & readable) || (info.Protect & (PAGE_GUARD | PAGE_NOACCESS))) {
+            break;
+        }
+        at = static_cast<const std::uint8_t*>(info.BaseAddress) + info.RegionSize;
+    }
+    return at >= end ? cap : static_cast<std::size_t>(at - start);
+}

@@ -163,9 +163,19 @@ void KmrpControllerGuiMovieK1() {
 void KmrpControllerGuiPreloadFrameK1() {
     KmrpControllerGuiMovieK1(); // also covers skipped/disabled startup movies
     if (KmrpGuiModelsPendingK1()) return; // preview rendering outranks optional GUI texture uploads
+    // Nothing decoded and waiting: no need to ask for the GL context (handoff item 193).
+    {
+        std::lock_guard<std::mutex> lock(stateLock);
+        if (readyTextures.empty()) return;
+    }
     using CurrentContext = void* (WINAPI*)();
-    HMODULE gl = GetModuleHandleW(L"opengl32.dll");
-    auto context = gl ? reinterpret_cast<CurrentContext>(GetProcAddress(gl, "wglGetCurrentContext")) : nullptr;
+    // opengl32.dll is never unloaded once the game has it, so its address is looked up once;
+    // until the game has loaded it, it is asked again.
+    static CurrentContext context = nullptr;
+    if (!context) {
+        HMODULE gl = GetModuleHandleW(L"opengl32.dll");
+        context = gl ? reinterpret_cast<CurrentContext>(GetProcAddress(gl, "wglGetCurrentContext")) : nullptr;
+    }
     if (!context || !context()) return;
     for (int i = 0; i < 2; ++i) {
         std::string name;

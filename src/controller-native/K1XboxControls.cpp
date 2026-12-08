@@ -2871,7 +2871,9 @@ std::uint32_t K1CaptionSignature(void* button)
     const char* const chars = *reinterpret_cast<const char**>(
         static_cast<char*>(button) + K1_BUTTON_TEXT_OFFSET + K1_TEXT_CHARS_OFFSET);
     if (IsReadableK1(chars, 1)) {
-        for (int i = 0; i < 96 && IsReadableK1(chars + i, 1) && chars[i] != '\0'; ++i) {
+        // Every frame for every badge: one VirtualQuery per region, not per letter (handoff 192).
+        const int readable = static_cast<int>(ReadableSpanK1(chars, 96));
+        for (int i = 0; i < readable && chars[i] != '\0'; ++i) {
             hash = (hash ^ static_cast<unsigned char>(chars[i])) * 16777619u;
         }
     }

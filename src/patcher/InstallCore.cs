@@ -223,6 +223,88 @@ namespace Kmrp
         }
     }
 
+    // What files hashed and read during one look at a game folder, so the look reads each
+    // file once (handoff item 196, 2026-12-08). One refresh of the installer's window
+    // (MainForm.RefreshStatus; MainWindow.Refresh on Linux) asks Inspect, CanRestore,
+    // CompareInstalled, NeedsRepair twice, Identify and TryReadInstalledResolution twice,
+    // which hashed swkotor.exe seven to nine times and the runtime files twice: measured
+    // 127 ms a refresh on the UI thread, against the KPM test game. Kept only inside a
+    // `using (FileReadMemo.Begin())` and dropped at its end, never between refreshes: a
+    // refresh on Activated is there to see what changed outside (Steam putting binkw32.dll
+    // back). A file is known by its full path, length and write time, so a file written
+    // inside the scope is read again. One thread's alone ([ThreadStatic]).
+    internal sealed class FileReadMemo : IDisposable
+    {
+        [ThreadStatic] private static Dictionary<string, string> hashes;
+        [ThreadStatic] private static Dictionary<string, bool> supported;
+        [ThreadStatic] private static int depth;
+
+        private FileReadMemo() { }
+
+        internal static FileReadMemo Begin()
+        {
+            if (depth++ == 0)
+            {
+                hashes = new Dictionary<string, string>(StringComparer.Ordinal);
+                supported = new Dictionary<string, bool>(StringComparer.Ordinal);
+            }
+            return new FileReadMemo();
+        }
+
+        public void Dispose()
+        {
+            if (depth > 0 && --depth == 0)
+            {
+                hashes = null;
+                supported = null;
+            }
+        }
+
+        // The file's key while a memo is open; null when none is, or the file cannot be
+        // seen (the caller then reads it as before and fails as before).
+        internal static string KeyFor(string path)
+        {
+            if (hashes == null || String.IsNullOrEmpty(path))
+                return null;
+            try
+            {
+                FileInfo info = new FileInfo(path);
+                if (!info.Exists)
+                    return null;
+                return info.FullName + "|" + info.Length.ToString(CultureInfo.InvariantCulture) + "|" +
+                    info.LastWriteTimeUtc.Ticks.ToString(CultureInfo.InvariantCulture);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        internal static bool TryGetHash(string key, out string hash)
+        {
+            hash = null;
+            return hashes != null && hashes.TryGetValue(key, out hash);
+        }
+
+        internal static void RememberHash(string key, string hash)
+        {
+            if (hashes != null)
+                hashes[key] = hash;
+        }
+
+        internal static bool TryGetSupported(string key, out bool value)
+        {
+            value = false;
+            return supported != null && supported.TryGetValue(key, out value);
+        }
+
+        internal static void RememberSupported(string key, bool value)
+        {
+            if (supported != null)
+                supported[key] = value;
+        }
+    }
+
     // Legacy executable identities are retained for validation and restoration.
     internal static class GoldPatch
     {
@@ -242,9 +324,16 @@ namespace Kmrp
         {
             try
             {
+                string key = FileReadMemo.KeyFor(path);
+                bool known;
+                if (key != null && FileReadMemo.TryGetSupported(key, out known))
+                    return known;
                 byte[] normalized;
-                return File.Exists(path) &&
+                bool supported = File.Exists(path) &&
                     PeCompatibility.TryNormalizeSupportedSource(File.ReadAllBytes(path), out normalized);
+                if (key != null)
+                    FileReadMemo.RememberSupported(key, supported);
+                return supported;
             }
             catch
             {
@@ -254,9 +343,17 @@ namespace Kmrp
 
         internal static string HashFile(string path)
         {
+            string key = FileReadMemo.KeyFor(path);
+            string known;
+            if (key != null && FileReadMemo.TryGetHash(key, out known))
+                return known;
+            string hash;
             using (FileStream stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
             using (SHA256 sha = SHA256.Create())
-                return ToHex(sha.ComputeHash(stream));
+                hash = ToHex(sha.ComputeHash(stream));
+            if (key != null)
+                FileReadMemo.RememberHash(key, hash);
+            return hash;
         }
 
         internal static string HashBytes(byte[] data)

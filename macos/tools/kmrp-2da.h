@@ -67,7 +67,11 @@ typedef struct {
     char **headers, **labels, **cells;   /* cells: rows x columns, row by row */
 } Kmrp2da;
 
-typedef struct { uint8_t *data; size_t size; } Kmrp2daBytes;
+/* A table's bytes as they are written. capacity grows by doubling, not by every append, and
+ * failed marks an append that found no memory, so that a table missing bytes is never
+ * returned (until 2026-12-08 each append reallocated, and one that failed was skipped
+ * silently; handoff item 198). Callers read data and size alone. */
+typedef struct { uint8_t *data; size_t size, capacity; int failed; } Kmrp2daBytes;
 
 /* What a merge noted, one line each, and how many of each kind. */
 typedef struct { char *text; size_t length, capacity; int conflicts, lost, moved, applied; } Kmrp2daNotes;
@@ -243,12 +247,24 @@ KMRP_2DA_STATIC int kmrp_2da_parse(const uint8_t *data, size_t size, Kmrp2da *t)
 }
 
 KMRP_2DA_STATIC int kmrp_2da_put(Kmrp2daBytes *b, const void *p, size_t n) {
-    uint8_t *grown = (uint8_t *)realloc(b->data, b->size + n + 1);
-    if (!grown) return 0;
-    b->data = grown;
+    if (b->failed) return 0;
+    if (n + 1 > SIZE_MAX / 2 - b->size) { b->failed = 1; return 0; }
+    if (b->size + n + 1 > b->capacity) {
+        size_t capacity = b->capacity ? b->capacity : 256;
+        while (capacity < b->size + n + 1) capacity *= 2;
+        uint8_t *grown = (uint8_t *)realloc(b->data, capacity);
+        if (!grown) { b->failed = 1; return 0; }
+        b->data = grown;
+        b->capacity = capacity;
+    }
     memcpy(b->data + b->size, p, n);
     b->size += n;
     return 1;
+}
+/* The bytes written, or none when an append failed. */
+KMRP_2DA_STATIC Kmrp2daBytes kmrp_2da_done(Kmrp2daBytes b) {
+    if (b.failed) { free(b.data); b.data = NULL; b.size = 0; }
+    return b;
 }
 KMRP_2DA_STATIC void kmrp_2da_put_text(Kmrp2daBytes *b, const char *s) { kmrp_2da_put(b, s, strlen(s)); }
 KMRP_2DA_STATIC void kmrp_2da_put_u16(Kmrp2daBytes *b, unsigned v) { uint8_t x[2] = { (uint8_t)(v & 0xff), (uint8_t)((v >> 8) & 0xff) }; kmrp_2da_put(b, x, 2); }
@@ -261,7 +277,7 @@ KMRP_2DA_STATIC void kmrp_2da_put_u32(Kmrp2daBytes *b, uint32_t v) {
  * distinct value stored once, in the order first used. Empty when the data would not fit
  * the format's 16-bit offsets. */
 KMRP_2DA_STATIC Kmrp2daBytes kmrp_2da_write_binary(const Kmrp2da *t) {
-    Kmrp2daBytes b = { NULL, 0 };
+    Kmrp2daBytes b = { NULL, 0, 0, 0 };
     kmrp_2da_put_text(&b, "2DA V2.b\n");
     for (int c = 0; c < t->columns; c++) { kmrp_2da_put_text(&b, t->headers[c]); kmrp_2da_put_text(&b, "\t"); }
     kmrp_2da_put(&b, "", 1);
@@ -287,7 +303,7 @@ KMRP_2DA_STATIC Kmrp2daBytes kmrp_2da_write_binary(const Kmrp2da *t) {
         for (size_t v = 0; v < values; v++) kmrp_2da_put(&b, value[v], strlen(value[v]) + 1);
     }
     free((void *)value); free(value_offset);
-    return b;
+    return kmrp_2da_done(b);
 }
 
 KMRP_2DA_STATIC void kmrp_2da_put_cell(Kmrp2daBytes *b, const char *s) {
@@ -298,7 +314,7 @@ KMRP_2DA_STATIC void kmrp_2da_put_cell(Kmrp2daBytes *b, const char *s) {
 
 /* Text 2DA: tab-separated, its DEFAULT kept. Its spacing is not the mod's, its content is. */
 KMRP_2DA_STATIC Kmrp2daBytes kmrp_2da_write_text(const Kmrp2da *t) {
-    Kmrp2daBytes b = { NULL, 0 };
+    Kmrp2daBytes b = { NULL, 0, 0, 0 };
     kmrp_2da_put_text(&b, "2DA V2.0\r\n");
     if (t->default_value) { kmrp_2da_put_text(&b, "DEFAULT: "); kmrp_2da_put_cell(&b, t->default_value); }
     kmrp_2da_put_text(&b, "\r\n");
@@ -312,7 +328,7 @@ KMRP_2DA_STATIC Kmrp2daBytes kmrp_2da_write_text(const Kmrp2da *t) {
         }
         kmrp_2da_put_text(&b, "\r\n");
     }
-    return b;
+    return kmrp_2da_done(b);
 }
 
 /* The table in its own format. */
@@ -386,10 +402,12 @@ KMRP_2DA_STATIC Kmrp2daIdentity kmrp_2da_identity(const Kmrp2da *base) {
 KMRP_2DA_STATIC int kmrp_2da_find(const Kmrp2da *t, const Kmrp2daIdentity *id, const char *key, int number) {
     if (id->kind == KMRP_2DA_BY_NUMBER) return number < t->rows ? number : -1;
     if (!key || !*key) return -1;
-    if (id->kind == KMRP_2DA_BY_COLUMN && kmrp_2da_column(t, id->column) < 0) return -2;
+    /* The key column found once, not on every row (handoff item 198, 2026-12-08). */
+    int column = -1;
+    if (id->kind == KMRP_2DA_BY_COLUMN && (column = kmrp_2da_column(t, id->column)) < 0) return -2;
     int found = -1;
     for (int r = 0; r < t->rows; r++) {
-        const char *k = kmrp_2da_key(t, id, r);
+        const char *k = id->kind == KMRP_2DA_BY_LABEL ? t->labels[r] : kmrp_2da_cell(t, r, column);
         if (k && kmrp_2da_casecmp(k, key) == 0) { if (found >= 0) return -2; found = r; }
     }
     return found;

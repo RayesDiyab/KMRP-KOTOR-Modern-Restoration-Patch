@@ -11,10 +11,25 @@ their callers. This file is the part that asks something of Windows' code or of 
 builds share. The whole check, with the Mac's parts and every dropped proposal, is items 192 to
 202 of [macos-handoff-1.6-to-1.6.1.md](macos-handoff-1.6-to-1.6.1.md); the numbers here are those.
 
-**Nothing in it was changed, built or run on Windows**, and no Windows source was edited. None
-of it is a correctness bug. Timings marked *measured* were taken on the Mac with Python on
-2026-12-08; every other cost is an estimate from how often the code runs, and the runtime ones
-should be measured before they are changed.
+**Nothing in it was changed, built or run on Windows** when it was written, and no Windows source
+was edited. None of it is a correctness bug. Timings marked *measured* were taken on the Mac with
+Python on 2026-12-08; every other cost is an estimate from how often the code runs, and the runtime
+ones should be measured before they are changed.
+
+**Windows' answer, the same day.** Every item was read again on Windows against `54eaeba` and
+192 to 199 were made, each under its item as **Windows, 2026-12-08**. Three things in the list
+were wrong and are corrected where they stand (196's keystrokes, 199's step 4a, and the claim just
+above that none of it is a correctness bug: 199 found the module step's cache broken since
+2026-12-07, and 198 a write that could drop bytes silently). Four more copies of the costs were
+found beyond those named (192 twice, 197 once, 199's licence). 200 to 202 were left as they are.
+How it was checked: a full build from new resources compared file by file with the `1ddbe8b`
+build (2,888 files, every resource and the glyph bank the same bytes), the quick test group
+(57 passed; `check_links` fails on the git-ignored audit report, as it did before), the art
+helpers against the C# and against their `1ddbe8b` selves byte for byte, `Test-BuildCache`
+(22 of 25: its three failures are one older fault, the modules not built the same twice, under
+199), the Linux installer built, and the installer's refresh timed before and after. **Nothing was
+seen in the game:** 192 and 193 change the module, and no play test was made. Nothing is
+committed.
 
 Each item is one of:
 
@@ -25,19 +40,19 @@ Each item is one of:
 
 ## Summary
 
-| # | Change | For Windows | Where |
-| --- | --- | --- | --- |
-| 192 | One `VirtualQuery` per letter in the caption ink | **port** | `K1CaptionInk.h` |
-| 193 | Early returns: HUD page preload, controller GUI preload, swoop prompt (amended guard) | **port**, small | `K1HudOptions.cpp`, `K1ControllerPreload.cpp`, `K1NativeJoystick.cpp` |
-| 194 | `kmrp-glyphs.bin` written twice | **shared** | `tools/build_controller_assets.py` |
-| 195 | Font atlas read whole; a GUI fix that must still write the first pass | **shared** | `tools/hd_font_sizes.py`, `tools/scale_listbox_padding.py` |
-| 196 | One installer refresh hashes `swkotor.exe` 7 to 9 times | **port** (Windows and Linux installers) | `KmrpPatcher.cs`, `MainWindow.cs` |
-| 197 | The art helpers read the whole 111 MB texture pack | **shared** | `macos/tools/kmrp-abilityicons.c`, `kmrp-gameart.c` |
-| 198 | `kmrp-2da.h` growth and column lookups | **shared**, optional | `macos/tools/kmrp-2da.h` |
-| 199 | Build: SDL3 and OpenAL extracted every build; `kmrp-reference.exe` rebuilt every build | **port** | `tools/prepare_sdl3.ps1`, `tools/prepare_openal.ps1`, `build_kmrp.ps1` |
-| 200 | The main interface swept every frame; 16-letter keys | **profile first** | `K1XboxControls.cpp`, `K1PictureKey.h` |
-| 201 | Text draw: two lookups, two hashes, temporary resref strings | **profile first** | `K1TextLayout.cpp` |
-| 202 | MSAA resolves the whole frame for every read | **profile first** | `K1OffscreenFrame.cpp` |
+| # | Change | For Windows | Where | Windows, 2026-12-08 |
+| --- | --- | --- | --- | --- |
+| 192 | One `VirtualQuery` per letter in the caption ink | **port** | `K1CaptionInk.h` | done, in four loops, not two |
+| 193 | Early returns: HUD page preload, controller GUI preload, swoop prompt (amended guard) | **port**, small | `K1HudOptions.cpp`, `K1ControllerPreload.cpp`, `K1NativeJoystick.cpp` | done as amended; not seen in play |
+| 194 | `kmrp-glyphs.bin` written twice | **shared** | `tools/build_controller_assets.py` | done; same bytes |
+| 195 | Font atlas read whole; a GUI fix that must still write the first pass | **shared** | `tools/hd_font_sizes.py`, `tools/scale_listbox_padding.py` | done as amended; same bytes |
+| 196 | One installer refresh hashes `swkotor.exe` 7 to 9 times | **port** (Windows and Linux installers) | `KmrpPatcher.cs`, `MainWindow.cs` | done; *measured* 127 to 28 ms; no debounce (wrong premise) |
+| 197 | The art helpers read the whole 111 MB texture pack | **shared** | `macos/tools/kmrp-abilityicons.c`, `kmrp-gameart.c` | done, with `KmrpReadPreloadTexture` too; same bytes, 1.7x faster |
+| 198 | `kmrp-2da.h` growth and column lookups | **shared**, optional | `macos/tools/kmrp-2da.h` | done, and a silent byte loss fixed; dedupe left |
+| 199 | Build: SDL3 and OpenAL extracted every build; `kmrp-reference.exe` rebuilt every build | **port** | `tools/prepare_sdl3.ps1`, `tools/prepare_openal.ps1`, `build_kmrp.ps1` | done, with step 4a; the module cache was broken: 10 s builds again |
+| 200 | The main interface swept every frame; 16-letter keys | **profile first** | `K1XboxControls.cpp`, `K1PictureKey.h` | left |
+| 201 | Text draw: two lookups, two hashes, temporary resref strings | **profile first** | `K1TextLayout.cpp` | left |
+| 202 | MSAA resolves the whole frame for every read | **profile first** | `K1OffscreenFrame.cpp` | left |
 
 ## 192. One `VirtualQuery` per letter (port)
 
@@ -47,6 +62,16 @@ Each item is one of:
 `SetupTextWidthK1` (`K1NativeJoystick.cpp:5639`). Under Proton `VirtualQuery` costs more. The list
 proposed a probe per page; `IsReadableK1` (`K1EngineMemory.h:61`) already has the region, so
 **one query per region**, scanning to `BaseAddress + RegionSize`, keeping the caps.
+
+**Windows, 2026-12-08: done, in four loops.** `ReadableSpanK1(p, cap)` (`K1EngineMemory.h`) says
+how many bytes from `p`, up to `cap`, are readable, with one `VirtualQuery` per region, and a loop
+stops at that span as it stopped at the first unreadable letter. The handoff named two loops; a
+search for the same pattern found two more of the same kind: `controlTextWidth`
+(`K1GuiControls.h`, 256 letters) and `K1CaptionSignature` (`K1XboxControls.cpp`, 96 letters, every
+frame for every badge). All four use it. Every other `IsReadableK1` inside a loop checks one
+object a pass (a row, a panel, a node), not letters, and was left. Covered by the quick group
+(`Test-FontInfo`, `Test-TextOptions` and the harnesses that compile these headers); not timed,
+not seen in play.
 
 ## 193. Early returns (port, small)
 
@@ -67,6 +92,17 @@ All three run every GUI frame and save under a microsecond each; they are tidy, 
   with `InputClassK1() != K1_CLASS_MINIGAME && !swapped`, after the statics, so the restore path
   still runs once after a race.
 
+**Windows, 2026-12-08: done as amended.** The HUD preload returns at the top once `preloadNext`
+is past the last piece. The controller preload checks `readyTextures` under `stateLock` after
+the two calls named, and keeps `wglGetCurrentContext` in a static, asked again while
+`opengl32.dll` is not yet loaded (the static stays empty until then, so an early frame cannot fix
+a null). The swoop prompt uses the amended guard, with one addition: `swapped` is also cleared
+when the material holds a texture that is neither `original`, a glyph nor an `abutton` (something
+else owns the picture, so there is nothing of ours to put back), and is set from the texture
+actually there after the known check (`current != original`), not only when a glyph is assigned,
+so that it follows the material rather than only KMRP's own assignments. `Test-SwoopPrompt`
+passes; not seen in a race.
+
 ## 194. `kmrp-glyphs.bin` written twice (shared)
 
 `tools/build_controller_assets.py`, `make()`: `glyph_bank.write_bytes(pack_glyphs())` at L263,
@@ -75,6 +111,11 @@ then `glyph_bank.write_bytes(pack_glyphs(scenes))` at L311. Nothing between read
 empty `SCEN` section; the outline checks run in both. **Delete L263, keep
 `prompts.append(glyph_bank)` at L264.** *Measured* about 1 s a build. Windows runs it from
 `build_controller_standalone.cmd:27`, the Mac from `macos/tools/make_controller_assets.py:104`.
+
+**Windows, 2026-12-08: done as given.** The first write is gone, with a comment where it was;
+the bank is written once, at the `pack_glyphs(scenes)` line. After a full rebuild every file under
+`build/controller-standalone` but the module and its map (whose source changed) is the same bytes
+as the `1ddbe8b` build's, the glyph bank among them.
 
 ## 195. Font atlas and GUI writes in the resource build (shared)
 
@@ -93,6 +134,15 @@ nothing). Copying would ship the unnormalised bytes and break the sets' hashes a
 helper's byte-for-byte match. **Instead:** the first pass always writes; when `source == dest`
 (L1260 and the `HAND_TUNED_GUTTERS` loop) return if nothing changed. *Measured* 0.12 s a pass per
 set.
+
+**Windows, 2026-12-08: both done as amended.** (a) `shared_font_txi` reads the TGA's 18-byte
+header through `hd_original()` and takes the width from bytes 12 and 13. (b) `scale_listbox_padding`
+returns before `write_gff` only when nothing changed and the source and destination resolve to the
+same file; the first pass (`prepare_universal_resources.py:1257`, to a different file) always
+writes. The resources were then made again from nothing for all 66 sets and compared with the
+`1ddbe8b` build: of 2,888 files under `build/kmrp/resources`, `gui-blend.bin`,
+`resolution-layouts.zip` and `build/controller-standalone`, none differs but the resource step's
+own fingerprint and the controller module (194). Not timed on its own.
 
 ## 196. The installer's refresh (port; Windows and Linux)
 
@@ -115,6 +165,35 @@ headless mode and Linux share, as it is. Debounce the `TextChanged` refresh. Kee
 `KpmEdition.WriteWhole`'s readback hash. **Not worth doing:** caching `ResolutionCatalog`, whose
 `Find` runs once per install (`InstallCore.cs:415`).
 
+**Windows, 2026-12-08: done; one premise was wrong.**
+
+- **Corrected: there are no keystrokes.** The paragraph above says a refresh runs "on every
+  keystroke in the path box". On Windows `pathBox` (`KmrpPatcher.cs:3157`) is a data holder that
+  is never added to the form ("the path is shown in step 1's subtitle"); nobody can type in it.
+  Its `TextChanged` (L3317) fires only when the code sets it: at start-up (L3756) and after
+  Browse (L4782). So there is nothing to debounce, and no debounce was added. The mistake came
+  from reading the handler without its control. The Linux installer refreshes on `Activated`
+  (`MainWindow.cs:917`) and has no such handler. One small leftover, left as it is: start-up
+  refreshes twice, through `TextChanged` at L3756 and the explicit `RefreshStatus()` at L3757.
+- **Measured first, as asked.** A harness calling one refresh's read-only calls through
+  reflection on the built installer, against a test game's gold executable (never the Steam
+  game), 20 warm rounds after a cold one: **127.18 ms** a refresh on the `1ddbe8b` installer
+  (`CanRestore` 30.0, `CompareInstalled` 24.8, `Inspect` 15.4, `TryReadInstalledResolution`
+  15.2 twice, `NeedsRepair` 9.5 twice, `Identify` 7.0). Above the handoff's guess of "tens", so
+  worth doing.
+- **The memo.** `FileReadMemo` (`InstallCore.cs`): one refresh's memo of `GoldPatch.HashFile` and
+  `IsSupportedSourceFile`, `[ThreadStatic]`, keyed by full path, length and last-write time, made
+  by `FileReadMemo.Begin()` and dropped when the outermost scope ends; with no scope open nothing
+  is remembered, so installs, headless mode and every other caller read as before.
+  `MainForm.RefreshStatus` and Linux's `Refresh` each run their old body inside one scope
+  (`RefreshStatusOnce`, `RefreshOnce`); the API `KpmEditionOperations` shares is unchanged, and
+  `WriteWhole`'s readback hash is outside any scope. The manifest reads were **not** memoised:
+  they are small text files and did not show in the timing.
+- **After: 28.22 ms** a refresh, the same harness and game (`Inspect` 15.4, the one real hash;
+  `CompareInstalled` 10.1, the runtime files hashed once; everything else under 1 ms). The state
+  read was the same with and without the memo. The Linux installer builds with it; it was not
+  run.
+
 ## 197. The art helpers read the whole texture pack (shared)
 
 `kmrp-abilityicons.c` (`:169`) and `kmrp-gameart.c` (`:465`) `malloc` and read all of
@@ -127,12 +206,50 @@ each texture wanted. Keep `kmrp_derive.txt` open over the icon loop, with an `fc
 `return 1`. Optionally share one read between the two helpers. `Test-AbilityIcons.py` and the
 Mac's `Test-MacAssets.py` must still match byte for byte.
 
+**Windows, 2026-12-08: done, in three places.** Windows' pack is the same size, 111,598,685 bytes
+(`build-inputs` and the test game, compared equal), with 1,571 entries: a 37,704-byte key list
+and a 12,568-byte resource list.
+
+- A shared reader, `macos/tools/kmrp-erf.h` (new): `kmrp_erf_open` reads the 32-byte header and
+  each list with one `fread`, keeping the entries a whole-file reader reached (the keys and the
+  resources before the first that runs past the end of the file); `kmrp_erf_read` and
+  `kmrp_erf_read_into` read one resource at its offset. `kmrp-abilityicons.c` reads each icon's
+  128-byte header, then its pixels only if it is an icon to make; `kmrp-gameart.c` reads each of
+  its 17 textures alone and closes the pack before the tutorial table. Neither holds the pack.
+- **A third copy:** `KmrpReadPreloadTexture` (`kmrp-gameart.c`), which the handoff named only as
+  the pattern not to follow, sought and read each key on its own for every texture the controller
+  preloads (an `fseek` drops stdio's buffer, so each key was a fresh read). It now reads the
+  lists once a call through the same reader. `Test-ControllerPreload` passes; not timed.
+- `kmrp_derive.txt` is opened at the first icon made (so no icon still means no file) and kept
+  open; every failure path closes it and the pack. Allocations that went unchecked (the source
+  copy, the canvas) now fail with "read failed" instead of crashing.
+- **Not done:** one read shared by both helpers. It would change `KmrpAbilityIcons` and
+  `KmrpGameArt`, which the Mac's `assets.cpp` calls too, for 50 KB of lists a call.
+- **Checked:** `Test-AbilityIcons` (10 heights, 2,704 icons) and `Test-GameArt` (9 heights) match
+  the C# byte for byte; `Test-GameArtFailure` passes. Both helpers built from `54eaeba` and from
+  this change made the same files at 720, 1080, 1440 and 2160 (232 to 331 files a height,
+  `kmrp_derive.txt` and `tutorial.2da` included). *Measured* on those runs: 7.19 s before, 4.18 s
+  after, for the two helpers at the four heights. The Mac's `Test-MacAssets.py` was not run.
+
 ## 198. `kmrp-2da.h` (shared, optional)
 
 `kmrp_2da_put` (`:245`) reallocates on every 1 to 4 byte append; `kmrp_2da_find` (`:386`) finds
 key columns by name on every row; `kmrp_2da_write_binary`'s dedupe (`:273`) is quadratic.
 A `capacity` field with doubling and the column found once before the loop are safe. The only
 table written at run time is the small `tutorial.2da`, once a set: lowest priority.
+
+**Windows, 2026-12-08: done, and it held a real fault.** `Kmrp2daBytes` has `capacity` (doubling
+from 256) and `failed`. **Corrected: this one is a correctness bug.** `kmrp_2da_put_text`,
+`_u16` and `_u32` ignore `kmrp_2da_put`'s answer, so an append that found no memory was skipped
+and the writer returned a table with bytes missing from its middle. Now the first failed append
+marks the buffer, every later one does nothing, and `kmrp_2da_done` returns no table, which both
+callers already answer (`kmrp-gameart.c`: "could not be written"; `kmrp-merge.c`: the mod's copy
+is used). `kmrp_2da_find` finds the key column once. **Not done:** the quadratic dedupe. The
+tables written are `tutorial.2da` and the run-time merges of tables KMRP itself changes (those in
+`kmrp_derive.txt`), all small, and the format caps the values at 64 KB. Checked by
+`Test-ModCompatibility` (844 checks) and `Test-GameArt` (its `tutorial.2da` matches the C#).
+Correction to the line above, too: `tutorial.2da` is not the only table written at run time;
+`KmrpMerge2da` writes merged ones.
 
 ## 199. Build caching (port)
 
@@ -147,6 +264,54 @@ table written at run time is the small `tutorial.2da`, once a set: lowest priori
   takes under a second (not timed), and a stamp must cover the resource archives and the tool.
 - **Not worth it:** Step 2 (`build_windows_engine.py`, *measured* 0.035 s of work) and merging the
   three `build_bundled_kpatch_config.py` runs (each 0.035 s plus a Python start-up).
+
+**Windows, 2026-12-08: done, step 4a included, and the module cache found broken.**
+
+- **The cache was broken, which the list did not see.** `prepare_openal.ps1` wrote
+  `build/deps/kmrp-openal-LICENSE.txt` again on every build (`WriteAllText`, since `0b829cd`,
+  2026-12-07), with the same text and a new time. `build_kmrp.ps1` counts the `build\deps` folder
+  by size and last-write time in the module step's fingerprint (and the art pack's), so from that
+  commit on the runtime, both modules, their patches and the art pack could never be kept: every
+  build made them all again. The licence is now written only when its text changed. *Measured*
+  after the fix: a build with nothing changed **10 s**, every step kept; one with a build script
+  changed kept the art pack while the modules were made again (2 min 11 s). The before case was
+  not timed again; the cause was read in the scripts and the licence's time seen moving.
+- **SDL and OpenAL.** `tools/dependency_stamp.ps1` (new, dot-sourced by both): the state is the
+  SHA-256 of the archive's verified hash, every extracted file by path, size and time (as
+  `Get-InputFingerprint` counts a folder) and each made file (`kmrp-sdl3.dll`, `kmrp-openal.dll`,
+  the licence) by content. The archive is still hashed against its pin first; the stamp is
+  removed before an extraction and written after it succeeds. *Measured:* 1.55 s and 2.18 s
+  before, 0.06 s and 0.07 s after. The repair still works: `SDL.h` deleted, and
+  `kmrp-openal.dll` cut to 3 bytes, were each extracted again, to the same bytes.
+- **`kmrp-reference.exe`:** a fingerprint of every source and resource it names (by content), its
+  arguments and `csc`'s version, plus the tool's own hash so a damaged one is made again; every
+  build, not only with `-Test`. Kept on a build with nothing changed.
+- **Corrected: step 4a is not "under a second".** The blend table took *measured* **6.2 s** of a
+  15 s build that changed nothing (the list's figure was a guess for the gzip alone; the table is
+  made from every set's archives). Its file reads were traced with Python's audit hook: only the
+  archives in `build\kmrp\resources` and the tools it imports. The stamp counts those (with
+  `-Reach build_gui_blend_table`) and the table and its gzip by content. With it the build with
+  nothing changed went from 15 s to 10 s.
+- **Checked:** four builds (from new resources; nothing changed; a build script changed; nothing
+  changed), the outputs compared under 195, and `Test-BuildCache`, which changes each input the
+  module fingerprint must notice and compares a cached build with one made from nothing. Its
+  second run: **22 checks passed, 3 failed.** Every case that must keep the module step kept it
+  (nothing changed: 10 s) and every case that must run it ran it, and the cached installer
+  carries the clean build's patches. Its first run stopped earlier, on one C# compile that
+  failed ("KMRP compilation failed"); that case passed when run alone and in the second run, and
+  its log was not kept, so the cause is not known (a guess: the new installer file locked for a
+  moment, as this PC's antivirus has done before).
+- **Found, not caused here, not fixed: the modules are not the same bytes twice.** The three
+  failures are one fault. `kmrp-native.dll` and `kmrp-controller.dll` built twice from the same
+  sources differ (so do the two `.kpatch` files that hold them). Two builds compared: in each
+  module 73 bytes in 8 runs differ, all link identity, no code or data. They are the PE header's
+  time stamp, the debug directory's time stamps, the CodeView GUID and age, and a 32-byte hash
+  after it. `build_native_runtime.cmd` has linked with `/DEBUG` and a PDB since `bb285a9`
+  (2026-12-06, audit F-06), and its comment says `/Brepro` "still gives the same bytes": **that
+  is not so on this PC.** That commit was checked by the build and the quick group, not by
+  `Test-BuildCache`. This change touches no compile or link flag. Until it is fixed, a module
+  made again is a new file to anything that hashes it (the binary inventory, the manifests).
+  Open: find which input of the PDB varies from link to link.
 
 ## 200. The main interface sweep (profile first)
 
@@ -186,3 +351,24 @@ the whole frame. Audit F-05 (and 1.6's GFX-06) already defers it: first read the
 `kmrp.dll` skipping `StatusSummaryFrameK1` when the controller is loaded (`K1CoreFrames.cpp:119`,
 `K1ControllerLayout.cpp:1771`): the second pass writes nothing (`K1StatusSummary.cpp:113`), it
 costs microseconds, and it would make one patch depend on the other.
+
+## 200 to 202 on Windows, 2026-12-08
+
+**Left as they are, deliberately.** All three are marked profile first, and no profile was taken
+in this pass: nothing in them was changed, and nothing says they cost a frame. They stay open
+for a measurement (for 202, the level-2 log's "reads resolved" count against swaps first).
+
+## For the Mac
+
+Everything in 194, 195, 197, 198 and 199's shared parts is in files both builds use:
+`tools/build_controller_assets.py`, `tools/hd_font_sizes.py`, `tools/scale_listbox_padding.py`,
+`macos/tools/kmrp-erf.h` (new), `kmrp-abilityicons.c`, `kmrp-gameart.c` and `kmrp-2da.h`. The Mac
+takes them by merge and should run `Test-MacAssets.py`, which Windows cannot. `make_kmrp_patch.py`
+compiles the helpers from `macos/tools`, so the new header needs nothing more. 196's
+`FileReadMemo` is in `InstallCore.cs`, which the Mac's installer does not use (nothing under
+`macos/` builds it). 192 and 193 change Windows' module only.
+
+**Not found:** the introduction says the whole check, the Mac's parts included, is items 192 to
+202 of [macos-handoff-1.6-to-1.6.1.md](macos-handoff-1.6-to-1.6.1.md). At `54eaeba`, and on
+`origin/master` when this was written, that file ends at item 191. The Mac's half was not pushed
+with this file; whatever it holds was not read here.

@@ -263,9 +263,12 @@ inline bool Letters(void* string, double* middle, int* line) {
     const Font* const f = FontFor(font, info);
     if (!f) return false;
 
-    int length = 0;
-    while (length < 4096 && IsReadableK1(chars + length, 1) && chars[length]) ++length;
-    if (length >= 4096 || !IsReadableK1(chars + length, 1) || !Middle(*f, chars, middle)) return false;
+    // One VirtualQuery per region for the whole scan, not one per letter (handoff item 192):
+    // the terminating zero must be readable too, so up to 4,097 bytes.
+    const std::size_t readable = ReadableSpanK1(chars, 4097);
+    std::size_t length = 0;
+    while (length < 4096 && length < readable && chars[length]) ++length;
+    if (length >= 4096 || length >= readable || !Middle(*f, chars, middle)) return false;
     float scale = *reinterpret_cast<const float*>(static_cast<char*>(string) + 0x40);
     if (!(scale > 0.01f && scale < 100.0f)) scale = 1.0f;
     const int height = static_cast<int>(*reinterpret_cast<const float*>(info + 0x04) * scale * 100.0f + 0.5f);
@@ -285,7 +288,8 @@ inline int CaptionWidth(void* string) {
     const char* const chars = *reinterpret_cast<const char* const*>(static_cast<char*>(string) + 0x14);
     if (!IsReadableK1(chars, 1)) return 0;
     float width = 0.0f;
-    for (int i = 0; i < 256 && IsReadableK1(chars + i, 1) && chars[i] != '\0'; ++i) {
+    const int readable = static_cast<int>(ReadableSpanK1(chars, 256));   // handoff item 192
+    for (int i = 0; i < readable && chars[i] != '\0'; ++i) {
         if (chars[i] == '\n') return 0;
         width += font.Span(chars[i]) * font.texels + font.spacing;
     }

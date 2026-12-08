@@ -349,13 +349,29 @@ if ((Test-Path -LiteralPath $layoutPool) -and (Test-StepCurrent $poolStamp $pool
 # archives beside it.
 Start-Step "Packing the blend table for other resolutions"
 $blendTable = Join-Path $buildDir "gui-blend.bin"
-Invoke-Tool -Exe $Python -Label "blend" -FailureMessage "Packing the blend table failed" -Arguments @(
-    (Join-Path $projectRoot "tools\build_gui_blend_table.py"), $resourceDir, $blendTable)
 $blendResource = Join-Path $buildDir "gui-blend.bin.gz"
-$blendInput = [System.IO.File]::OpenRead($blendTable)
-$blendOutput = [System.IO.File]::Create($blendResource)
-$blendZip = New-Object System.IO.Compression.GZipStream($blendOutput, [System.IO.Compression.CompressionLevel]::Optimal)
-try { $blendInput.CopyTo($blendZip) } finally { $blendZip.Dispose(); $blendOutput.Dispose(); $blendInput.Dispose() }
+# Made again only when the resource archives or the tool's code changed (handoff item 199,
+# 2026-12-08: measured 6.2 s of a 15 s build that changed nothing). Its reads were traced
+# that day: the archives in build\kmrp\resources and the tools it imports, nothing else. The
+# table and its gzip count by content too, so a damaged one is never kept.
+$blendStamp = $blendTable + ".inputs.sha256"
+$blendFingerprint = Get-InputFingerprint -Paths @($resourceDir, (Join-Path $projectRoot "tools")) `
+    -Reach "build_gui_blend_table" -Extra @("python $pythonVersion")
+$blendCurrent = (Test-Path -LiteralPath $blendTable -PathType Leaf) -and (Test-Path -LiteralPath $blendResource -PathType Leaf) -and
+    (Test-StepCurrent $blendStamp ($blendFingerprint + " " + (Get-InputFingerprint -Paths @($blendTable, $blendResource))))
+if ($blendCurrent) {
+    Write-Detail "the blend table: inputs unchanged, kept"
+} else {
+    Remove-Item -LiteralPath $blendStamp -Force -ErrorAction SilentlyContinue
+    Invoke-Tool -Exe $Python -Label "blend" -FailureMessage "Packing the blend table failed" -Arguments @(
+        (Join-Path $projectRoot "tools\build_gui_blend_table.py"), $resourceDir, $blendTable)
+    $blendInput = [System.IO.File]::OpenRead($blendTable)
+    $blendOutput = [System.IO.File]::Create($blendResource)
+    $blendZip = New-Object System.IO.Compression.GZipStream($blendOutput, [System.IO.Compression.CompressionLevel]::Optimal)
+    try { $blendInput.CopyTo($blendZip) } finally { $blendZip.Dispose(); $blendOutput.Dispose(); $blendInput.Dispose() }
+    Set-Content -LiteralPath $blendStamp -Encoding ascii `
+        -Value ($blendFingerprint + " " + (Get-InputFingerprint -Paths @($blendTable, $blendResource)))
+}
 Complete-Step ("{0:n1} MB, {1:n1} MB gzipped" -f ((Get-Item $blendTable).Length / 1MB), ((Get-Item $blendResource).Length / 1MB))
 
 # ---------------------------------------------------------------- 5. compiler arguments
@@ -747,7 +763,27 @@ $referenceArgs = @("/target:exe", "/main:Kmrp.ReferenceApply", "/out:$referenceE
     "/resource:$engineSource,Kmrp.engine.source") +
     @($compilerArgs | Where-Object { $_ -notmatch '^/(target|out|win32icon):' }) +
     @(Get-ChildItem -LiteralPath (Join-Path $projectRoot "testing\reference") -Filter "*.cs" | ForEach-Object { $_.FullName })
-Invoke-Tool -Exe $compiler -Arguments $referenceArgs -Label "reference" -FailureMessage "Compiling the reference tool failed"
+# Compiled again only when what it is made of changed (handoff item 199, 2026-12-08): every
+# source and resource it names, by content, the arguments themselves and the compiler; and the
+# tool itself, so a damaged one is never kept. Every build, not only with -Test, since
+# tools\build_binary_inventory.py and tests such as Test-EngineFields.py use it.
+$referenceStamp = $referenceExe + ".inputs.sha256"
+$referenceFiles = foreach ($argument in $referenceArgs) {
+    if ($argument -like "/resource:*") { $spec = $argument.Substring(10); $spec.Substring(0, $spec.LastIndexOf(",")) }
+    elseif ($argument -notlike "/*") { $argument }
+}
+$referenceFingerprint = Get-InputFingerprint -Paths @($referenceFiles) `
+    -Extra @(($referenceArgs -join "`n"), ("csc " + (Get-Item -LiteralPath $compiler).VersionInfo.FileVersion))
+$referenceCurrent = (Test-Path -LiteralPath $referenceExe -PathType Leaf) -and
+    (Test-StepCurrent $referenceStamp ($referenceFingerprint + " " + (Get-FileHash -LiteralPath $referenceExe -Algorithm SHA256).Hash))
+if ($referenceCurrent) {
+    Write-Detail "kmrp-reference.exe: inputs unchanged, kept"
+} else {
+    Remove-Item -LiteralPath $referenceStamp -Force -ErrorAction SilentlyContinue
+    Invoke-Tool -Exe $compiler -Arguments $referenceArgs -Label "reference" -FailureMessage "Compiling the reference tool failed"
+    Set-Content -LiteralPath $referenceStamp -Encoding ascii `
+        -Value ($referenceFingerprint + " " + (Get-FileHash -LiteralPath $referenceExe -Algorithm SHA256).Hash)
+}
 Complete-Step ("{0:n1} MB" -f ((Get-Item $outputExe).Length / 1MB))
 
 # ---------------------------------------------------------------- 8. finalise

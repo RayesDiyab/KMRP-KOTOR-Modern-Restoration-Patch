@@ -33,6 +33,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include "kmrp-path.h"
+#include "kmrp-file.h"
+#include "kmrp-erf.h"
 #include "kmrp-image.h"
 #include <sys/stat.h>
 #ifdef _WIN32
@@ -66,12 +68,6 @@ static const double SKILL_SHIFT_X = -0.5;
 static const double SKILL_SHIFT_Y = -2.0;
 
 static int clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
-
-static uint8_t *pack;
-static size_t pack_size;
-
-static int32_t i32(size_t at) { int32_t v; memcpy(&v, pack + at, 4); return v; }
-static uint16_t u16(size_t at) { uint16_t v; memcpy(&v, pack + at, 2); return v; }
 
 /* ResolutionPatch.ScaleForHeight: height / 720f, never below 1. */
 static float scale_for_height(int height) {
@@ -161,42 +157,42 @@ int main(int argc, char **argv) {
     const char *outdir = argv[3];
     if (argc == 5) load_reserved(argv[4]);
 
-    FILE *f = kmrp_fopen(argv[1], "rb");
-    if (!f) { fprintf(stderr, "kmrp-abilityicons: %s: %s\n", argv[1], strerror(errno)); return 1; }
-    fseek(f, 0, SEEK_END);
-    pack_size = (size_t)ftell(f);
-    fseek(f, 0, SEEK_SET);
-    pack = malloc(pack_size);
-    if (!pack || fread(pack, 1, pack_size, f) != pack_size) { fprintf(stderr, "kmrp-abilityicons: read failed\n"); return 1; }
-    fclose(f);
-    if (pack_size < 0x20 || memcmp(pack, "ERF ", 4) != 0) { fprintf(stderr, "kmrp-abilityicons: not an ERF\n"); return 1; }
+    /* The key and resource lists, then each icon alone: never the whole 111 MB pack (handoff
+     * item 197, 2026-12-08; kmrp-erf.h). */
+    KmrpErf erf;
+    const int opened = kmrp_erf_open(&erf, argv[1]);
+    if (opened == KMRP_ERF_UNOPENED) { fprintf(stderr, "kmrp-abilityicons: %s: %s\n", argv[1], strerror(errno)); return 1; }
+    if (opened == KMRP_ERF_NOT_ERF) { fprintf(stderr, "kmrp-abilityicons: not an ERF\n"); return 1; }
+    if (opened != KMRP_ERF_READ) { fprintf(stderr, "kmrp-abilityicons: read failed\n"); return 1; }
 
     const double scale = (double)scale_for_height(height);
-    int32_t entries = i32(16), keys = i32(24), resources = i32(28);
-    int written = 0;
+    int written = 0, failed = 0;
+    FILE *record = NULL; /* kmrp_derive.txt, opened at the first icon and kept open */
+    char path[4096];
     kmrp_mkdir(outdir);
-    for (int32_t i = 0; i < entries; i++) {
-        size_t key_at = (size_t)keys + (size_t)i * ERF_KEY_SIZE;
-        size_t resource_at = (size_t)resources + (size_t)i * ERF_RESOURCE_SIZE;
-        if (key_at + ERF_KEY_SIZE > pack_size || resource_at + ERF_RESOURCE_SIZE > pack_size) break;
-        if (u16(key_at + 20) != RESOURCE_TYPE_TPC) continue;
+    for (uint32_t i = 0; i < erf.count && !failed; i++) {
+        const uint8_t *key = erf.keys + (size_t)i * ERF_KEY_SIZE;
+        const uint8_t *resource = erf.resources + (size_t)i * ERF_RESOURCE_SIZE;
+        if (u16(key + 20) != RESOURCE_TYPE_TPC) continue;
 
         char name[17] = {0};
-        for (int n = 0; n < 16 && pack[key_at + n]; n++) name[n] = (char)tolower(pack[key_at + n]);
+        for (int n = 0; n < 16 && key[n]; n++) name[n] = (char)tolower(key[n]);
         int skill = strncmp(name, "isk_", 4) == 0;
         if (!skill && strncmp(name, "i_", 2) != 0 && strncmp(name, "ip_", 3) != 0) continue;
         char file[32];
         snprintf(file, sizeof file, "%s.tga", name);
         if (is_reserved(file)) continue;
 
-        int32_t offset = i32(resource_at), size = i32(resource_at + 4);
-        if (offset < 0 || size < 0 || (size_t)offset + (size_t)size > pack_size) continue;
+        int32_t offset = (int32_t)u32(resource), size = (int32_t)u32(resource + 4);
+        if (offset < 0 || size < 0 || (uint64_t)offset + (uint64_t)size > erf.size) continue;
         if (size < TPC_HEADER_SIZE + 4) continue;
 
         /* dataSize != 0 is DXT-compressed; icons never are, and anything else is left alone. */
-        int32_t data_size = i32((size_t)offset);
-        int width = u16((size_t)offset + 8), tex_height = u16((size_t)offset + 10);
-        int encoding = pack[offset + 12];
+        uint8_t header[TPC_HEADER_SIZE];
+        if (!kmrp_erf_read_into(&erf, (uint64_t)offset, TPC_HEADER_SIZE, header)) { failed = 1; break; }
+        uint32_t data_size = u32(header);
+        int width = u16(header + 8), tex_height = u16(header + 10);
+        int encoding = header[12];
         if (data_size != 0 || width <= 0 || tex_height <= 0 || width != tex_height) continue;
         int channels = encoding == 2 ? 3 : encoding == 4 ? 4 : 0;
         if (!channels) continue;
@@ -207,20 +203,25 @@ int main(int argc, char **argv) {
         if (target == width && picture == width) continue;
 
         /* TPC rows run bottom-up, and so do the TGA's: no flip. */
-        uint8_t *source = malloc((size_t)width * tex_height * 4);
+        uint8_t *pixels = kmrp_erf_read(&erf, (uint64_t)offset + TPC_HEADER_SIZE, (size_t)width * tex_height * channels);
+        uint8_t *source = pixels ? malloc((size_t)width * tex_height * 4) : NULL;
+        if (!source) { free(pixels); failed = 1; break; }
         for (int p = 0; p < width * tex_height; p++) {
-            size_t from = (size_t)offset + TPC_HEADER_SIZE + (size_t)p * channels;
-            source[p * 4] = pack[from];
-            source[p * 4 + 1] = pack[from + 1];
-            source[p * 4 + 2] = pack[from + 2];
-            source[p * 4 + 3] = channels == 4 ? pack[from + 3] : 255;
+            const uint8_t *from = pixels + (size_t)p * channels;
+            source[p * 4] = from[0];
+            source[p * 4 + 1] = from[1];
+            source[p * 4 + 2] = from[2];
+            source[p * 4 + 3] = channels == 4 ? from[3] : 255;
         }
+        free(pixels);
         uint8_t *scaled = resize(source, width, tex_height, picture, picture);
+        if (!scaled) { free(source); failed = 1; break; }
         int left = 0, bottom = 0;
         if (picture != target) {
             /* On a transparent canvas of the full size, centred and then moved to the frame
              * opening's centre, as the C# does. Rows are bottom-up. */
             uint8_t *canvas = calloc((size_t)target * target, 4);
+            if (!canvas) { free(source); free(scaled); failed = 1; break; }
             int inset = (target - picture) / 2;
             left = clamp(inset + (int)nearbyint(SKILL_SHIFT_X * scale * SKILL_ROW_BASE / VANILLA_SKILL_ROW),
                          0, target - picture);
@@ -233,27 +234,37 @@ int main(int argc, char **argv) {
             free(scaled);
             scaled = canvas;
         }
-        char path[4096];
         snprintf(path, sizeof path, "%s/%s", outdir, file);
-        if (!write_tga(path, scaled, target, target)) {
-            fprintf(stderr, "kmrp-abilityicons: %s: write failed\n", path);
-            return 1;
-        }
+        const int drawn = write_tga(path, scaled, target, target);
         free(source);
         free(scaled);
+        if (!drawn) {
+            fprintf(stderr, "kmrp-abilityicons: %s: write failed\n", path);
+            failed = 2;
+            break;
+        }
         written++;
         /* How it was made, for the run time to make it again from a mod's copy of the icon
-         * (kmrp_derive.txt; its format is in kmrp-gameart.c, derived). */
+         * (kmrp_derive.txt; its format is in kmrp-gameart.c, derived). Opened once, at the
+         * first icon, so that no icon means no file, as before. */
         char stem[64];
         snprintf(stem, sizeof stem, "%.*s", (int)(strlen(file) > 4 ? strlen(file) - 4 : strlen(file)), file);
         snprintf(path, sizeof path, "%s/kmrp_derive.txt", outdir);
-        FILE *record = kmrp_fopen(path, "ab");
-        if (!record || fprintf(record, "%s\t%s\t%d\t%d\t%d\t%d\tlinear\n", file, stem, target, picture, left, bottom) < 0 ||
-            fclose(record) != 0) {
+        if (!record) record = kmrp_fopen(path, "ab");
+        if (!record || fprintf(record, "%s\t%s\t%d\t%d\t%d\t%d\tlinear\n", file, stem, target, picture, left, bottom) < 0) {
             fprintf(stderr, "kmrp-abilityicons: %s: write failed\n", path);
-            return 1;
+            failed = 2;
+            break;
         }
     }
+    kmrp_erf_close(&erf);
+    if (record && fclose(record) != 0 && !failed) {
+        snprintf(path, sizeof path, "%s/kmrp_derive.txt", outdir);
+        fprintf(stderr, "kmrp-abilityicons: %s: write failed\n", path);
+        failed = 2;
+    }
+    if (failed == 1) fprintf(stderr, "kmrp-abilityicons: read failed\n");
+    if (failed) return 1;
     printf("%d icons\n", written);
     return 0;
 }
@@ -264,8 +275,7 @@ int KmrpAbilityIcons(const char *erf, unsigned height, const char *outdir, const
     snprintf(text, sizeof text, "%u", height);
     char *args[] = { "kmrp-abilityicons", (char *)erf, text, (char *)outdir, (char *)reserved_path };
     int result = abilityicons_main(5, args);
-    /* The command-line tool exits after one run; here the pack is 100 MB per call. */
-    free(pack); pack = NULL; pack_size = 0;
+    /* The command-line tool exits after one run; here the list is freed for the next. */
     for (size_t i = 0; i < reserved_count; i++) free(reserved[i]);
     free(reserved); reserved = NULL; reserved_count = 0;
     return result;

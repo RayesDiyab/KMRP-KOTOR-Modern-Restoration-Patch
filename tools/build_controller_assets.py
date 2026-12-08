@@ -260,7 +260,9 @@ def make(work: Path) -> dict:
     OUT.mkdir(parents=True, exist_ok=True)
     shutil.copy2(work / "prompts" / BADGE_BOXES_NAME, OUT / BADGE_BOXES_NAME)
     glyph_bank = work / "prompts" / GLYPH_BANK_NAME
-    glyph_bank.write_bytes(pack_glyphs())
+    # Written once, below, with the scenes (pack_glyphs(scenes)); nothing before that reads
+    # it, and its outline checks run there. Until 2026-12-08 it was also written here,
+    # without the scenes, about a second a build (handoff item 194).
     prompts.append(glyph_bank)
 
     art = work / "art"

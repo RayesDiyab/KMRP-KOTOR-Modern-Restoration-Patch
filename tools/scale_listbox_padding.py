@@ -118,6 +118,13 @@ def scale_listbox_padding(source: Path, dest: Path, scale: float,
     gff = read_gff(source)
     changed: list = []
     apply(gff.root, gutter, tags, changed, exclude, force)
+    # Rewritten in place with nothing changed: the file is already what writing it would
+    # make (handoff item 195, 2026-12-08). Only in place: a first pass from another file
+    # always writes, since pykotor's round trip normalises a GUI it was given untouched
+    # (3 of 200 upstream GUIs change bytes on the first trip, none on a second), and the
+    # sets' hashes and the blend helper's byte match depend on those normalised bytes.
+    if not changed and Path(source).resolve() == Path(dest).resolve():
+        return changed
     write_gff(gff, dest, ResourceType.GUI)
     return changed
 

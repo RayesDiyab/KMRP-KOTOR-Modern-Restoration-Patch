@@ -4854,7 +4854,14 @@ namespace Kmrp
                 return;
             if (operationRunning)
                 return;
+            // Each file hashed and read once for this refresh, not seven to nine times
+            // (FileReadMemo, handoff item 196); forgotten when it ends.
+            using (FileReadMemo.Begin())
+                RefreshStatusOnce();
+        }
 
+        private void RefreshStatusOnce()
+        {
             string target = pathBox.Text.Trim();
             ExecutableState state = PatchOperations.Inspect(target);
             bool iniExists = false;

@@ -901,6 +901,9 @@ void KmrpPreloadHudPagesK1()
     using namespace KmrpPcHud;
     constexpr std::size_t kPerFrame = 2;
     const std::size_t count = sizeof kPcPieces / sizeof kPcPieces[0];
+    // Done for good: preloadNext only grows (handoff item 193), so once past the last piece
+    // and the whitefill there is nothing to ask the controller patch or OpenGL each frame.
+    if (preloadNext > count) return;
     using Queue = void(__cdecl*)(const char*);
     HMODULE controller = GetModuleHandleW(L"kmrp-controller.dll");
     Queue queue = controller ? reinterpret_cast<Queue>(GetProcAddress(controller, "KmrpQueueTexturePreloadK1")) : nullptr;
