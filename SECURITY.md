@@ -27,8 +27,8 @@ request, to `api.github.com/repos/RayesDiyab/KMRP-KOTOR-Modern-Restoration-Patch
 - **Failures:** any failure is silent, including a five-second timeout.
 
 The patcher modifies `swkotor.ini`; one bit of `swkotor.exe`'s header, the Large
-Address Aware flag, on GOG's and the editable builds (Steam's executable is never
-changed); the files beside `swkotor.exe` that make up KOTOR Patch Manager's runtime
+Address Aware flag, on GOG's and the editable builds and, since 2026-12-08, the two
+build 514081 executables (Steam's executable is never changed); the files beside `swkotor.exe` that make up KOTOR Patch Manager's runtime
 and KMRP's patch, the controller patch while Native Controller Support is on, and
 D3M0's High FPS Fixes patch while High FPS Fix is on (modules
 under `patches\`, settings under `configs\`), with the game's `binkw32.dll` renamed;
@@ -36,11 +36,18 @@ the two `.kpatch` files in KOTOR Patch Manager's own patch folder, where KPM is 
 the PC; the
 current user's Windows compatibility value for that one executable, to mark it
 DPI-aware; on NVIDIA, where the driver would show half-drawn frames, that
-executable's present-method profile; and, for the optional driver-compatibility
-component, the two files it installs beside `swkotor.exe`. Before writing, it
-copies the INI and the unmodified executable aside and records everything it adds,
-renames or sets, with hashes or prior values, in manifests used by **Restore
-Original**. While the game runs, KMRP's module unpacks interface files to a folder
+executable's present-method profile (until 2026-10-30; since then it only removes one
+it set); and, for the optional driver-compatibility component, its patch's module under
+`patches\`, or on Windows 7 and 8 the two files its author's build puts beside
+`swkotor.exe`. Before writing, it copies the INI and the unmodified executable aside
+(not on build 514081, where its record alone clears the flag again) and records everything it adds, renames or sets, with hashes or prior values, in
+manifests used by **Restore Original**. One kind of record names files KMRP did not
+write: the driver-compatibility component writes `K1DriverCompat.ini` and
+`logs\K1DriverCompat.log` while the game runs, and since 2026-12-08 Restore Original
+deletes those two, and `logs\` once empty, when the install recorded that they were not
+there before it; a copy that was there before is kept. The command line
+(`detect`, `install`, `verify`, `uninstall`, since 2026-12-08) runs the same operations
+and never writes the player's saved settings. While the game runs, KMRP's module unpacks interface files to a folder
 of its own under the user's temporary folder and removes it when the game closes.
 (This paragraph listed only the first three items until 2026-09-24, and said the
 patcher modified the `Override` folder until 2026-10-04: it no longer writes
@@ -80,7 +87,7 @@ The engine changes are built from tracked source, each with the original
 instruction bytes it expects (`tools/build_windows_engine.py`), and KMRP's module
 checks those bytes in the running game before it changes anything; the installer
 recognises an executable by SHA-256 (`GameExecutable` in
-`src/patcher/KmrpPatcher.cs`). Do not weaken those checks to make a build work;
+`src/patcher/InstallCore.cs`; in `KmrpPatcher.cs` until it moved). Do not weaken those checks to make a build work;
 they are the mechanism that stops a mismatched patch from being applied to a
 player's game. (Until 2026-10-01 the build embedded a binary delta against a gold
 snapshot, and this section described that.)

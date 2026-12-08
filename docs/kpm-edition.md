@@ -530,8 +530,9 @@ The Steam folder was restored afterwards and checked against backups taken befor
 the first Steam trial: `swkotor.exe` `34E6D971…`, `binkw32.dll` `2D0AE23A…` and
 `swkotor.ini` `85B1C89B…` identical, `Override` empty; the files the game itself
 wrote while running (`kmrp-kpm.log`, `kmrp-native-joystick.log`, K1DC's
-`K1DriverCompat.ini` and `logs\`) were removed by hand, since restore removes only
-what the installer wrote.
+`K1DriverCompat.ini` and `logs\`) were removed by hand, since restore removed only
+what the installer wrote. (Since 2026-12-08 it also removes K1DC's two files when
+they were not there before the install; the other two are KMRP's logs, which stay.)
 
 Not verified: gameplay beyond the menus on Steam (its test install carries the
 maintainer's cloud save, so it was not loaded), any resolution but 3440x1440 in
@@ -930,6 +931,12 @@ game (its bytes are the `125DEA64…` KMRP-and-Controller row's); play by hand.
 
 ## 8. Limits
 
+- **Build 514081 with KMRP's own runtime only** (since 2026-12-08). The European
+  executable and Allard's Russian 1.72 are installed with KMRP's copy of KPM's runtime,
+  from a second build of both modules; no `.kpatch` goes to KPM's folder and no
+  `kpm_install_state.json` is written, as KPM's app does not know the build, and a game
+  KPM manages is refused ([build-514081.md](build-514081.md)). `GameExecutable` is in
+  `InstallCore.cs` now.
 - **CD 1.03, GOG and Steam** (GOG since 2026-09-30). *Corrected 2026-09-30:* this
   said "CD 1.03 and Steam only", GOG's `9C10E045…` sharing KPM's address tables
   for many patches but KMRP's bytes not compared with it. They are now: zeroing the

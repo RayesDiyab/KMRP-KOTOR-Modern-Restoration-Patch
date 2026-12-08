@@ -119,6 +119,8 @@ optional components are installed.
 **K1 Modern Driver Compatibility 2.0.1** (2.0.0 until 2026-10-31, 1.2.0 until 2026-10-19) by
 **Synchro** is redistributed inside the Windows and Linux installers, with the author's
 permission, and installed unless the user turns it off under *Advanced Settings*.
+It is never installed on the European build 514081 (since 2026-12-08 a supported
+executable), for which it was not made.
 
 https://codeberg.org/Synchro/kotor-modern-driver-compatibility
 https://deadlystream.com/files/file/3048-k1-modern-driver-compatibility-patch
@@ -149,7 +151,7 @@ is documented in [`docs/third-party-driver-compat.md`](docs/third-party-driver-c
 
 **K1 Marked Empty Containers 1.0.0** by **Shae Condon (ShaeMyName)** is carried inside
 the installer and installed while *Marked Empty Containers* is on under *Advanced
-Settings*, the default (since 2026-10-19, issue 43). ShaeMyName gave KMRP permission
+Settings*, the default (since 2026-10-19, issue 43), and never on build 514081. ShaeMyName gave KMRP permission
 on Deadly Stream to include it as an optional feature, with credit. It names a
 container or a body with nothing left in it "... (empty)" when the player points at it.
 
@@ -174,7 +176,7 @@ would, and puts the same file in KOTOR Patch Manager's patch folder.
 
 **High FPS Fixes 1.0.1** by **D3M0** is carried inside the installer and installed
 only while *High FPS Fix* is on under *Advanced Settings* (on by itself where the
-display runs above 60 Hz, off otherwise; since 2026-10-09). It is a KOTOR Patch Manager patch: timing and animation fixes for
+display runs above 60 Hz, off otherwise; since 2026-10-09), and never on build 514081. It is a KOTOR Patch Manager patch: timing and animation fixes for
 play above 60 frames per second.
 
 https://github.com/gnw-d3m0/D3M0s-KPatches

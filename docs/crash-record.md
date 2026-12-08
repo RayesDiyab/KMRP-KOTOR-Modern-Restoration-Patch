@@ -77,6 +77,12 @@ Minidump: kmrp-crash-20261115-144821.dmp
   `0x005A2B3C` in Ghidra.
 - `kmrp.dll+0x1234`: look the offset up in `build/native-runtime/kmrp-native.map` of the
   build with the same link stamp.
+- **From a build 514081 game** (since 2026-12-08: the European executable, Allard's Russian
+  1.72): `swkotor.exe+` is an address in 514081, which differs from 514077's; find the
+  514077 address it translates from in `src/engine/514081-map.json` before reading it in
+  Ghidra against 514077. A `kmrp.dll+` offset is the second build's: its map is
+  `build/native-runtime-514081/kmrp-native.map`, its symbols `symbols\<version>\514081`
+  ([build-514081.md](build-514081.md)).
 - `KMRP's engine block+0x10 (0x0086D010 in KMRP's standalone swkotor.exe)`: KMRP's executable
   sections, copied to wherever memory was free (`K1KpmApplier.cpp`). The second address is
   where that code is in the gold executable, so

@@ -369,6 +369,28 @@ and disc versions, Modern Driver Compatibility, the offscreen frame, the mouse k
 inside the game on several monitors, and the movie and Alt-Tab fixes, which the Mac
 game does not need.
 
+## Coming in 1.6.1
+
+Not released yet. Windows, and the Linux installer where it says so.
+
+- **Translations' female lines.** The Polish translation and Allard's Russian one have a
+  second set of lines (`dialogf.tlk`) for a female character, which the game as Steam and
+  GOG ship it never shows. KMRP shows them, on the Steam, GOG and disc executables, with a
+  new option, **dialogF.tlk Support**, on by default (in the Linux installer too). The
+  character creation step's "Points Remaining" is in the translation's words. Played in
+  Polish and in Russian on GOG's version.
+- **The translations' own executable.** The Polish translation, KGMP 1.1 and Allard's
+  Russian translation replace the game's `swkotor.exe` with another version, build 514081.
+  KMRP now installs on it as it is, with its own patch and controller support. High FPS
+  Fix, Marked Empty Containers and graphics-card compatibility are not available there,
+  and KOTOR Patch Manager does not support that version. Played with all three.
+- **Installing without the window.** Modpacks and scripts can install, check and remove
+  KMRP from a command line, with the same installer file
+  ([how](headless-installer.md#getting-started)).
+- **Restore Original removes the graphics-card compatibility patch's own settings file
+  and log**, which it writes while the game runs, unless they were there before KMRP.
+- More in the [changelog](../CHANGELOG.md) and the main README's "Coming in 1.6.1".
+
 ## Where it works
 
 | | |
@@ -376,6 +398,7 @@ game does not need.
 | Windows, Steam version | Yes |
 | Windows, GOG version | Yes |
 | Windows, disc version 1.03 | Yes |
+| Windows, the Polish translation's, KGMP's and Allard's Russian `swkotor.exe` (build 514081) | Coming in 1.6.1: installed and played with each, from the command line; KMRP's own patches only |
 | macOS, Steam version | Yes, since KMRP 1.5, with a separate installer (`KMRP-macOS-1.6.0.dmg`); tested on Apple Silicon and on Intel Macs. See [macos/PLAYER-README.md](../macos/PLAYER-README.md) and [macos/README.md](../macos/README.md). |
 | macOS, Mac App Store version | Yes, since KMRP 1.6, with the same installer. |
 | Linux with Proton | Since 1.6 with a native installer (`KMRP-Linux-1.6.0-x86_64.AppImage`), run by the maintainer on SteamOS; the Windows installer works there too, through Protontricks. **SteamOS: tested and working with 1.5.1** (the maintainer, SteamOS 3.8 on a desktop PC with an NVIDIA RTX 3080, Proton 11.0, 2026-10-12: installed, played with a controller, resolution changed in the game, restored). Ubuntu: tested with a development build of 1.5, with the stable Proton and with Proton Experimental. 1.5.0 does not start under Proton. Other distributions are untested. See [linux-proton-steam-deck.md](linux-proton-steam-deck.md) and [linux-appimage-installer.md](linux-appimage-installer.md). |

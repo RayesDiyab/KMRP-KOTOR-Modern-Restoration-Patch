@@ -10,7 +10,10 @@ anyway, because KMRP lists them as conflicts). If you turned on High FPS Fix in 
 installer, leave **Post-Combat Movement Fix** off. If K1 Modern Driver Compatibility is on,
 leave **Cube Map Fix** and **Soft Shadows Fix** off. Never install a second copy of a patch
 KMRP's installer already put in (Marked Empty Containers). Everything else shares no bytes
-with KMRP; most of it has not been played beside KMRP yet.
+with KMRP; most of it has not been played beside KMRP yet. On the European build 514081
+that the Polish translation, KGMP and Allard's Russian translation install, no KPM patch can
+be added at all: KPM's app does not know that executable, and KMRP installs there with its
+own runtime alone ([build-514081.md](build-514081.md)).
 
 ## 1. What was compared, and how
 

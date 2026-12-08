@@ -22,8 +22,8 @@ longer holds (the right-hand column was brought up to 2026-10-08: two patches si
 | "packages the KPM patches", "the four KPM packages", the pool "which the installer embeds" | two packages, `KMRP.kpatch` (`tools/build_native_kpatch.py`) and `KOTOR 1 Native Controller Mod + Xbox HUD.kpatch` (`tools/build_controller_kpatch.py`); the pool is still built, for the module's resource bank and the macOS build, and is not embedded |
 | `--in-place` as the "full runtime, DPI, INI, Override" transaction | runtime, DPI, NVIDIA, INI; no Override |
 | The regression list naming `Test-ControllerSupport.ps1` and `Test-InstalledOverride.ps1` | corrected in place below: `Test-InstallerPatch.ps1`, `Test-KpatchSource.py` and `Test-ControllerKpatch.py` |
-| Advanced Settings with three rows | six since 2026-10-09, in the maintainer's order (Native Controller Support, Modern Driver Compatibility, Area Map Marker Fixes, HD Item Icons, High FPS Fix, Debug Logs), with High FPS Fix (`KmrpSettings.HighFpsFix`, D3M0's patch as a third one, off by default); five since 2026-10-08, with HD Item Icons (`KmrpSettings.HdIcons`, the `hd-icons` option of KMRP's patch, on by default); four before that: Debug Logs, off by default, was the fourth (`KmrpSettings.DebugLogs`, the `debug-logs` option of both patches). Controller Support decides whether the controller patch is installed at all, not an option of KMRP's patch. Since 2026-10-19 there are seven, Marked Empty Containers (`KmrpSettings.MarkedEmptyContainers`, ShaeMyName's patch as a fourth, on by default) after High FPS Fix and Debug Logs on a third row: the tiles keep the size six had, two rows in view, inside a `ScrollViewport` whose `ScrollContent` keeps its scroll through the window's rescaling, with a `KotorScrollBar` in the card's right margin (arrow boxes with cut corners, a hairline rail, a framed thumb with a grip, after KOTOR's list scrollbars), the wheel over the tiles through `MainForm.SettingsWheel`, a message filter, and eased scrolling; the page opens at its first row. Also since 2026-10-19 Modern Driver Compatibility's tile is off and disabled, with "Needs Windows 8" in amber beside its title (`OptionToggle.NoteColor`, `UiTheme.Warning`; a disabled tile draws its switch dim and drops the hand cursor), on a PC that lacks a function K1DC imports, Windows 7 ([third-party-driver-compat.md](third-party-driver-compat.md), section 3). Since 2026-10-20 that stays until Synchro publishes K1DC with Windows 7 support, as they told the maintainer that day they will; KMRP's own Windows 7 build of it will not be shipped. Since 2026-12-08 there are eight: dialogF.tlk Support (`KmrpSettings.FemaleTalkTable`, the `female-talk-table` option of KMRP's patch, on by default, issue 129) is the third row's first tile, Debug Logs the second |
-| The options written into `patch_config.toml` | written to `configs\kmrp.ini` (`map-notes`, `debug-logs`) and, with the controller patch, `configs\kmrp-controller.ini` (`debug-logs`), section `[Patch Options]` (`WritePatchOptions`); a manifest row `options` records it for restore |
+| Advanced Settings with three rows | six since 2026-10-09, in the maintainer's order (Native Controller Support, Modern Driver Compatibility, Area Map Marker Fixes, HD Item Icons, High FPS Fix, Debug Logs), with High FPS Fix (`KmrpSettings.HighFpsFix`, D3M0's patch as a third one, off by default); five since 2026-10-08, with HD Item Icons (`KmrpSettings.HdIcons`, the `hd-icons` option of KMRP's patch, on by default); four before that: Debug Logs, off by default, was the fourth (`KmrpSettings.DebugLogs`, the `debug-logs` option of both patches). Controller Support decides whether the controller patch is installed at all, not an option of KMRP's patch. Since 2026-10-19 there are seven, Marked Empty Containers (`KmrpSettings.MarkedEmptyContainers`, ShaeMyName's patch as a fourth, on by default) after High FPS Fix and Debug Logs on a third row: the tiles keep the size six had, two rows in view, inside a `ScrollViewport` whose `ScrollContent` keeps its scroll through the window's rescaling, with a `KotorScrollBar` in the card's right margin (arrow boxes with cut corners, a hairline rail, a framed thumb with a grip, after KOTOR's list scrollbars), the wheel over the tiles through `MainForm.SettingsWheel`, a message filter, and eased scrolling; the page opens at its first row. Also since 2026-10-19 Modern Driver Compatibility's tile is off and disabled, with "Needs Windows 8" in amber beside its title (`OptionToggle.NoteColor`, `UiTheme.Warning`; a disabled tile draws its switch dim and drops the hand cursor), on a PC that lacks a function K1DC imports, Windows 7 ([third-party-driver-compat.md](third-party-driver-compat.md), section 3). Since 2026-10-20 that stays until Synchro publishes K1DC with Windows 7 support, as they told the maintainer that day they will; KMRP's own Windows 7 build of it will not be shipped. (Since 2026-10-31 the tile is on and enabled there too, with the note "Windows 7 and 8 build": Synchro's own build for them goes in, `DriverCompatStandalone`.) Since 2026-12-08 there are eight: dialogF.tlk Support (`KmrpSettings.FemaleTalkTable`, the `female-talk-table` option of KMRP's patch, on by default, issue 129) is the third row's first tile, Debug Logs the second |
+| The options written into `patch_config.toml` | written to `configs\kmrp.ini` (`map-notes`, `hd-icons`, `female-talk-table` since 2026-12-08, `debug-logs`) and, with the controller patch, `configs\kmrp-controller.ini` (`debug-logs`), section `[Patch Options]` (`WritePatchOptions`); a manifest row `options` records it for restore |
 | `tools/build_kpatch.py`, `tools/check_patcher_hook_table.py`, `src/controller-native/build.cmd` | removed on 2026-10-04; `tools/kpatch_common.py` holds the shared helpers |
 | Any resolution list, dropdown or checklist in the window, wherever the text below names one (the dimmed step 3, the animation measured "while scrolling the resolution dropdown") | there is none since 2026-10-07; those passages are measurements of the builds that had one |
 
@@ -132,7 +132,7 @@ The interface is one four-step card. State is derived from the selected
 | Step | Before patching | After patching |
 | --- | --- | --- |
 | 1. Game folder | Browse for the KOTOR directory. | Shows the selected directory. |
-| 2. Game version | Hash-verifies a supported Steam, GOG or editable CD 1.03 executable and names the detected build. A missing or unsupported file is named on the step's subtitle line (until 2026-09-30 it expanded a recovery panel). | Shows the supplied Verified badge and installed state. |
+| 2. Game version | Hash-verifies a supported Steam, GOG or editable CD 1.03 executable, or since 2026-12-08 one of the two build 514081 executables ("The European executable (the Polish translation's and KGMP's) detected."), and names the detected build. A missing or unsupported file is named on the step's subtitle line (until 2026-09-30 it expanded a recovery panel). | Shows the supplied Verified badge and installed state. |
 | 3. Resolutions | Nothing to choose since 2026-10-07: "Starts at W × H. The game lists every resolution the connected display supports." (Until 2026-10-04 a dropdown of the listed resolutions, grouped by aspect ratio, with a custom size; then a *Choose* checklist until 2026-10-07.) | Shows the size the game starts at, read from the install's record, and "The game starts at this size. Choose another in the game, under Options, Graphics." |
 | 4. Apply | Shows readiness, progress, or a recovery instruction. | Permanently shows `Patched successfully` and `KOTOR is ready to play at W × H.`, or, in a game KOTOR Patch Manager manages, "Managed by KOTOR Patch Manager: tick KMRP there, then Apply and Launch." |
 
@@ -719,9 +719,10 @@ parameter` JIT dialog.
 
 **Since 2026-09-29** `PatchOperations.ApplyInPlace` calls
 `KpmEditionOperations.Install` (`src/patcher/KpmEdition.cs`), which never writes
-the gold image to `swkotor.exe`. In its order: every check that can refuse --
-the executable (CD 1.03 or Steam's), `swkotor.ini`, an earlier KMRP's backups,
-and, with KMRP's own runtime, the game's `binkw32.dll` -- and the choice of
+the gold image to `swkotor.exe`. In its order: every check that can refuse
+(the executable, CD 1.03, GOG, Steam's or since 2026-12-08 build 514081; `swkotor.ini`;
+an earlier KMRP's backups; and, with KMRP's own runtime, the game's `binkw32.dll`;
+gathered in `CheckInstall` since 2026-12-08), and the choice of
 install: for KOTOR Patch Manager when KPM's runtime is already in the folder
 (until 2026-09-30 also when an Advanced Settings option was on), otherwise with
 KMRP's own; then restoring an
@@ -882,21 +883,32 @@ Cases 6 and 7 and `Test-InstallerPatch.ps1` Case 7.
 
 The examples use 1.6.0's name; the number follows the release.
 
+**Since 2026-12-08** the installer's command line for modpacks and scripts is the
+commands `detect`, `install`, `verify` and `uninstall`, with presets, a JSON config
+file, `--json` and exit codes 0 to 7 (`CommandLine.cs`, `HeadlessOperations.cs`); they
+run the same operations as the window. The guide is
+[headless-installer.md](headless-installer.md). The switches below remain as they were,
+but for `--apply`.
+
 ```text
-KMRP-Windows-1.6.0.exe --apply clean.exe output.exe WIDTHxHEIGHT
 KMRP-Windows-1.6.0.exe --in-place swkotor.exe WIDTHxHEIGHT
 KMRP-Windows-1.6.0.exe --restore swkotor.exe
+KMRP-Windows-1.6.0.exe --apply-settings swkotor.exe
+KMRP-Windows-1.6.0.exe --export-kpm-patches FOLDER
 ```
+
+`--apply clean.exe output.exe WIDTHxHEIGHT` left the installer on 2026-11-01; it is
+`build/kmrp/kmrp-reference.exe`, built from `testing/reference/`, for tests only.
 
 The installer also starts copies of itself as `--prepare-art MODULE GAME SHARE SHARES`
 while it installs: workers that make a share of KMRP's art and report it on standard
 output (`ArtPreparation.Worker`). They are not meant to be run by hand.
 
-`--apply` creates an offline reference from a supported editable CD/GOG input;
-it does not install KMRP. `--in-place` performs the full runtime, DPI, NVIDIA, INI
+`--apply` created an offline reference from a supported editable CD/GOG input;
+it did not install KMRP. `--in-place` performs the full runtime, DPI, NVIDIA, INI
 and optional-component transaction (and wrote the Override files until
 2026-10-04); its resolution is the size `swkotor.ini` starts the game at. It preserves Steam's EXE and sets
-only the LAA header bit on the supported editable CD/GOG file. `--restore`
+only the LAA header bit on the supported editable CD/GOG file (and, since 2026-12-08, a build 514081 file). `--restore`
 restores KMRP-owned changes and preserves subsequently modified or foreign
 files. Since 2026-10-19 `--in-place` refuses, changing nothing (exit 1), when the KMRP
 installed is a newer build than the installer. None of

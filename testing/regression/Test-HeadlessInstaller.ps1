@@ -157,6 +157,7 @@ try {
     Write-Host "Case 1  help, version and argument errors"
     $run = Invoke-Cli @("--help")
     Assert ($run.Code -eq 0 -and $run.Out -match "detect" -and $run.Out -match "Exit codes") "--help prints the commands and the exit codes"
+    Assert ($run.Out -match 'https://github\.com/RayesDiyab/KMRP-KOTOR-Modern-Restoration-Patch/blob/master/docs/headless-installer\.md') "--help ends with the guide's address on GitHub, not a repository path"
     $run = Invoke-Cli @("install", "--help")
     Assert ($run.Code -eq 0 -and $run.Out -match "--preset" -and $run.Out -match "--female-talk-table") "install --help lists the presets and every feature"
     $run = Invoke-Cli @("--version")

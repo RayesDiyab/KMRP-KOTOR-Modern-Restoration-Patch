@@ -10,9 +10,33 @@
 > [build-514081.md](build-514081.md).
 
 Every example here was run against the installer built from this tree on
-2026-12-08 (KMRP 1.6.1-beta.1), on Windows 11 with PowerShell 7.7 and cmd, on
-throwaway game folders. `testing/regression/Test-HeadlessInstaller.ps1` runs the
+2026-12-08 (KMRP 1.6.1-beta.1), on Windows 11 with PowerShell 7.7, Windows
+PowerShell 5.1 and cmd, on throwaway game folders. `testing/regression/Test-HeadlessInstaller.ps1` runs the
 same commands and checks their results; section 10 says what was not tested.
+
+## Getting started
+
+The command line comes with the Windows installer from 1.6.1 on; 1.6.0 does not have
+it. There is nothing else to download: `KMRP-Windows-<version>.exe` opens its window
+when double-clicked and runs without one when given a command.
+
+1. Open a terminal where the installer is: in File Explorer, right-click the empty
+   space of its folder and choose **Open in Terminal** (Windows 11), or type `cmd` in
+   the folder's address bar and press Enter.
+2. List the commands and options:
+   * PowerShell (Windows Terminal's default): `.\KMRP-Windows-1.6.1.exe --help | Out-Host`
+   * Command Prompt: `KMRP-Windows-1.6.1.exe --help`
+3. Check the game, then install:
+
+```powershell
+.\KMRP-Windows-1.6.1.exe detect --game-dir "C:\Games\KOTOR" | Out-Host
+.\KMRP-Windows-1.6.1.exe install --game-dir "C:\Games\KOTOR" --preset recommended | Out-Host
+```
+
+PowerShell needs the `.\` before a program in the current folder and the `| Out-Host`
+(section 2); a Command Prompt and a batch file need neither. `uninstall` takes the
+install out again. The rest of this document is the reference: every option, the
+config file, the JSON, the exit codes and a modpack example.
 
 ## 1. One installer, two ways in
 
@@ -105,7 +129,7 @@ uses (the `settings` row of `KMRP\kpm.manifest`):
 | `hd-icons` | HD Item Icons | on | installed |
 | `high-fps` | High FPS Fix | auto: on where the display reports above 60 Hz (62 Hz or more) | left out |
 | `empty-containers` | Marked Empty Containers | on | left out |
-| `female-talk-table` | dialogF.tlk Support | on | installed; the executable does it itself |
+| `female-talk-table` | dialogF.tlk Support | on | accepted, no effect: the executable reads `dialogf.tlk` for a female player itself, and the eight hooks are left out |
 | `debug-logs` | Debug Logs | off | installed |
 
 The defaults are `KmrpSettings`' constants (`src/patcher/InstallCore.cs`); the command
@@ -288,14 +312,22 @@ fake `binkw32.dll`, talk tables, an Override mod, a font and a save, and checks:
 | JSON | every document: one line, ASCII, the fields in order, `exitCode` equal to the process's |
 | Build 514081 | with `KMRP_TRANSLATED_EXES` set: `detect`, the left-out features, `--high-fps on` refused, the recommended dry run |
 
-Not tested: a real game started after a command-line install (the install is the
-window's, which is played; build-514081.md for the translations); Steam's executable
-and GOG's on the command line (the same code as CD 1.03's, which the window's tests
-cover for all three); a game KOTOR Patch Manager has applied patches to, as opposed
-to one with its `patch_config.toml`; the game running or a second installer at the
-same time (both refusals are the window's, `InstallGuard`); Windows PowerShell 5.1
-(only 7.7 was used); KOTORganizer's virtual folders; Wine and Proton. The Linux
-AppImage and the Mac app have no command line.
+Tried by hand on 2026-12-08, with the installer built that day:
+
+| Area | What was done | Result |
+| --- | --- | --- |
+| Games played after a command-line install | GOG's executable with Allard's Russian files, the Polish translation on the European executable, Allard's 1.72: `install --debug-logs on`, new female and male characters, saves loaded (build-514081.md, translated-executables.md), then `uninstall` | each played as installed; each folder as before but `KMRP\logs`, `KMRP\backups` and the game's own files |
+| GOG's executable | the same install, a start to the main menu, `uninstall --dry-run`, `uninstall` | Modern Driver Compatibility's `K1DriverCompat.ini` and log listed under `remove` and removed |
+| Steam's executable (`34E6D971...`), from Windows PowerShell 5.1 | `detect`, `install --dry-run`, `install`, `verify` (JSON and plain), `uninstall`, `uninstall` again | `ready`, `planned`, `installed` with the executable byte for byte Steam's, `ok`, `restored`, `not-installed`; the folder as before |
+| The game running from the folder | `install`, `detect` | exit 4, "KOTOR is running from this folder"; `detect` reports the block; nothing changed |
+| A second installer during an install | `install` a second after another `install` started | the second exits 4, "Another KMRP installer is working on this game folder"; the first finishes and verifies |
+
+Not tested: a game KOTOR Patch Manager's app has applied patches to, as opposed to
+one with its `patch_config.toml`; KOTORganizer's virtual folders; Wine and Proton; a
+modpack installer calling it (KGMP's own scripts). The Linux AppImage and the Mac
+app have no unattended command line of this kind: the AppImage's `find`, `sizes`,
+`inspect`, `install` and `restore` and the Mac's `kmrp-mac.sh install --yes` take no
+presets, no config file and no `--json`, and do not use these exit codes.
 
 ## 11. Examples
 
@@ -393,6 +425,7 @@ is not there.
 | Symptom | Cause and fix |
 | --- | --- |
 | PowerShell prints nothing and `$LASTEXITCODE` is empty | It was not piped: section 2. Add `\| Out-Host`. |
+| PowerShell: "The term 'KMRP-Windows-1.6.1.exe' is not recognized" | PowerShell does not run a program from the current folder by its name alone: write `.\KMRP-Windows-1.6.1.exe`, or the full path. |
 | Exit 3 | `swkotor.exe` is not one of the executables in section 14, often a cracked or otherwise patched one. Put the original back. |
 | Exit 4, "Another KMRP installer" or "KOTOR is running" | Close the other installer or the game. |
 | Exit 4, "newer build" | A newer KMRP is installed; use its installer, or `uninstall` with it first. |

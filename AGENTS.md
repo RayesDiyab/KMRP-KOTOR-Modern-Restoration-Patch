@@ -122,6 +122,9 @@ do not load every project document on every task.
   `.\testing\regression\Test-InstallerPatch.ps1`.
   The packaged patches: `python testing/regression/Test-KpatchSource.py` and
   `python testing/regression/Test-ControllerKpatch.py`.
+- The installer's command line: `.\testing\regression\Test-HeadlessInstaller.ps1`
+  (run alone). A new or changed game address: `python testing/regression/Test-Build514081.py`,
+  since every address must also be in the build 514081 map.
 - Documentation links: `python .github/scripts/check_links.py`.
 - Executable changes also require `tools/build_binary_inventory.py` against the
   clean input and final gold snapshot, plus representative resolution outputs.

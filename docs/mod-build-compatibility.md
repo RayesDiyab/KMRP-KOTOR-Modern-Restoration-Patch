@@ -48,10 +48,12 @@ size is left to replace KMRP's, as above. Tested against KMRP's sets
 
 ## Executable boundary
 
-KMRP accepts three builds of the PC 1.03 executable, two of them also with the
-4 GB flag already set (`GameExecutable` in `src/patcher/KmrpPatcher.cs`). (Until
+KMRP accepts three builds of the PC 1.03 executable (build 514077) and, since
+2026-12-08, two files of the European build 514081, four of the five also with the
+4 GB flag already set (`GameExecutable` in `src/patcher/InstallCore.cs`). (Until
 2026-09-29 this section said "exactly two states", the two editable rows; Steam's
-was added that day and GOG's on 2026-09-30.)
+was added that day, GOG's on 2026-09-30 and the 514081 rows on 2026-12-08, see
+[build-514081.md](build-514081.md).)
 
 | Input | SHA-256 | Supported |
 | --- | --- | --- |
@@ -60,7 +62,16 @@ was added that day and GOG's on 2026-09-30.)
 | GOG's executable, 4,042,752 bytes (the editable one without its 16-byte header watermark) | `9C10E0450A6EECA417E036E3CDE7474FED1F0A92AAB018446D156944DEA91435` | yes |
 | GOG's with only that flag set | `01B808251B3EE85F86F4C893FD4EE1A0448F94D9316FE9B09BD8B222C2B4132F` | yes |
 | Steam's executable, 4,395,008 bytes, never changed by KMRP | `34E6D971C034222A417995D8E1E8FDD9F8781795C9C289BD86C499A439F34C88` | yes |
+| European build 514081, 4,042,752 bytes, as the Polish translation and KGMP 1.1 install it | `F96AC62BEE256DAC66B3F7DA3ED62DA4005B4710868E33FD0DB51164015D8137` | yes, with KMRP's own patches only |
+| The same with only that flag set | `BEAB02769EBD83FAAE4BC8105D545FE736163808D937FAB7B45774080CF11ED3` | yes, the same |
+| Allard's Russian 1.72, build 514081 with 16 bytes of its own | `7B961A140667336D22B06686CBDCBE2DDDF8A0EA13C20A27B63BDC57A75D7628` | yes, the same |
+| The same with only that flag set | `ECF6FA433068E361674A26091C7AE1CD686AC6FEB15BCE2892C20E015AD13E76` | yes, the same |
 | Any other changed byte | varies | no |
+
+On build 514081 KMRP installs only its own patch and the controller patch, with its own
+copy of KOTOR Patch Manager's runtime: High FPS Fix, Marked Empty Containers and Modern
+Driver Compatibility are made for 514077 and left out, and a game KOTOR Patch Manager's
+app manages is refused, as the app does not know this build.
 
 The second row is proven by clearing only file-header bit `0x20` in memory and
 requiring the canonical hash. It is not a same-length exception or a relaxed
@@ -74,7 +85,8 @@ content mods no longer matters for the files; the list below is what remains.
 (Until then step 2 said to install content mods first and step 4 to run KMRP last,
 because its manifest recorded every Override file it replaced.)
 
-1. Start from a supported executable (Steam's, GOG's or the editable one) and a
+1. Start from a supported executable (Steam's, GOG's, the editable one, or a build
+   514081 one a translation or KGMP installed) and a
    clean or deliberately prepared game directory.
 2. Install K1 Community Patch, K1 Restoration, and other content mods before or
    after KMRP.

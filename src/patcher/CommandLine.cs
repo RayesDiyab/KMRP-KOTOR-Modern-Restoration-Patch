@@ -722,7 +722,9 @@ namespace Kmrp
             text.AppendLine();
             text.AppendLine("Exit codes: 0 success, 1 installation error, 2 invalid arguments, 3 unsupported executable,");
             text.AppendLine("4 conflict, 5 missing prerequisite, 6 verification failed, 7 rollback incomplete.");
-            text.AppendLine("See docs/headless-installer.md.");
+            // A player has the installer, not the repository: the page itself (2026-12-08).
+            text.AppendLine("The guide, with examples for batch files, PowerShell and modpacks:");
+            text.AppendLine("https://github.com/RayesDiyab/KMRP-KOTOR-Modern-Restoration-Patch/blob/master/docs/headless-installer.md");
             return text.ToString().TrimEnd();
         }
 

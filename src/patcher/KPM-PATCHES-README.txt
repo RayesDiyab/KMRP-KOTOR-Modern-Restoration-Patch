@@ -28,6 +28,8 @@ you start the game as usual.
       Options:
         Map notes       Derslok's area-map marker fixes          (on)
         HD item icons   JackInTheBox's high-resolution icons     (on)
+        dialogF.tlk     a translation's female lines for a female
+          support       player, from its dialogf.tlk             (on)
         Debug logs      diagnostic log files beside the game     (off)
 
   KOTOR 1 Native Controller Mod + Xbox HUD.kpatch
@@ -63,6 +65,10 @@ Requirements
     GOG's own swkotor.exe (SHA-256 9C10E045...), or
     Steam's own swkotor.exe (SHA-256 34E6D971...).
 - KOTOR Patch Manager 0.7.1 or later.
+- Not for the European build 514081 that the Polish translation, KGMP
+  and Allard's Russian translation install (SHA-256 F96AC62B... and
+  7B961A14...): KOTOR Patch Manager does not know it. KMRP's installer
+  installs KMRP on it by itself, with no .kpatch file.
 
 Install
 -------

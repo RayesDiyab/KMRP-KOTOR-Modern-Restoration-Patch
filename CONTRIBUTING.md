@@ -116,6 +116,12 @@ breaking them:
   Report the count and how you established it, not just the change.
 - **Disassemble stubs from the raw bytes** you wrote, not from the assembly you
   intended to write.
+- **A new game address needs its build 514081 twin.** Every address is written for
+  514077, and the build translates each through `src/engine/514081-map.json` for the
+  European executable; one the map lacks stops the build (`tools/kmrp_514081.py`).
+  Remake the map with `tools/build_514081_map.py`, which needs both executables, and run
+  `python testing/regression/Test-Build514081.py`
+  ([docs/build-514081.md](docs/build-514081.md)).
 - **Write the site up before you call it done.** Run
 
   ```bash

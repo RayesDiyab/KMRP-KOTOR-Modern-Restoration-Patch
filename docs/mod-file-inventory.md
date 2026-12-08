@@ -270,7 +270,7 @@ in the game folder itself, which mods do not ship in `Override`.
 
 | File | What KMRP does to it | When a mod has its own | Status |
 | --- | --- | --- | --- |
-| `swkotor.exe` | not rewritten on disk since 2026-09-29, but for the 4 GB flag (`IMAGE_FILE_LARGE_ADDRESS_AWARE`, `PeCompatibility`) on the CD and GOG builds; Steam's is left whole, as SteamStub refuses a changed file. Every code change is made in memory by KPM at start, byte for byte in [`binary-inventory.md`](../reverse-engineering/binary-inventory.md) | another exe patch on the same sites is issue 79's part 3 | not a resource |
+| `swkotor.exe` | not rewritten on disk since 2026-09-29, but for the 4 GB flag (`IMAGE_FILE_LARGE_ADDRESS_AWARE`, `PeCompatibility`) on the CD and GOG builds and, since 2026-12-08, the two build 514081 files; Steam's is left whole, as SteamStub refuses a changed file. Every code change is made in memory by KPM at start, byte for byte in [`binary-inventory.md`](../reverse-engineering/binary-inventory.md); on build 514081 by the second build of KMRP's modules, every address translated through `src/engine/514081-map.json` ([`build-514081.md`](build-514081.md)) | another exe patch on the same sites is issue 79's part 3 | not a resource |
 | `binkw32.dll` | moved to `binkw32Hooked.dll` and replaced by KPM's loader, which loads the game's own (`KpmEdition.cs`); put back by restore | a mod that replaces it again unloads KPM; the installer says so | not a resource |
 | `swkotor.ini` | the start size (`[Graphics Options]`) at install; KMRP's own sections (`[KMRP Text]` and others) from the game; backed up in `KMRP\backups` | a settings file, not a mod resource | not a resource |
 

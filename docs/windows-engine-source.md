@@ -8,6 +8,12 @@ layout files in `build-inputs\vanilla-gui` ([build-inputs](../build-inputs/READM
 Neither an editable clean 1.03 executable nor a patched gold snapshot is read by
 `build_kmrp.ps1`.
 
+Since 2026-12-08 the same recipe is built a second time for the European build
+514081: every guard, run and hook address goes through the committed map
+`src/engine/514081-map.json` (`tools/kmrp_514081.py`), which still needs no game
+file at build time; only remaking the map reads both executables
+([build-514081.md](build-514081.md)).
+
 The full Ubuntu cross-build on 2026-10-01 found that `tools/build_kpatch.py`
 still read both files while generating and checking packages. Those reads were
 removed, and the tool itself on 2026-10-04: the packages are now made and checked

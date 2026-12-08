@@ -59,6 +59,8 @@ Design and build documentation. Engine analysis lives one level over, in
 | Document | What it covers |
 | --- | --- |
 | [mod-build-compatibility.md](mod-build-compatibility.md) | Accepted executables, K1CP, K1R and KOTORganizer, KOTOR Patch Manager's hash boundary, and measured limits for other executable patchers. |
+| [translated-executables.md](translated-executables.md) | **Translations (issue 129):** the `swkotor.exe` the Polish and Russian translations and KGMP put in place, the female talk table `dialogf.tlk` (dialogF.tlk Support, on by default), the translated "Points Remaining", and what was played on each executable. |
+| [build-514081.md](build-514081.md) | **KMRP on the European build 514081** (the Polish translation, KGMP 1.1, Allard's Russian 1.72): the address map, the second build of both modules, what is left out on it, and the installs, play and restores that verified it. |
 | [kpm-compatibility.md](kpm-compatibility.md) | **For players with KOTOR Patch Manager:** every patch in KPM's catalog beside KMRP: built in, leave off, conflicts, or no shared bytes, each measured (`tools/kpm_compat_matrix.py`), and what was played. |
 | [eax-openal-soft.md](eax-openal-soft.md) | **Built, issue 117:** how the game decides its EAX level, why DSOAL breaks, and how KMRP gives the game EAX room reverb through OpenAL Soft with no `dsound.dll`: KMRP Reverb, Headphones 3D and the Advanced Sound rows. |
 | [audio-audit-1.6.1.md](audio-audit-1.6.1.md) | The 1.6.1 audit of that sound code: every finding with its evidence and severity, what was fixed, what was kept and why, and what was not heard or not tested. |

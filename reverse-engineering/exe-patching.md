@@ -11,7 +11,8 @@
 > rules are for the tools that edit an executable *file*: the gold chain and its
 > candidates. Until 2026-09-29 that chain's result was what KMRP's installer
 > wrote into `swkotor.exe`. Since then the installer leaves the file's code
-> alone (on the CD 1.03 and GOG builds it sets the large-address flag, one bit;
+> alone (on the CD 1.03 and GOG builds, and since 2026-12-08 the two build 514081
+> files, it sets the large-address flag, one bit;
 > Steam's file is not changed at all), and KMRP's changes are applied in memory
 > each time the game starts, by the modules of its two `.kpatch` files under
 > KOTOR Patch Manager's runtime: the same bytes the gold chain makes, from a

@@ -94,6 +94,11 @@ Checked:
     a bundled patch beside KMRP's that KOTOR Patch Manager's proxy loads, which is its
     author's route under Proton and needs no `WINEDLLOVERRIDES`. Until then the tile was
     disabled, noted "Windows only", because the standalone `dinput8.dll` needed one.
+  - **Issue 129, since 2026-12-08** (shared `src/patcher` code, so the same as on Windows):
+    the **dialogF.tlk Support** tile, on by default, third row's first (`MainWindow.cs`), and
+    the European build 514081 recognised, its second step reading "The European executable
+    (the Polish translation's and KGMP's) detected." **Not run under Proton**, and no
+    AppImage was built with it.
 - **The AppImage** (`tools/build_linux_appimage.sh`, run by `tools/build_linux_installer.ps1`
   in WSL): `dist/KMRP-Linux-<version>-x86_64.AppImage`, packed by appimagetool 1.9.1 (its
   SHA-256 checked). It holds the program, Skia's and HarfBuzz's libraries, a launcher, a

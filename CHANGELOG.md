@@ -161,9 +161,12 @@ update check in any case.
     it on. Off, every player gets the male lines, as on the original executable. Restore
     Defaults turns it on; the AppImage has the same tile.
   - Verified in play on GOG's executable with the Polish tables: female and male saves,
-    character creation and cancelling it, a cut-short `dialogf.tlk`. Not seen in play: Allard's
-    Russian tables, and Steam's executable. `Test-TalkTableGender.py` checks the hooks, their
-    bytes in the CD 1.03 and GOG files, and the recognised hashes.
+    character creation and cancelling it, a cut-short `dialogf.tlk`. On 2026-12-08, installed
+    from the command line, GOG's executable with Allard's Russian tables: the Russian menus,
+    "Осталось очков" on the Abilities step, and Trask's first line (StrRef 10314) with the
+    female forms for a new female character and the male forms for a male one. Not seen in
+    play: Steam's executable with a translation. `Test-TalkTableGender.py` checks the hooks,
+    their bytes in the CD 1.03 and GOG files, and the recognised hashes.
 - **KMRP on the European build 514081: Allard's Russian translation 1.72, KGMP 1.1 and the
   Polish translation (issue 129).** All three replace `swkotor.exe` with that build, which
   KOTOR Patch Manager does not know; players can now keep it and install KMRP directly
@@ -186,7 +189,11 @@ update check in any case.
     with no change made. Restore, settings changes and the 4 GB flag work as on 514077.
   - **Verified** on scratch games with Allard's 1.72 and with KGMP 1.1 Full: installed, both
     modules' 90 engine runs applied, menus, the Load screen and a loaded save with the Xbox
-    HUD at 3440x1440, then uninstalled with every KGMP file as it was.
+    HUD at 3440x1440, then uninstalled with every KGMP file as it was. On 2026-12-08, from
+    the command line: the Polish translation on the European executable and Allard's 1.72,
+    each with a new female and a new male character to Trask's first line (the female and
+    male forms), the translated "Points Remaining", and, on the European executable, a save
+    loaded as female and as male (the game's gender byte 1 and 0); each restored afterwards.
     `Test-Build514081.py` (new, in CI) checks the map against the sources, hooks and engine
     recipe, and with the two executables at hand each translated site's bytes in them.
 - **A command line for unattended installs: `detect`, `install`, `verify`, `uninstall`.**
@@ -219,6 +226,13 @@ update check in any case.
     route, talk tables and mods untouched, and the same folder from the window's operation and
     the command line. `KMRP_TEST_KPM_SETTINGS` points KOTOR Patch Manager's settings at a
     test's own file. Windows only: the AppImage and the Mac app have no command line.
+  - **Tried by hand on 2026-12-08** beyond the test: three translated games installed,
+    played and uninstalled from it (the two entries above); Steam's executable from Windows
+    PowerShell 5.1 (`detect`, a dry run, `install` with the executable left as Steam's,
+    `verify`, `uninstall` and the folder as before); `install` refused with exit 4 while the
+    game ran from the folder and while another installer was installing there. `--help` ends
+    with the guide's address on GitHub, since a player has the installer and not this
+    repository.
 - **Display Mode: Fullscreen, Borderless Window or Windowed (issue 95).** A new arrow row on
   Advanced Graphics Options, between Anisotropy and Frame Buffer Effects, laid out like the
   Anti-aliasing row (the maintainer's design, 2026-12-07). Fullscreen is the default. The
@@ -585,6 +599,15 @@ update check in any case.
 
 ### Fixed
 
+- **Restore Original leaves no Modern Driver Compatibility files behind.** K1DC writes
+  `K1DriverCompat.ini` and `logs\K1DriverCompat.log` beside the game while it runs, and a
+  restore left both, the only files of a played game it kept (found on 2026-12-08 on a GOG
+  game). An install with KMRP's own runtime now records each of them, and `logs`, that is not
+  there yet (a `k1dc` row in `KMRP\kpm.manifest`); a reinstall keeps them and their rows, so
+  edited settings survive it, and Restore Original or a failed install's rollback removes
+  them, and `logs` once empty. A copy that was there before KMRP is the player's and stays.
+  Older installs have no such rows, so their restore still leaves the two files.
+  `Test-InstallerPatch.ps1` cases 8 and 9 check both kinds; seen on the GOG game too.
 - **The sound code audited before 1.6.1 (issue 117).** Every part of the EAX, KMRP Reverb
   and Headphones 3D code was read again on 2026-12-07; the findings, the fixes and what is
   still untested are in [`docs/audio-audit-1.6.1.md`](docs/audio-audit-1.6.1.md). What

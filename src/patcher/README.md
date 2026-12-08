@@ -19,14 +19,19 @@ each resolution's HUD files (no menu screen's layout since 2026-10-30: it lays t
 menus out at run time), and since 2026-10-05 the controller patch, `KOTOR 1 Native Controller
 Mod + Xbox HUD.kpatch`, so no companion folders need to be shipped.
 
-The patcher accepts Steam's, GOG's and the editable 1.03 `swkotor.exe` (`GameExecutable`
-in `KmrpPatcher.cs`), creates recoverable
+The patcher accepts Steam's, GOG's and the editable 1.03 `swkotor.exe`, and since
+2026-12-08 the European build 514081 (the Polish translation's and KGMP 1.1's) and
+Allard's Russian 1.72 (`GameExecutable` in `InstallCore.cs`;
+[docs/build-514081.md](../../docs/build-514081.md)), creates recoverable
 backups, installs KPM's runtime to apply engine fixes in memory, marks it DPI-aware for the current user,
-sets NVIDIA's present method for it where the driver would otherwise show
-half-drawn frames, and configures `swkotor.ini`. Three optional components,
-each on by default and each independent, are chosen under *Advanced Settings*:
-K1 Modern Driver Compatibility, the map-note corrections, and controller
-support. The map notes are an option of KMRP's patch (`map-notes` in
+and configures `swkotor.ini`. Eight tiles under *Advanced Settings* choose what goes
+in, each independent: Native Controller Support, Modern Driver Compatibility, Area Map
+Marker Fixes, HD Item Icons, High FPS Fix (on by itself above 60 Hz), Marked Empty
+Containers, dialogF.tlk Support (since 2026-12-08) and Debug Logs (off); the rest are on
+by default. On build 514081 High FPS Fix, Marked Empty Containers and Modern Driver
+Compatibility are left out, and dialogF.tlk Support changes nothing, as that executable
+reads the female talk table itself. (Until 2026-10-30 it also set NVIDIA's present
+method; [docs/nvidia-present-method.md](../../docs/nvidia-present-method.md).) The map notes are an option of KMRP's patch (`map-notes` in
 `configs\kmrp.ini`); controller support is a patch of its own, `kmrp-controller`,
 installed only while that switch is on (`KpmEdition.cs`; from 2026-10-04 to
 2026-10-05 it was an option of KMRP's patch). See `docs/patcher-ui-build.md` for the
@@ -42,8 +47,8 @@ All other INI sections and settings are preserved.
 
 **Correction, 2026-10-01:** the normal build no longer reads a clean executable
 or gold snapshot, and the installer no longer writes an engine update into
-`swkotor.exe`. Steam's file stays unchanged; supported editable CD/GOG files
-receive only the existing LAA flag. `WindowsEnginePatch.cs`, in
+`swkotor.exe`. Steam's file stays unchanged; supported editable CD, GOG and build
+514081 files receive only the existing LAA flag. `WindowsEnginePatch.cs`, in
 `testing/reference/` since 2026-11-01, specializes the source template and checks
 scaling-field coverage, for the reference tool and not the installer. See the
 [source build reference](../../docs/windows-engine-source.md).
@@ -69,8 +74,10 @@ Step 1 starts at `swkotor.exe` beside the patcher, and otherwise at Steam's KOTO
 record of app 32370, then every library in `steamapps\libraryfolders.vdf`, at
 `steamapps\common\swkotor`, as the Mac installer looks), then GOG's (its registry entry,
 game 1207666283): `GameFolders` in `KmrpPatcher.cs`, since 2026-09-30.
-Step 2, *Detect Game Version*, names the executable it finds -- the Steam version,
-the GOG version or the editable 1.03 `swkotor.exe` -- beside its badge, or says which
+Step 2, *Detect Game Version*, names the executable it finds (the Steam version,
+the GOG version, the editable 1.03 `swkotor.exe`, or since 2026-12-08 "The European
+executable (the Polish translation's and KGMP's) detected." and the same for Allard's
+Russian executable) beside its badge, or says which
 file it could not use; the window checks again whenever it is activated. Until
 2026-09-30 it was *Verify Editable EXE*, and a missing or unsupported executable
 expanded it into a guide linking to the KOTOR Editable Executable on Deadly Stream,
@@ -120,7 +127,12 @@ inputs are `TexturePacks/swpc_tex_gui.erf` and, for the controller patch, the ga
 own layout files in `build-inputs\vanilla-gui` (`build-inputs/README.md`);
 per-resolution font caches are optional.
 
-Automation-only command-line modes are also available:
+Since 2026-12-08 the installer has a command line for unattended installs:
+`detect`, `install`, `verify` and `uninstall`, with presets, every Advanced Setting as
+an option, a JSON config file, `--dry-run`, `--json` and exit codes 0 to 7
+(`CommandLine.cs`, `HeadlessOperations.cs`;
+[docs/headless-installer.md](../../docs/headless-installer.md)). The older
+automation-only modes remain:
 
 ```text
 KMRP-Windows-1.6.0.exe --in-place swkotor.exe 1920x1080

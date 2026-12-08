@@ -326,6 +326,36 @@ Proton: **SteamOS is tested and working** (the maintainer, on a desktop PC with 
 11, with 1.5.1 and with the 1.6 Linux installer); Ubuntu was tested with a development
 build of 1.5. Windows 7 and the Steam Deck: not tested.
 
+### Coming in 1.6.1
+
+Not released yet: on `master`, for Windows unless said. Each item, with what was and was
+not tested, is under [Unreleased] in the [changelog](CHANGELOG.md).
+
+- **Translations' female lines** (issue 129): the Polish translation and Allard's Russian one
+  have a second talk table, `dialogf.tlk`, for the lines that change with the player's sex.
+  KMRP now makes the Steam, GOG and disc 1.03 executables read it for a female character,
+  with a new Advanced Settings tile, **dialogF.tlk Support**, on by default. The Abilities
+  step's "Points Remaining" is in the translation's words. Played with the Polish and the
+  Russian tables on GOG's executable; Steam's with a translation was not seen in play.
+- **The European executable, build 514081** (issue 129): the `swkotor.exe` that the Polish
+  translation, KGMP 1.1 and Allard's Russian 1.72 put in place of the game's is now
+  supported. KMRP and the controller patch install on it; High FPS Fix, Marked Empty
+  Containers and Modern Driver Compatibility are left out there, and KOTOR Patch Manager's
+  app does not support it ([details](docs/build-514081.md),
+  [translations](docs/translated-executables.md)). Played with KGMP, the Polish translation
+  and Allard's 1.72.
+- **Unattended installs from the command line**, for modpacks and scripts
+  ([below](#unattended-installs-modpacks-and-scripts-coming-in-161)).
+- **Display Mode:** Fullscreen, Borderless Window or Windowed, in Advanced Graphics (issue 95).
+- **Sound** (issue 117): EAX room reverb through OpenAL Soft, with no DSOAL, on by default;
+  KMRP Reverb, each room's reverb from its shape; Headphones 3D.
+- **A crash record**, `KMRP\logs\kmrp-crash.log` and a minidump, when the game crashes.
+- **Restore Original removes Modern Driver Compatibility's own settings file and log**, which
+  it writes while the game runs, when they were not there before KMRP.
+- **The Linux AppImage on a Steam Deck** finds the display's resolutions (issue 102; released
+  as the Linux pre-release 1.6.1-beta.1).
+- Controller, HUD and menu fixes, among them issues 103, 104, 110 to 113, 118, 125 and 128.
+
 ---
 
 ## Install
@@ -341,7 +371,7 @@ build of 1.5. Windows 7 and the Steam Deck: not tested.
 | | |
 | --- | --- |
 | Game | *Star Wars: Knights of the Old Republic* (2003 PC release) |
-| `swkotor.exe` | One of three builds, and KMRP refuses every other: **Steam's** (`34E6D971…A439F34C88`), **GOG's** (`9C10E045…DEA91435`), or the **4,042,752-byte editable 1.03 build** (`761F9466…C49E9886`). GOG's and the editable build are also accepted with only the standard Large Address Aware bit already set. |
+| `swkotor.exe` | One of three builds, and KMRP refuses every other: **Steam's** (`34E6D971…A439F34C88`), **GOG's** (`9C10E045…DEA91435`), or the **4,042,752-byte editable 1.03 build** (`761F9466…C49E9886`). GOG's and the editable build are also accepted with only the standard Large Address Aware bit already set. Coming in 1.6.1: the European build 514081 that the Polish translation and KGMP 1.1 install (`F96AC62B…015D8137`), and Allard's Russian 1.72 (`7B961A14…A75D7628`), each also with the Large Address Aware bit set ([details](docs/build-514081.md)). |
 | OS | Windows with .NET Framework 4.x (shipped with Windows 10/11). Linux with Proton: the native Linux installer, or this one through Protontricks; SteamOS is tested and working; Ubuntu was tested with a development build of 1.5; the Steam Deck itself is untested. macOS has its own installer. See [Other platforms](#other-platforms). |
 
 1. Launch KOTOR once so `swkotor.ini` exists.
@@ -357,9 +387,10 @@ build of 1.5. Windows 7 and the Steam Deck: not tested.
 4. Start KOTOR as usual.
 
 **Options.** Advanced Settings (the gear) turns off Modern Driver Compatibility, the
-area-map marker fixes, the HD item icons and controller support, each on its own,
-and turns on D3M0's High FPS Fix and debug
-logs, which are off unless you are asked for them with a bug report. To change one
+area-map marker fixes, the HD item icons, Marked Empty Containers and controller
+support, each on its own, and turns on D3M0's High FPS Fix (on by itself above 60 Hz)
+and debug logs, which are off unless you are asked for them with a bug report.
+1.6.1 adds **dialogF.tlk Support**, on by default, for a translation's female lines. To change one
 later, change it in Advanced Settings and press **Apply New Settings**, which changes
 only what you changed.
 
@@ -436,14 +467,28 @@ The Windows installer also runs from a command line, without its window, for mod
 scripts: `detect`, `install`, `verify` and `uninstall`, with presets, every Advanced Setting
 as an option, a JSON config file, `--dry-run`, JSON output and exit codes that say what went
 wrong. It runs the same install as the window, refuses what the window refuses, and never
-writes the player's saved settings. Not in 1.6.0.
+writes the player's saved settings. Not in 1.6.0: it comes with the 1.6.1 installer.
+
+**How to reach it.** There is nothing extra to download: it is the same
+`KMRP-Windows-1.6.1.exe`. Double-clicked, it opens the window; given a command, it runs
+without one.
+
+1. Open a terminal in the folder that holds the installer: in File Explorer, right-click
+   the folder's empty space and choose **Open in Terminal**, or type `cmd` in the address bar
+   and press Enter.
+2. See the commands: `.\KMRP-Windows-1.6.1.exe --help | Out-Host` in PowerShell (Windows
+   Terminal's default), or `KMRP-Windows-1.6.1.exe --help` in a Command Prompt.
+3. Install, for example:
 
 ```bat
 KMRP-Windows-1.6.1.exe install --game-dir "C:\Games\KOTOR" --preset recommended --non-interactive
 ```
 
-In PowerShell pipe it (`| Out-Host`), or it does not wait. Everything else is in
-[docs/headless-installer.md](docs/headless-installer.md).
+In PowerShell always pipe it (`| Out-Host`, or `| ConvertFrom-Json` with `--json`): the
+installer is a window program, and unpiped PowerShell neither waits for it nor gets its exit
+code. A batch file waits by itself. The guide, with the exit codes, the JSON output, a config
+file and a modpack example, is [docs/headless-installer.md](docs/headless-installer.md);
+`--help` ends with its address.
 
 ### Other platforms
 
@@ -496,7 +541,7 @@ the [Linux, Proton, and Steam Deck guide](docs/linux-proton-steam-deck.md).
 | `Override` | Nothing. |
 | Windows | A per-user compatibility value that marks the game DPI-aware ([details](docs/windows-dpi-scaling.md)). |
 | NVIDIA driver | Nothing set since 1.6. The **Prefer native** for `swkotor.exe` that 1.5 set where the global present method would show half-drawn frames is removed again, if it is still KMRP's ([details](docs/nvidia-present-method.md)). |
-| Optional | *Modern Driver Compatibility* adds its patch to `patches\` and `patch_config.toml`; on Windows 7 and 8, its loader (`dinput8.dll`) and payload beside the game. |
+| Optional | *Modern Driver Compatibility* adds its patch to `patches\` and `patch_config.toml`; on Windows 7 and 8, its loader (`dinput8.dll`) and payload beside the game. While the game runs it writes its own `K1DriverCompat.ini` and `logs\K1DriverCompat.log` beside the game; from 1.6.1 Restore Original removes them when they were not there before KMRP. |
 
 Every change is recorded with hashes in manifests in the `KMRP` folder (beside the
 game until 2026-10-20), and **Restore Original** reverses each from those records. In a game folder where KOTOR Patch
@@ -515,7 +560,10 @@ KMRP-Windows-1.6.0.exe --export-kpm-patches <folder>
 
 The resolution given to `--in-place` is where `swkotor.ini` starts the game.
 `--apply-settings` is Apply New Settings. `--apply`, which wrote a patched copy of the
-executable, was removed in 1.6.
+executable, was removed in 1.6. From 1.6.1 the commands `detect`, `install`, `verify` and
+`uninstall` do the same with exit codes and JSON for scripts
+([Unattended installs](#unattended-installs-modpacks-and-scripts-coming-in-161)); these
+switches stay as they are.
 
 </details>
 
