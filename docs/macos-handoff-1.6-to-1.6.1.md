@@ -99,7 +99,7 @@ Mac's own code needs the change.
 | 185 | KMRP on the Windows European build 514081 (Allard's Russian 1.72, KGMP, the Polish translation): an address map and a second build of both modules (issue 129) | 00748fa | Windows only |
 | 186 | Every controller glyph at 80% of its button or of one text line (the dialogue A 100%), HUD cues as they were (issue 131) | 0588f67 | Port |
 | 187 | Every HD Font and Original Font glyph on whole pixels: each atlas cell made again at its drawn size (`K1AtlasAtSize.h`, replaces item 155's packing) | 0588f67 | Port |
-| 188 | Bastila's blade yellow in her party selection picture, `po_pbastila3.tga` (issue 134) | not yet committed | Shared: rebuild |
+| 188 | Bastila's blade yellow in her party selection picture, `po_pbastila3.tga` (issue 134) | 022bade | Shared: rebuild |
 
 **Not fixed on Windows**, so nothing for the Mac yet (2026-12-07): issue 120 (mouse and pad;
 the README now points at Steam Input's layout, no code change), and the gameplay reports
