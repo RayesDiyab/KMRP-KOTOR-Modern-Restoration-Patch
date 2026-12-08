@@ -97,8 +97,8 @@ Mac's own code needs the change.
 | 183 | The code page reader's floor: no code page under nine tenths of the letters, the game's own fonts (issue 129's audit) | 00748fa | Shared |
 | 184 | dialogF.tlk Support, an Advanced Settings option, on by default, for item 181's hooks (issue 129) | 00748fa | Port, with item 181 |
 | 185 | KMRP on the Windows European build 514081 (Allard's Russian 1.72, KGMP, the Polish translation): an address map and a second build of both modules (issue 129) | 00748fa | Windows only |
-| 186 | Every controller glyph at 80% of its button or of one text line (the dialogue A 100%), HUD cues as they were (issue 131) | not yet committed | Port |
-| 187 | Every HD Font and Original Font glyph on whole pixels: each atlas cell made again at its drawn size (`K1AtlasAtSize.h`, replaces item 155's packing) | not yet committed | Port |
+| 186 | Every controller glyph at 80% of its button or of one text line (the dialogue A 100%), HUD cues as they were (issue 131) | 0588f67 | Port |
+| 187 | Every HD Font and Original Font glyph on whole pixels: each atlas cell made again at its drawn size (`K1AtlasAtSize.h`, replaces item 155's packing) | 0588f67 | Port |
 
 **Not fixed on Windows**, so nothing for the Mac yet (2026-12-07): issue 120 (mouse and pad;
 the README now points at Steam Input's layout, no code change), and the gameplay reports
