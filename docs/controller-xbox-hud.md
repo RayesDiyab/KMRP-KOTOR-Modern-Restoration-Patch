@@ -565,7 +565,10 @@ With this HUD:
 - **Sizes.** All from the line height of the label's font as loaded: the picture
   that and three eighths more (22 beside 16, as the B in the combat-mode message),
   nine sixteenths of it either side of the picture, the line's height at the box's
-  ends, a third of it above and below.
+  ends, a third of it above and below. *Changed 2026-12-08 (issue 131):* the
+  picture is now `KmrpGlyphSize::SquarePictureSide` of the line, so its glyph is 80%
+  of the line rather than a line and three eighths; the gaps are unchanged
+  ([`controller-glyph-sizing.md`](controller-glyph-sizing.md)).
 - **Checked every frame.** The game writes the reason and the rectangles anew at
   every pause; what is there is compared with what was set and set again when it
   differs.

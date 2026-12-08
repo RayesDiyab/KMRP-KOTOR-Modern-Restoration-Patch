@@ -803,9 +803,7 @@ void MakeScreen(void* manager, void* owner) {
     defaultsGlyph = KmrpOptionsPad::Glyph{}; defaultsGlyph.label = marks[0]; defaultsGlyph.button = defaults; defaultsGlyph.code = 'y';
     otherGlyph = KmrpOptionsPad::Glyph{}; otherGlyph.label = marks[1]; otherGlyph.button = other; otherGlyph.code = 'x';
     backGlyph = KmrpOptionsPad::Glyph{}; backGlyph.label = marks[2]; backGlyph.button = back; backGlyph.code = 'b';
-    // Default and Close on the pixels of Graphics Options' own Y and B (K1OptionsPad.h);
-    // the other tab's X has no counterpart there and stands beside its caption.
-    defaultsGlyph.badge = "kmrpy_optgfxdef"; backGlyph.badge = "kmrpb_optgfx";
+    // Each glyph placed as Graphics Options places its own Y and B (K1OptionsPad.h).
     for (void* button : {tabs[0], tabs[1], defaults, other, back}) KmrpOptionsPad::SkipFocus(button, true);
     EngineFn<Event>(0x41AB20)(linkSizes, 0x27, p, reinterpret_cast<void*>(&ToggleLink));
     EngineFn<Event>(0x41AB20)(tabs[Pc], 0x27, p, reinterpret_cast<void*>(&SelectPc));

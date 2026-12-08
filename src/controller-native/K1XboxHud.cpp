@@ -45,6 +45,7 @@
 #include <windows.h>
 #include "K1EngineAddresses.h"
 #include "K1Rect.h"
+#include "K1GlyphSize.h"
 #include "K1EngineMemory.h"
 #include "K1FontInfo.h"
 #include <algorithm>
@@ -479,7 +480,7 @@ void CombatMessage(void* hud, void* client, int width)
         At<float>(backText, kTextOpacity) = At<float>(messageText, kTextOpacity);
         // The whole line centred: the two texts' widths, with the button between.
         // Everything from the line's own height, as the pause notice is made: the
-        // picture a line and three eighths tall, nine sixteenths of a line between it
+        // picture's glyph 80% of the line, nine sixteenths of a line between it
         // and the words, and each text's width from its font, so that neither can
         // break. Until 2026-10-09 the picture was 22 px and the gaps 9, right beside a
         // 16 px font, and the widths were the engine's, to the nearest 10: at 3840x2160
@@ -490,7 +491,9 @@ void CombatMessage(void* hud, void* client, int width)
         LabelFont font;
         const bool measured = FontOfLabel(message, font);
         const int lineHeight = measured ? font.lineHeight : 16;
-        const int size = measured ? lineHeight + lineHeight * 3 / 8 : kButtonSize;
+        // The picture's glyph 80% of the line by the one rule (K1GlyphSize.h; issue 131),
+        // a square picture (SquarePictureSide); until 2026-12-08 a line and three eighths.
+        const int size = measured ? KmrpGlyphSize::SquarePictureSide(lineHeight) : kButtonSize;
         const int gap = measured ? (lineHeight * 9 + 8) / 16 : kButtonGap;
         const int slack = measured ? lineHeight / 2 : 0;
         int first = LineWidth(message), second = LineWidth(back);
@@ -1748,13 +1751,15 @@ bool PauseNotice(void* pause, void* client, int room, int frameWidth)
     }
     At<int>(press, kControlFlags) |= kControlVisible;
 
-    // One line: the picture as tall as the line and three eighths more (22 pixels
-    // beside a 16-pixel font, as in the combat-mode message), nine sixteenths of the
+    // One line: the picture's glyph 80% of the line (below; as in the combat-mode
+    // message), nine sixteenths of the
     // line between it and the words on either side, the line's height at the box's
     // ends and a third of it above and below the picture. A label's rectangle is its
     // words' width and half a line more on each side, so that the words, centred in
     // it, stand where they are meant to and cannot break.
-    const int glyph = lineHeight + lineHeight * 3 / 8;
+    // The picture's glyph 80% of the line by the one rule (K1GlyphSize.h; issue 131), a
+    // square picture (SquarePictureSide); until 2026-12-08 a line and three eighths.
+    const int glyph = KmrpGlyphSize::SquarePictureSide(lineHeight);
     const int gap = (lineHeight * 9 + 8) / 16;
     const int end = lineHeight, edge = lineHeight / 3, slack = lineHeight / 2;
     int firstWide = wide(first), secondWide = wide(second);

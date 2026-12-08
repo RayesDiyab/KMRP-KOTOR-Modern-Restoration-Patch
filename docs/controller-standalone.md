@@ -600,7 +600,7 @@ layout. Where it stands is the maintainer's, set over four builds he looked at:
 | --- | --- |
 | The buttons | made wide enough for badge and caption; both get the wider of the two needs and grow about their own middles; a layout whose buttons are wide enough is left alone |
 | The caption | keeps the number of lines its layout gives it ("Auto / Level Up" stays two), centred in the button right of the badge |
-| The badge | at the button's left end, so the two stand under each other |
+| The badge | at the button's left end, so the two stand under each other. *Since 2026-12-08 (issue 131):* its glyph is 80% of the button's height, or of one caption line when the caption wraps ([`controller-glyph-sizing.md`](controller-glyph-sizing.md)) |
 | The room | three quarters of the badge's height at each end, a third of it between badge and caption |
 
 Nothing is a fixed place or size: the badge's height is a share of the button's,

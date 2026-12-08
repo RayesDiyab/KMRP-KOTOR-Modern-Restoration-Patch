@@ -311,15 +311,18 @@ Lanczos and a steepness-7 coverage curve (after `jryantomes/kmdlswap` commit
 `31bd877`). HD Original took its place and its number (section 5).
 
 Both HD sets are baked at six times the original fonts' size, the size 100% text
-is drawn at on a 2160-line screen (3x until 2026-10-18). The runtime fits each HD
-atlas to the size it is drawn at (`FitAtlas` in
+is drawn at on a 2160-line screen (3x until 2026-10-18). Until 2026-12-08 the runtime
+fitted each HD atlas whole to the size it is drawn at (`FitAtlas` in
 [K1RuntimeAssets.cpp](../src/controller-native/K1RuntimeAssets.cpp): each new texel
-the area average of the 6x texels it covers, alpha only for white atlases) and sets
-`texturewidth` to the fitted width, so the atlas is drawn one texel to one pixel at
-every text size. Original Font keeps its atlas; only its TXI dimensions change.
+the area average of the 6x texels it covers, alpha only for white atlases) and set
+`texturewidth` to the fitted width, so the atlas was drawn one texel to one pixel at
+every text size. Since 2026-12-08 each cell is made again by itself on whole pixels
+(below, and section 5, "Correction: letters off their line, lines past their row").
+Until 2026-12-08 Original Font kept its atlas and only its TXI dimensions changed; since
+then its cells are made again at the drawn size like HD Font's.
 
 **Since 2026-12-06 an HD atlas is packed before it is fitted** (`KmrpAtlasCompact::Compact`
-in [K1AtlasCompact.h](../src/controller-native/K1AtlasCompact.h), called from `CachedFont`).
+in `K1AtlasCompact.h`, removed 2026-12-08, called from `CachedFont`).
 Since issue 122 an atlas holds the letters of six code pages and a game uses one, so the
 cells the game's TXI uses are copied into the least square, a multiple of 4 pixels a side,
 that holds them. Every coordinate span becomes the old one times the old side over the new,
@@ -330,6 +333,35 @@ square, because the engine scales the step between lines by `texturewidth` too; 
 oblong version laid the Options description's lines over each other (section 5,
 "Correction: the Options description's lines overlapped"). At the bake size the 17 atlases
 take 110 to 115 MB by code page instead of 320 MB (KMRP 1.6.0: 236 MB).
+
+**Since 2026-12-08 every glyph is on whole pixels** (`KmrpAtlasAtSize::Build` in
+[K1AtlasAtSize.h](../src/controller-native/K1AtlasAtSize.h), called from `CachedFont` and
+`OverrideFontFitted`, for every style; it replaces both the packing and `FitAtlas`). Each
+cell the code page's TXI uses is resampled by itself to its drawn size, each new texel the
+average of the old ones it covers whether the cell shrinks (HD Font, Modded Font) or grows
+(Original Font, 1.68 times at 1440 lines), its width rounded to the nearest
+whole texel, its height up to one, the glyph centred across the rounding with its top kept
+(a letter tight to its cell, as fnt_galahad14's are, is moved inside the rounded width, or
+narrowed to it, so no ink is cut). The cells go into a square a power of two a side, 2
+texels apart, every corner a whole texel over that power, which a float holds exactly;
+`texturewidth` is the side over 100 times the credits' extra scale, rounded up to a
+millionth and a millionth over, so no width comes out a float step under its whole number;
+`spacingR` is rounded to whole pixels. The square stays square for the line step (above).
+Its cost: a power-of-two square holds 2.35 times the texels of the packed square by the
+median (0.72 to 4.75 times, 148 pairs measured in the test game's cache). Cached names
+carry a `w` (`kmrfho04-w3E051EB8`, `ovrw-...`), because the cache folder is named after the
+asset pack, which a build of the module alone keeps. Saving a new text size remakes
+Original Font's atlases as well (`FitFonts` in K1TextOptions.cpp left Original Font out
+until then). The build's caption measure (`shared_font_txi`, `ReferenceTxi`) still takes
+the whole-atlas fit, on purpose: a set stays the same file, and each glyph drawn is within
+half a pixel of the width measured. Checked against the new widths on 2026-12-08 (the
+blend helper run on all 66 sets with both, and every Controller Layout caption's box
+against its new width): the helper writes 57 of the sets' `kmrplayout.gui` differently,
+boxes up to 8 px wider or narrower, but no caption the build sized for one line overflows
+its box (781 of 858; the tightest keeps 8 px, "Previous target / Prev tab" at 1360x768,
+15.2 px before), and the 77 sized for two lines need at most 1.76 box widths. The module
+measures the remappable rows' captions again in the live font as the screen opens
+(K1ControllerLayout.cpp, `layoutDrawing`).
 
 A change of size on the page shows at once through the metrics alone, which stretches the atlas
 fitted to the size before, and is a fair preview. Fitting all eighteen takes over a second the
@@ -442,8 +474,9 @@ what each name links to. So a name left to `Override` at the start (Modded Font 
 **An Override font larger than it is drawn is fitted like KMRP's own** (`OverrideFontFitted`
 in [K1RuntimeAssets.cpp](../src/controller-native/K1RuntimeAssets.cpp)). An uncompressed
 32-bit `.tga` whose `.txi` `fontheight` is above the drawn size is read and fitted to it
-(`FitAtlas`, `FontTxiAtHeight`, `texturewidth` set to the fitted width) into
-`fonts\ovr-<name>-<id>-<size>` in the cache. `<id>` is FNV-1a over both files' sizes and
+(`FitAtlas`, `FontTxiAtHeight`, `texturewidth` set to the fitted width; since 2026-12-08
+`KmrpAtlasAtSize::Build`, every glyph on whole pixels, section 3) into
+`fonts\ovr-<name>-<id>-<size>` in the cache (`ovrw-` since 2026-12-08). `<id>` is FNV-1a over both files' sizes and
 last-write times, so a changed file is a new copy and an unchanged one is made once. The
 mod's files are only read; one shown as it is is copied, not hard-linked, as a link's
 attributes are the file's. A change of text size on the page fits them again, as HD Font's
@@ -697,6 +730,66 @@ because their sides are any multiple of 4, not only the old side over a power of
 
 **Not checked.** Other screens and lists, other code pages, other text sizes and
 resolutions, the Mac.
+
+### Correction: letters off their line, lines past their row (2026-12-08)
+
+**What was seen.** The maintainer, from 800x600 captures of the conversation reply list
+taken for issue 131: letters not on one horizontal line, the space between them uneven,
+"not the case in the HD font in 1.6"; and reply lines cut off at the row's right edge
+("who woul", "wh"), which KMRP had been thought to prevent.
+
+**Why.** Both came from fitting the whole atlas (`FitAtlas`, section 3). The font builder's
+rows are 100 px apart (96 px cells, a 4 px gap), so scaled by 1/6 at 800x600 they began
+16.667 texels apart, each a third of a texel off the last.
+
+* *Off the line.* Each glyph is drawn from its own corner in the atlas, so corners a
+  different fraction of a texel off land a pixel apart: e one pixel below n, their rows at
+  66.667 and 83.333 texels. KMRP 1.6.0 had every lower-case letter in one row of the atlas,
+  so they shared one fraction; the packing of 2026-12-06 spread them over several rows.
+* *Past the row.* A glyph's width came out a fraction (8.408 px for fnt_d16x16b's a). The
+  line breaker (`0x0045A2F0`) adds each width truncated to a whole pixel,
+  `trunc((u span x texturewidth + spacingR) x scale x 100 + 0.25)` (`0x0045A552` to
+  `0x0045A56D`), but Draw (`0x0045A850`) advances the pen by the untruncated float
+  (`0x0045AF6F`). So the breaker filled lines the draw made wider: 694, 700 and 712 px in
+  a 688 px reply row, cut at the row's edge. KMRP 1.5 baked every size on whole pixels, so
+  neither fault showed then.
+
+**The fix.** Every glyph on whole pixels (section 3, "Since 2026-12-08"), so the breaker's
+truncation takes nothing away and every corner is a whole texel.
+
+**Checked.** `Test-AtlasAtSize.py` (quick group) makes 1,053 atlases (17 fonts in six code
+pages at nine scales, fnt_galahad14, and Original Font's 18 at seven scales from 0.84 to
+2.53 times) through the module's own code and holds each to a
+power-of-two square, whole-texel corners, whole widths (within 0.00003 px measured; within
+half a pixel of the exact width), whole `spacingR`, one cell height (rounded up), no
+touching cells, the ink's mass within 3% and its middle where it was; it first proves that
+the whole-atlas fit fails the width and corner checks. In the test game at 800x600 with a
+Russian `dialog.tlk` (module SHA-256
+`254377F41BB294F9A09AC719AE372946A43722ADD7532E66736E6F5628BC1FF8`): a five-line reply
+fixture wraps inside its rows, "would", "who" and "from" whole and on the next line where
+they do not fit, the lines' ink ending at x 736, 746, 725, 681 and 410 against the row's
+edge at 751; the first line's letters all stand on row 512 (one descender at 514), where
+before e and n stood a row apart; the character creation screen draws Cyrillic sharp.
+At 3440x1440 (module `95A0AFF0D1FD70D9172C160F098F54A5EF9BC51E47C4BF6FEC31DA1DC55BDBEB`):
+the replies wrap inside the row, the longest line's ink ending at x 3248; round letters (O,
+e, o, s) end a pixel row below n, l and H, as they do in the HD atlas itself (2 texels
+lower at the bake size, the typeface's overshoot).
+
+**Original Font, the same day.** It had the same fault: modelled from its TXIs, a
+100-character line drawn up to 47 px wider than the breaker measured at 1080 lines and 34 px
+at 600 (under 6 px at 1440); seen at 800x600, "woul" and "wh" cut at the row's edge. Its
+cells are now made the same way (above). Seen with the English `dialog.tlk`: at 800x600 the
+fixture wraps whole words inside the row, ink ending at x 736, 747 and 725 against 751; at
+3440x1440 the letters are as sharp as the card drew the enlarged atlas. Growing by linear
+blending was tried first and rejected: seen at 3440x1440 it blurred the letters, and it
+lost up to 12% of the ink of a letter touching its cell's side (Test-AtlasAtSize). With
+area averaging t, u, s and a end a pixel row below n at 3440x1440: the game's atlas gives
+them a faint row (alpha 67 of 255) under the line that n does not have, which the card's
+sharper sampling dropped.
+
+**Not checked.** Other screens and text sizes in game, the Mac (handoff item 187). Found
+while looking and left as it was: in fonts 1.1, Cyrillic Л is drawn wider and у with a
+wider right side than the original font's.
 
 ### Three mutually exclusive native font choices
 

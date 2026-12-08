@@ -516,11 +516,12 @@ int main(int argc,char** argv) {
             release();Back(current,nullptr,nullptr);
             At<unsigned>(warningBox,BoxFlags)&=~1u;WarningClosed(warningBox,nullptr,nullptr);frame();
             assert(style==HdOriginal && !Unsaved() && closing());keepOpen();release();
-            // Original Font has no atlas to fit: Save only writes.
+            // Original Font's atlases are made at their drawn size too since 2026-12-08: Save
+            // fits them as HD Font's (until then it kept its atlas, and Save only wrote).
             SelectOriginal(current,nullptr,nullptr);frame();release();
             Input(current,nullptr,0x29,1);frame();frame();assert(!Unsaved());
             const int original=Mock::applies;slide(15);Input(current,nullptr,0x29,1);frame();frame();
-            assert(Mock::applies==original && !Unsaved());
+            assert(Mock::applies==original+1 && !Unsaved());
             // The icon slider and the link count as changes too.
             At<int>(iconSlider,0x74)=3;frame();assert(Unsaved() && !greyed());
             Input(current,nullptr,0x29,1);frame();frame();assert(!Unsaved() && saved.icon==iconSize);

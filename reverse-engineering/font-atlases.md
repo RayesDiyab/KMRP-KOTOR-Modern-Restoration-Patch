@@ -119,7 +119,8 @@ ships is not known.
    (see the packaging bug in fact 7) or a vertically mirrored atlas (fact 6).
    Do not "fix" a texturewidth/atlas-size mismatch by forcing them equal; that
    just removes the scaling. KMRP relies on this a second way since 2026-12-06:
-   a packed HD atlas (`K1AtlasCompact.h`) is a smaller square, its spans as
+   a packed HD atlas (`K1AtlasCompact.h`, until 2026-12-08; since then
+   `K1AtlasAtSize.h`, fact 2a) is a smaller square, its spans as
    many times longer as its side is shorter and `texturewidth` as many times
    smaller, so the image shrinks and the products stay. **`texturewidth` scales
    the step between lines too**, not only widths: the text Draw (`0x0045A850`)
@@ -137,7 +138,23 @@ ships is not known.
    `sscanf("%f")` into a float (`0x00463570`), so a width or step is the
    difference of two floats: written in six decimals, a coordinate is up to half
    a millionth off, a thousandth of a pixel at a 2000-pixel fitted atlas; KMRP
-   writes packed corners with nine decimals.
+   writes packed corners with nine decimals (twelve since 2026-12-08).
+2a. **The line breaker counts whole pixels; Draw does not.** The breaker
+   (`0x0045A2F0`) adds each glyph's width as
+   `trunc(((u span x texturewidth + spacingR) x scale x 100) + 0.25)`
+   (`0x0045A552` to `0x0045A56D`); Draw (`0x0045A850`) moves its pen by the same
+   width untruncated (`0x0045AF6F`). An atlas whose widths are fractions of a
+   pixel is therefore drawn wider than the breaker measured, and a full line
+   runs past its box: 694, 700 and 712 px in a 688 px reply row at 800x600,
+   with the whole atlas fitted by 1/6 (KMRP until 2026-12-08). The stock
+   atlases and KMRP 1.5's baked sets have whole widths. Since 2026-12-08 KMRP
+   makes every cell again at its drawn size on whole pixels
+   (`K1AtlasAtSize.h`): widths whole, corners whole texels in a power-of-two
+   square, which a float holds exactly, so a letter is also drawn from a whole
+   pixel and every letter of a line stands on the same row (a corner a third of
+   a texel off put e a pixel below n). Original Font, whose TXI alone was scaled
+   until the same day, had fractional widths too (lines cut at 800x600) and is
+   made the same way since, its cells grown by area average.
 
 3. **Glyphs are NOT laid out on a uniform grid.** Most fonts use fixed square
    cells, but `fnt_galahad14` packs glyphs proportionally — 154 distinct `u`

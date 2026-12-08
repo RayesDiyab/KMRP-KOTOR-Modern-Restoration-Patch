@@ -91,9 +91,9 @@ does it, checked as stated), **doc** (a Windows document to correct).
 | 20 | Xbox-style HUD: an action slot that was parked comes back as it was, so a slot the game had shown does not stay missing | **built on Windows, 2026-10-09**, not seen in the game: `g_shownWhenParked` in `src/controller-native/K1XboxHud.cpp`, at the three places a parked slot's button is hidden or shown again |
 | 21 | Xbox-style HUD: the trigger's picture in the pause box drawn huge for a frame each time the game rewrites the pause reason | **built on Windows, 2026-10-09**: two hooks on `CSWGuiInGamePause::SetPauseReason` (`0x006C00C0`, `0x006C02A4`; `KmrpXboxHudPauseReasonK1` and `KmrpXboxHudPauseReasonDoneK1` in `src/controller-native/K1XboxHud.cpp`). The pause box seen as one line left of the minimap with them; the one-frame fault itself was not looked for before or after |
 | 22 | After a change of resolution in the game, the conversation's black panel over most of the picture | **built on Windows, 2026-10-09**, not seen in the game before or after: `KmrpRuntimeLayoutDimensions` in `src/controller-native/K1RuntimeLayout.cpp` leaves a panel loaded at the size it is laying out for (`Panel::width`, `height`, from the manager's size at `KmrpPanelLayoutStartK1`) |
-| 23 | Controller badges: never less than three quarters of the button's height (the container's badges were a quarter of it under the rule of master `843320b`) | **to do**: the same rule and the same table are Windows'; not looked at on Windows |
+| 23 | Controller badges: never less than three quarters of the button's height (the container's badges were a quarter of it under the rule of master `843320b`) | **to do**: the same rule and the same table are Windows'; not looked at on Windows. *Later built on Windows (`K1UniformBadge`), then removed 2026-12-08 (issue 131):* every glyph is now 80% of its button, or of one text line, with no floor ([`controller-glyph-sizing.md`](controller-glyph-sizing.md)) |
 | 24 | Message popup: the widening step follows the screen (40 px at 720 lines), so a long text no longer makes a tall, narrow box at 4K | **to do**: the same loop and the same unscaled 40 on Windows (`0x006253A0`); not looked at on Windows |
-| 25 | Xbox-style HUD: the combat-mode message's picture, gaps and widths from the font's line height (the picture was 22 px at any size, and the first text broke in two lines at 4K) | **to do**: `K1XboxHud.cpp` has the same 22 and 9; not looked at on Windows |
+| 25 | Xbox-style HUD: the combat-mode message's picture, gaps and widths from the font's line height (the picture was 22 px at any size, and the first text broke in two lines at 4K) | **to do**: `K1XboxHud.cpp` has the same 22 and 9; not looked at on Windows. *Later built on Windows as a line and three eighths; since 2026-12-08 (issue 131) the picture is `KmrpGlyphSize::SquarePictureSide` of the line, its glyph 80% of the line ([`controller-glyph-sizing.md`](controller-glyph-sizing.md))* |
 | 26 | The store row's stack count: width, height and place below the row's top follow the icon (it stood beside the icon's upper corner at 4K) | **to do**: Windows scales only the inventory's label; not looked at on Windows |
 
 ## 1. Message popups fitted to their contents
@@ -892,6 +892,11 @@ the label is wider than its button, as every label was before `843320b`, and is 
 glyph beside the caption as before. The case the fit both ways was made for is not touched:
 the main menu's Quit comes out at 0.79 of its row (64 of 81).
 
+*Windows, 2026-12-08 (issue 131):* this floor is gone on Windows. A glyph there is
+80% of its button's height, held to the button's width where that is narrower; the
+Mac keeps `UniformBadge` until item 186 of
+[`macos-handoff-1.6-to-1.6.1.md`](macos-handoff-1.6-to-1.6.1.md). [`controller-glyph-sizing.md`](controller-glyph-sizing.md).
+
 **For Windows.** The same three lines at the end of `K1UniformBadge`
 (`vendor/K1XboxControls.cpp`), not for `byHeight`. Worth a look at every screen whose badge
 texture is a long strip: the rows of `K1ControllerBadgeShapes.inc` whose width is more than
@@ -951,6 +956,10 @@ three eighths tall, there are nine sixteenths of a line between it and the words
 side, each text's width is the sum of its glyphs' widths (`Wide`), and the first label, whose
 text is centred in it, has half a line to spare on either side. The engine's measure is kept
 where it is the larger, and the old numbers where the font cannot be read.
+
+*Windows, 2026-12-08 (issue 131):* the picture is no longer a line and three eighths
+there but `KmrpGlyphSize::SquarePictureSide` of the line, so its glyph is 80% of the
+line; the gaps and widths are unchanged. [`controller-glyph-sizing.md`](controller-glyph-sizing.md).
 
 **For Windows.** `K1XboxHud.cpp` has the same two constants (`kButtonSize = 22`,
 `kButtonGap = 9`) and the same `LineWidth`; its pause notice already measures the font the

@@ -46,7 +46,7 @@
 #include "KmrpOptions.h"
 #include "K1AssetPack.h"
 #include "K1CodePage.h"
-#include "K1AtlasCompact.h"
+#include "K1AtlasAtSize.h"
 #include "K1PartyRosterGui.h"
 #include "K1PartyRosterState.h"
 #include "K1ResourceFolder.h"
@@ -702,90 +702,11 @@ bool SetTxiField(std::vector<unsigned char>& data, const char* key, double value
     return found;
 }
 
-// One axis of an image resampled: each new texel the average of the old ones it
-// covers, weighted by how much of each it covers (shrinking), or the two nearest
-// blended by distance (growing). `stride` is how far apart one line's texels are.
-void ResampleAxis(const std::vector<float>& in, int inLength, int lines, int stride, int lineStride,
-                  std::vector<float>& out, int outLength, int outStride, int outLineStride)
-{
-    const double scale = static_cast<double>(inLength) / outLength;
-    for (int o = 0; o < outLength; ++o) {
-        // The weights for this texel, the same for every line.
-        double start = o * scale, end = (o + 1) * scale;
-        int first, last;
-        double weights[64];
-        if (scale >= 1.0) {
-            first = static_cast<int>(start);
-            last = (std::min)(inLength - 1, static_cast<int>(std::ceil(end)) - 1);
-            if (last - first >= 64) last = first + 63;
-            for (int i = first; i <= last; ++i)
-                weights[i - first] = ((std::min)(end, i + 1.0) - (std::max)(start, static_cast<double>(i))) / scale;
-        } else {
-            const double centre = (o + 0.5) * scale - 0.5;
-            first = (std::max)(0, static_cast<int>(std::floor(centre)));
-            last = (std::min)(inLength - 1, first + 1);
-            const double t = (std::min)(1.0, (std::max)(0.0, centre - first));
-            weights[0] = last == first ? 1.0 : 1.0 - t;
-            if (last != first) weights[1] = t;
-        }
-        for (int line = 0; line < lines; ++line) {
-            double sum = 0.0;
-            for (int i = first; i <= last; ++i) sum += weights[i - first] * in[static_cast<size_t>(line) * lineStride + static_cast<size_t>(i) * stride];
-            out[static_cast<size_t>(line) * outLineStride + static_cast<size_t>(o) * outStride] = static_cast<float>(sum);
-        }
-    }
-}
-
-// An HD style's atlas (an uncompressed 32-bit TGA, white letters in alpha, as
-// tools/build_scaled_fonts.write_tga writes them) made `factor` times its size, so it
-// is drawn one texel to one pixel. Its UVs are fractions of the atlas, so they stay
-// right; the TXI is given the new width. False if the file is not such a TGA.
-bool FitAtlas(std::vector<unsigned char>& tga, float factor, int& newWidth)
-{
-    if (tga.size() < 18 || tga[1] != 0 || tga[2] != 2 || tga[16] != 32) return false;
-    const size_t offset = 18 + tga[0];
-    const int width = tga[12] | (tga[13] << 8), height = tga[14] | (tga[15] << 8);
-    // In 64 bits: the atlas can be a player's file in Override, and 65,535 x 65,535 x 4 wraps
-    // this module's 32-bit size_t to a small number that would pass.
-    if (width <= 0 || height <= 0 ||
-        tga.size() < offset + static_cast<unsigned long long>(width) * height * 4) return false;
-    newWidth = (std::max)(1, static_cast<int>(std::lround(width * factor)));
-    const int newHeight = (std::max)(1, static_cast<int>(std::lround(height * static_cast<double>(newWidth) / width)));
-    if (newWidth == width && newHeight == height) return true;
-    // The header holds 16 bits a side, and the work planes must fit the address space.
-    if (newWidth > 0xFFFF || newHeight > 0xFFFF ||
-        static_cast<unsigned long long>(newWidth) * newHeight * 4 > (64ull << 20)) return false;
-    const size_t pixels = static_cast<size_t>(width) * height;
-    // White letters (the baked atlases) need only their alpha resampled; an atlas with
-    // colour in it (fnt_galahad14, the original's own letters with their dark edge) has
-    // every channel resampled.
-    bool white = true;
-    for (size_t i = 0; i < pixels && white; ++i)
-        white = tga[offset + i * 4] == 255 && tga[offset + i * 4 + 1] == 255 && tga[offset + i * 4 + 2] == 255;
-    std::vector<unsigned char> out(tga.begin(), tga.begin() + offset);
-    out[12] = static_cast<unsigned char>(newWidth & 0xFF); out[13] = static_cast<unsigned char>(newWidth >> 8);
-    out[14] = static_cast<unsigned char>(newHeight & 0xFF); out[15] = static_cast<unsigned char>(newHeight >> 8);
-    const size_t newPixels = static_cast<size_t>(newWidth) * newHeight;
-    out.resize(offset + newPixels * 4, 255);
-    std::vector<float> plane(pixels), across(static_cast<size_t>(newWidth) * height), down(newPixels);
-    for (int channel = white ? 3 : 0; channel < 4; ++channel) {
-        for (size_t i = 0; i < pixels; ++i) plane[i] = tga[offset + i * 4 + channel];
-        // Across, then down: each pass reads one plane and writes the next.
-        ResampleAxis(plane, width, height, 1, width, across, newWidth, 1, newWidth);
-        ResampleAxis(across, height, newWidth, newWidth, 1, down, newHeight, newWidth, 1);
-        for (size_t i = 0; i < newPixels; ++i) {
-            const long v = std::lround(down[i]);
-            out[offset + i * 4 + channel] = static_cast<unsigned char>(v < 0 ? 0 : v > 255 ? 255 : v);
-        }
-    }
-    tga.swap(out);
-    return true;
-}
-
 // HD Font is baked at six times the original fonts' size (tools/build_hd_original_atlases.py),
-// the size 100% text is drawn at on a 2160-line screen; each atlas is fitted to its drawn
-// size here, so it is drawn one texel to one pixel and is as sharp at the largest text
-// size as at the smallest (2026-10-18, the maintainer's direction). The sizes text is
+// the size 100% text is drawn at on a 2160-line screen; each atlas is made again at its drawn
+// size here (K1AtlasAtSize.h), so it is drawn one texel to one pixel and is as sharp at the
+// largest text size as at the smallest (2026-10-18, the maintainer's direction), every glyph
+// on whole pixels (2026-12-08). The sizes text is
 // drawn at are those of the 3x bake they replace.
 constexpr float kHdBakeScale = 6.0f;
 constexpr float kSizeReferenceScale = 3.0f;
@@ -923,21 +844,24 @@ const char* StyleTxiPrefix(int style)
 }
 
 // One font of a style at one size, in the cache's fonts\ (2026-10-19), made the first
-// time: the style's TXI set to the size and, for an HD style, its atlas fitted to it
-// (FitAtlas). Until then every start and every change of size made all eighteen again,
+// time: the style's TXI set to the size and its atlas made again at it (K1AtlasAtSize.h;
+// an HD style's only, until 2026-12-08). Until then every start and every change of size made all eighteen again,
 // 1.0 to 1.3 s on the maintainer's PC. The atlas is `atlasPrefix`'s and the TXI
 // `txiPrefix`'s, which names the cached pair: HD Original's atlas is one for every code
 // page, its TXI one each (issue 122). Called under the build lock.
 // `drawn`: the size the atlas is fitted to, where it differs from `sized` (FontSizes).
 bool CachedFont(const char* atlasPrefix, const char* txiPrefix, unsigned i, float sized, float drawn,
-                bool fitted, std::wstring& txiPath, std::wstring& tgaPath)
+                std::wstring& txiPath, std::wstring& tgaPath)
 {
     unsigned bits, drawnBits;
     std::memcpy(&bits, &sized, sizeof bits);
     std::memcpy(&drawnBits, &drawn, sizeof drawnBits);
     wchar_t number[40];
-    if (drawnBits == bits) swprintf_s(number, L"%02u-%08X", i, bits);
-    else swprintf_s(number, L"%02u-%08X-%08X", i, bits, drawnBits);
+    // "w": made on whole pixels (K1AtlasAtSize.h, 2026-12-08). The cache's folder is named
+    // after the asset pack, which a build of the module alone keeps, so a name of the kind
+    // made before, fitted whole, would be read back.
+    if (drawnBits == bits) swprintf_s(number, L"%02u-w%08X", i, bits);
+    else swprintf_s(number, L"%02u-w%08X-%08X", i, bits, drawnBits);
     const std::wstring base = root + L"\\fonts\\" + std::wstring(txiPrefix, txiPrefix + std::strlen(txiPrefix)) + number;
     txiPath = base + L".txi";
     tgaPath = base + L".tga";
@@ -954,25 +878,15 @@ bool CachedFont(const char* atlasPrefix, const char* txiPrefix, unsigned i, floa
     if (!metrics || !atlas || !Decode(metrics->key, txi) || !Decode(atlas->key, tga)) return false;
     const float own = FontHeightOf(txi);
     if (!(own > 0.001f) || !FontTxiAtHeight(txi, sized)) return false;
-    if (fitted) {
-        // Only the cells this code page uses, in a smaller square atlas where they fit one
-        // (K1AtlasCompact.h, 2026-12-06): `packed` pixels a side, and texturewidth the whole
-        // atlas's fitted width times packed / side, so every glyph is as wide and every line
-        // as far below the last as they were (to float rounding: K1AtlasCompact.h). Rounded
-        // up to the TXI's six decimals, as the spans are, so a whole-pixel width stays one;
-        // unpacked (packed == side) it is the width over 100 exactly, as before.
-        const float factor = sized / own;
-        const int side = tga.size() >= 18 ? (tga[12] | (tga[13] << 8)) : 0;
-        const long width = (std::max)(1L, std::lround(side * factor));   // FitAtlas's own sum
-        int packed = side, newWidth = 0;
-        if (!KmrpAtlasCompact::Compact(txi, tga, packed) || packed <= 0) packed = side;
-        if (side <= 0) return false;
-        const long long millionths = (static_cast<long long>(width) * packed * 10000 + side - 1) / side;
-        // The texture's pixels for the size it is drawn at; its TXI (texturewidth above)
-        // for `sized`. The two differ only for the credits' fonts.
-        if (!FitAtlas(tga, drawn / own, newWidth) ||
-            !SetTxiField(txi, "texturewidth", millionths / 1000000.0)) return false;
-    }
+    // Every cell this code page's TXI uses, made again at the drawn size on whole pixels,
+    // in a square a power of two a side (K1AtlasAtSize.h): every glyph's width a whole
+    // number of pixels, as the engine's line breaker counts it, and its corner a whole
+    // texel. `drawn` / `sized` is 1 but for the credits' fonts, which the game scales
+    // again itself. Original Font too since 2026-12-08: until then only its TXI was scaled,
+    // the game's atlas drawn larger or smaller by the card, and its widths were fractions
+    // (lines past the reply row at 800x600, as HD Font's were).
+    int side = 0;
+    if (!KmrpAtlasAtSize::Build(txi, tga, drawn / own, sized / drawn, side)) return false;
     // Each under a working name, the atlas first: a TXI is never there without it.
     const std::wstring work = L".tmp" + Pid();
     if (!WriteNew(tgaPath + work, tga) || !MoveFileExW((tgaPath + work).c_str(), tgaPath.c_str(), MOVEFILE_REPLACE_EXISTING) ||
@@ -986,10 +900,13 @@ bool CachedFont(const char* atlasPrefix, const char* txiPrefix, unsigned i, floa
 
 // The metrics the blend helper measures captions with: dialogfont16x16 in HD Original at
 // the default text size for a screen `height` lines high, the TXI the build gives the
-// helper (build_native_assets.shared_font_txi), made as CachedFont makes that font, in
-// the same single precision, without fitting the atlas. So a set is the same at every
-// text size and font style, and the helper writes the build's files exactly (since
-// 2026-10-19; until then it was given the fonts at the text size in use).
+// helper (build_native_assets.shared_font_txi), made as CachedFont made that font until
+// 2026-12-08 (the whole atlas fitted), in the same single precision, without fitting the
+// atlas. So a set is the same at every text size and font style, and the helper writes the
+// build's files exactly (since 2026-10-19; until then it was given the fonts at the text
+// size in use). Kept so on purpose: the build measures so. The fonts drawn since
+// 2026-12-08 put every glyph on whole pixels (K1AtlasAtSize.h), each within half a pixel
+// of the width measured here.
 bool ReferenceTxi(int height, std::vector<unsigned char>& txi)
 {
     const unsigned i = 4;   // dialogfont16x16
@@ -998,7 +915,7 @@ bool ReferenceTxi(int height, std::vector<unsigned char>& txi)
     float target, sized;
     if (!FontSizes(i, height, target, sized)) return false;
     sized = target;         // the default text size
-    // The atlas's width, which FitAtlas scales: read once.
+    // The atlas's width, which the fit of the whole atlas scaled: read once.
     static int width = 0;
     char source[32];
     std::vector<unsigned char> data;
@@ -1018,8 +935,9 @@ bool ReferenceTxi(int height, std::vector<unsigned char>& txi)
     return SetTxiField(txi, "texturewidth", newWidth / 100.0);
 }
 
-// A font the player's Override has as a .tga with its .txi, fitted to the size it is drawn
-// at as KMRP's own HD fonts are (FitAtlas), in the cache's fonts\ (2026-11-08). Until then
+// A font the player's Override has as a .tga with its .txi, made again at the size it is
+// drawn at as KMRP's own HD fonts are (K1AtlasAtSize.h since 2026-12-08, the whole atlas
+// scaled before), in the cache's fonts\ (2026-11-08). Until then
 // such a font only had its metrics scaled (KmrpFontMetricsLoadedK1), and the game shrank its
 // whole atlas each time it drew: the KMRP Font Converter writes six times the original
 // size, 2 to 3 times larger than drawn at 1080 and 1440 lines, with no mipmaps, and 273 MB
@@ -1048,7 +966,8 @@ bool OverrideFontFitted(unsigned i, float sized, std::wstring& txiPath, std::wst
     wchar_t number[64];
     swprintf_s(number, L"-%016llX-%08X", static_cast<unsigned long long>(id), bits);
     const std::string stem(fontNames[i]);
-    const std::wstring cached = root + L"\\fonts\\ovr-" + std::wstring(stem.begin(), stem.end()) + number;
+    // "ovrw-": made on whole pixels (K1AtlasAtSize.h, 2026-12-08), as CachedFont's "w".
+    const std::wstring cached = root + L"\\fonts\\ovrw-" + std::wstring(stem.begin(), stem.end()) + number;
     txiPath = cached + L".txi";
     tgaPath = cached + L".tga";
     if (GetFileAttributesW(txiPath.c_str()) != INVALID_FILE_ATTRIBUTES &&
@@ -1059,9 +978,8 @@ bool OverrideFontFitted(unsigned i, float sized, std::wstring& txiPath, std::wst
     if (!(own > 0.001f) || !(sized < own)) return false;   // only ever made smaller
     if (!Read(base + L".tga", tga) || tga.size() < 18 || tga[1] != 0 || tga[2] != 2 || tga[16] != 32) return false;
     const int width = tga[12] | (tga[13] << 8), height = tga[14] | (tga[15] << 8);
-    int newWidth = 0;
-    if (!FontTxiAtHeight(txi, sized) || !FitAtlas(tga, sized / own, newWidth) ||
-        !SetTxiField(txi, "texturewidth", newWidth / 100.0)) return false;
+    int side = 0;
+    if (!FontTxiAtHeight(txi, sized) || !KmrpAtlasAtSize::Build(txi, tga, sized / own, 1.0, side)) return false;
     const std::wstring work = L".tmp" + Pid();
     if (!WriteNew(tgaPath + work, tga) || !MoveFileExW((tgaPath + work).c_str(), tgaPath.c_str(), MOVEFILE_REPLACE_EXISTING) ||
         !WriteNew(txiPath + work, txi) || !MoveFileExW((txiPath + work).c_str(), txiPath.c_str(), MOVEFILE_REPLACE_EXISTING)) {
@@ -1070,7 +988,7 @@ bool OverrideFontFitted(unsigned i, float sized, std::wstring& txiPath, std::wst
         return false;
     }
     char line[200];
-    sprintf_s(line, "[KMRP] Override's font %s fitted from %dx%d to %dx%d (%.3f) for the size in use",
+    sprintf_s(line, "[KMRP] Override's font %s made from %dx%d at %dx%d (%.3f) for the size in use",
               fontNames[i], width, height, tga[12] | (tga[13] << 8), tga[14] | (tga[15] << 8), sized / own);
     KmrpRuntimeLog(line);
     return true;
@@ -1108,7 +1026,6 @@ bool ApplyTextPreferences()
     bool original = style == KmrpTextOptions::Original;
     const char* txiPrefix = StyleTxiPrefix(style);
     if (!txiPrefix && registered && (txiPrefix = HdTxiPrefix()) != nullptr) original = false;
-    const bool fitted = !original;
     const char* atlasPrefix = original ? "kmrfog" : "kmrfho";
     const Group* common = CommonGroup();
     if (!common || fontsView.empty()) return false;
@@ -1163,7 +1080,7 @@ bool ApplyTextPreferences()
         if (!txiPrefix) continue;   // listed for Override's font, no longer chosen: as it was
         {
             Locked lock;
-            if (!CachedFont(atlasPrefix, txiPrefix, i, sized, drawn, fitted, txi, tga)) return false;
+            if (!CachedFont(atlasPrefix, txiPrefix, i, sized, drawn, txi, tga)) return false;
         }
         if (!Link(tga, name + L".tga") || !Link(txi, name + L".txi")) return false;
     }
@@ -1208,7 +1125,7 @@ void PrefitFonts(int height)
         if (!FontSizes(i, height, target, sized, drawn)) return;
         std::wstring txi, tga;
         Locked lock;
-        if (!CachedFont(original ? "kmrfog" : "kmrfho", txiPrefix, i, sized, drawn, !original, txi, tga)) return;
+        if (!CachedFont(original ? "kmrfog" : "kmrfho", txiPrefix, i, sized, drawn, txi, tga)) return;
     }
 }
 

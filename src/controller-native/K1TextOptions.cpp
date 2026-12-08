@@ -575,8 +575,7 @@ void MakeScreen(void* manager,void* owner) {
     defaultsGlyph=KmrpOptionsPad::Glyph{};defaultsGlyph.label=defaultsMark;defaultsGlyph.button=defaults;defaultsGlyph.code='y';
     saveGlyph=KmrpOptionsPad::Glyph{};saveGlyph.label=saveMark;saveGlyph.button=save;saveGlyph.code='x';
     backGlyph=KmrpOptionsPad::Glyph{};backGlyph.label=backMark;backGlyph.button=back;backGlyph.code='b';
-    // On the pixels of Graphics Options' own Y and B: the same buttons, the same captions.
-    defaultsGlyph.badge="kmrpy_optgfxdef";backGlyph.badge="kmrpb_optgfx";
+    // Placed as Graphics Options places its own Y and B (K1OptionsPad.h).
     KmrpOptionsPad::SkipFocus(defaults,true);KmrpOptionsPad::SkipFocus(save,true);KmrpOptionsPad::SkipFocus(back,true);
     // The right-hand column, inside the frame the player sees round the description list:
     // the frame stands 23/86 of the list's scrollbar width left of the list and ends 13/86
@@ -745,11 +744,12 @@ void ReloadFonts(bool images) {
     KmrpReflowTextK1();
 }
 
-// The HD atlases, for the sizes in use. Original Font keeps its atlas at every size, so its
-// metrics are all there is. Modded Font fits Override's fonts as KMRP's own (2026-11-08). A
-// failure leaves the text as it was, stretched and readable.
+// The atlases, for the sizes in use. Every style's since 2026-12-08: Original Font's are made
+// at their drawn size on whole pixels too (K1AtlasAtSize.h); until then it kept its atlas at
+// every size, its metrics all there was, and this left it out. Modded Font fits Override's
+// fonts as KMRP's own (2026-11-08). A failure leaves the text as it was, stretched and readable.
 bool FitFonts() {
-    if(style==Original || fitted.values==sizing.values)return true;
+    if(fitted.values==sizing.values)return true;
     if(!KmrpRuntimeApplyTextPreferencesK1())return false;
     ReloadFonts(true);
     fitted=sizing;

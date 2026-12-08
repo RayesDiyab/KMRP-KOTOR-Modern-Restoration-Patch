@@ -44,6 +44,10 @@ table, so Windows has this too. Repair: after the fit, never less than three qua
 area's height (three lines at the end of `K1UniformBadge`). The main menu's Quit, which the
 rule was made for, is at 0.79 and is not touched. **Seen right on the Mac at 3840x2160.**
 
+*Superseded on Windows 2026-12-08 (issue 131):* the floor was ported and then removed.
+Every glyph is now 80% of its button or of one text line, with no floor;
+[`controller-glyph-sizing.md`](controller-glyph-sizing.md).
+
 ## 2. The popup's widening step (port)
 
 `CSWGuiMessageBox::FixMessageLabel` (Windows `0x006253A0`) grows a box whose text does not

@@ -6,6 +6,8 @@
 #include <fstream>
 #include <iostream>
 #include <limits>
+#include <set>
+#include <sstream>
 #include <string>
 #include <vector>
 #include "../../src/controller-native/K1RuntimeAssets.cpp"
@@ -94,16 +96,55 @@ void TestOverrideFit() {
     assert(OverrideFontFitted(0,0.24f,txi,tga));                 // factor 0.4
     std::vector<unsigned char> in,out;assert(Read(source+L".tga",in)&&Read(tga,out));
     assert(out[2]==2 && out[16]==32 && out[17]==in[17]);
-    const int side=in[12]|(in[13]<<8),fitted=static_cast<int>(std::lround(side*0.4));
+    const int side=in[12]|(in[13]<<8),made=out[12]|(out[13]<<8);
     assert((in[14]|(in[15]<<8))==side);
-    assert((out[12]|(out[13]<<8))==fitted && (out[14]|(out[15]<<8))==fitted);
-    // Coverage kept: each new texel the area average of the old ones it covers.
-    const double kept=static_cast<double>(AlphaSum(out))/(AlphaSum(in)*0.4*0.4);
-    assert(kept>0.99 && kept<1.01);
+    // Since 2026-12-08 each cell is made again at the drawn size on whole pixels
+    // (K1AtlasAtSize.h, Test-AtlasAtSize.py): a square, a power of two a side, smaller than
+    // the source, its texturewidth that side over 100 and a millionth.
+    assert((out[14]|(out[15]<<8))==made && made>0 && !(made&(made-1)) && made<side);
+    // Coverage kept: each new texel the area average of the old ones it covers (a cell
+    // narrowed to its rounded width, never cut, keeps all but the narrowing). Only the cells
+    // the TXI uses are made again (the source holds every code page's letters since issue 122),
+    // so the ink of those cells, each once, is what is weighed.
     const std::string before=Text(source+L".txi"),after=Text(txi);
-    assert(std::fabs(Field(after,"fontheight")-0.24)<1e-6 && std::fabs(Field(after,"texturewidth")-fitted/100.0)<1e-6);
+    unsigned long long used=0;
+    {
+        std::vector<std::pair<double,double>> corners;
+        std::istringstream lines(before.substr(before.find("upperleftcoords")));
+        std::string line;
+        while(std::getline(lines,line)) {
+            std::istringstream fields(line);double u,v;
+            if(fields>>u>>v)corners.push_back({u,v});
+        }
+        assert(corners.size()==512);
+        std::set<std::array<long,4>> cells;
+        for(size_t c=0;c<256;++c)
+            cells.insert({std::lround(corners[c].first*side),std::lround((1-corners[c].second)*side),
+                          std::lround(corners[256+c].first*side),std::lround((1-corners[256+c].second)*side)});
+        const bool down=(in[17]&0x20)!=0;
+        for(const auto& b:cells)
+            for(long y=b[1];y<b[3];++y)for(long x=b[0];x<b[2];++x) {
+                const long row=down?y:side-1-y;
+                used+=in[18+in[0]+(static_cast<size_t>(row)*side+x)*4+3];
+            }
+    }
+    const double kept=static_cast<double>(AlphaSum(out))/(used*0.4*0.4);
+    assert(kept>0.97 && kept<1.01);
+    assert(std::fabs(Field(after,"fontheight")-0.24)<1e-6);
+    assert(std::fabs(Field(after,"texturewidth")-made/100.0)<2.5e-6 && Field(after,"texturewidth")>made/100.0);
     assert(std::fabs(Field(after,"baselineheight")-Field(before,"baselineheight")*0.4)<1e-5);
-    assert(before.substr(before.find("upperleftcoords"))==after.substr(after.find("upperleftcoords")));   // UVs untouched
+    // Every corner a whole texel of the new square.
+    {
+        std::istringstream lines(after.substr(after.find("upperleftcoords")));
+        std::string line;unsigned corners=0;
+        while(std::getline(lines,line)) {
+            std::istringstream fields(line);double u,v;
+            if(!(fields>>u>>v))continue;
+            const float fu=static_cast<float>(u)*made,fv=static_cast<float>(v)*made;
+            assert(fu==std::floor(fu) && fv==std::floor(fv));++corners;
+        }
+        assert(corners==512);
+    }
     // Made once: a second call finds the same copy and writes nothing.
     WIN32_FILE_ATTRIBUTE_DATA first,second;GetFileAttributesExW(tga.c_str(),GetFileExInfoStandard,&first);
     Sleep(20);assert(OverrideFontFitted(0,0.24f,txi2,tga2) && txi2==txi && tga2==tga);
@@ -123,22 +164,28 @@ void TestOverrideFit() {
     assert(!OverrideFontFitted(4,0.24f,txi2,tga2));   // dialogfont16x16
     assert(!OverrideFontFitted(9,0.24f,txi2,tga2));   // fnt_credits
     assert(OverrideFontSet()!=set);   // a changed file is a new set: Modded Font is chosen again
-    std::cout<<"PASS: Override font fitted to its size (0.4 of its side, coverage "<<kept<<"), UVs and the mod's files untouched, made once, a new copy for a new size or file; .tpc, no .txi, 24-bit, not larger and absent left to Override; Override's font names listed, the pairs KMRP can show, a new set number for a changed file.\n";
+    std::cout<<"PASS: Override font fitted to its size (0.4 of its size, each cell on whole pixels, coverage of the cells used "<<kept<<"), every corner a whole texel, the mod's files untouched, made once, a new copy for a new size or file; .tpc, no .txi, 24-bit, not larger and absent left to Override; Override's font names listed, the pairs KMRP can show, a new set number for a changed file.\n";
 }
 
 // A header that claims 32768 x 32768 at 32 bits: 2^32 bytes of pixels, which a 32-bit size_t
 // (this harness is built x86, as the module is) wraps to 0, so a size check in size_t passes
-// a 20-byte file. FitAtlas must refuse it, and an atlas whose new size overflows its header.
+// a 20-byte file. The atlas maker (FitAtlas until 2026-12-08, KmrpAtlasAtSize::Build since)
+// must refuse it, and an atlas whose new size is past its largest side.
 void TestAtlasSizeOverflow() {
+    const std::string oneCell="numchars 1\nfontheight 0.160000\ntexturewidth 0.160000\n"
+                              "upperleftcoords 1\n0.000000 1.000000 0\nlowerrightcoords 1\n1.000000 0.000000 0\n";
+    std::vector<unsigned char> txi(oneCell.begin(),oneCell.end());
     std::vector<unsigned char> tga(20,0);
     tga[2]=2;tga[16]=32;tga[13]=0x80;tga[15]=0x80;
-    int newWidth=0;
-    assert(!FitAtlas(tga,0.5f,newWidth));
+    int made=0;
+    assert(!KmrpAtlasAtSize::Build(txi,tga,0.5,1.0,made));
     std::vector<unsigned char> tiny(18+16*16*4,255);
-    tiny[0]=0;tiny[1]=0;tiny[2]=2;tiny[12]=16;tiny[13]=0;tiny[14]=16;tiny[15]=0;tiny[16]=32;
-    assert(!FitAtlas(tiny,5000.0f,newWidth));   // 80,000 wide: more than the header's 16 bits
-    assert(FitAtlas(tiny,2.0f,newWidth)&&newWidth==32);
-    std::cout<<"PASS: FitAtlas refuses a header whose pixel size wraps 32 bits and a new size past 16 bits a side.\n";
+    tiny[0]=0;tiny[1]=0;tiny[2]=2;tiny[12]=16;tiny[13]=0;tiny[14]=16;tiny[15]=0;tiny[16]=32;tiny[17]=0;
+    std::vector<unsigned char> copy=tiny,copyTxi=txi;
+    assert(!KmrpAtlasAtSize::Build(copyTxi,copy,5000.0,1.0,made));   // 80,000 wide: past 4096
+    // One cell 32 texels a side, with its 2-texel gap counted: the next power of two, 64.
+    assert(KmrpAtlasAtSize::Build(txi,tiny,2.0,1.0,made)&&made==64);
+    std::cout<<"PASS: the atlas maker refuses a header whose pixel size wraps 32 bits and a new size past its largest side.\n";
 }
 
 int main(int argc,char** argv) {

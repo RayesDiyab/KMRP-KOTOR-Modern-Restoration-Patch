@@ -97,6 +97,8 @@ Mac's own code needs the change.
 | 183 | The code page reader's floor: no code page under nine tenths of the letters, the game's own fonts (issue 129's audit) | 00748fa | Shared |
 | 184 | dialogF.tlk Support, an Advanced Settings option, on by default, for item 181's hooks (issue 129) | 00748fa | Port, with item 181 |
 | 185 | KMRP on the Windows European build 514081 (Allard's Russian 1.72, KGMP, the Polish translation): an address map and a second build of both modules (issue 129) | 00748fa | Windows only |
+| 186 | Every controller glyph at 80% of its button or of one text line (the dialogue A 100%), HUD cues as they were (issue 131) | not yet committed | Port |
+| 187 | Every HD Font and Original Font glyph on whole pixels: each atlas cell made again at its drawn size (`K1AtlasAtSize.h`, replaces item 155's packing) | not yet committed | Port |
 
 **Not fixed on Windows**, so nothing for the Mac yet (2026-12-07): issue 120 (mouse and pad;
 the README now points at Steam Input's layout, no code change), and the gameplay reports
@@ -376,7 +378,8 @@ style in a two-byte code page.
 `dialog.tlk` files the way the module does; `Test-CodePage.py` builds it with MSVC only, so on
 the Mac build it with clang and compare its answers with `tools/kmrp_codepage.py`.
 `testing/regression/atlas_compact_harness.cpp` does the same for the packing
-(`Test-AtlasCompact.py`): built with clang it must write the same files as on Windows. In play: English text unchanged, the Options list's rows one under another as in 1.6.0 (oblong packing laid them over each other); a Polish or Russian `dialog.tlk` shows its letters
+(`Test-AtlasCompact.py`): built with clang it must write the same files as on Windows
+(both removed 2026-12-08 with the packing: item 187). In play: English text unchanged, the Options list's rows one under another as in 1.6.0 (oblong packing laid them over each other); a Polish or Russian `dialog.tlk` shows its letters
 under HD Font, and the game's own fonts under Original Font.
 
 **Also (same day):** in `fnt_d16x16.txi` and `fnt_d10x10b.txi` the cells of `]`, `‹` and `‘`
@@ -865,6 +868,74 @@ translations replace it. Shared C files are unchanged: the C helpers in `macos/t
 address, and the Windows build links them into both modules as they are. One thing to keep: a
 Windows address written into a shared header or a `macos/tools` file used by the Windows module
 must be in the map, or the Windows build stops (`tools/kmrp_514081.py`).
+
+## 186. Every controller glyph at 80% of its button or of one text line (Windows 2026-12-08, issue 131)
+
+On Windows every controller glyph that is not a HUD cue is now sized by one rule
+(`src/controller-native/K1GlyphSize.h`, [`controller-glyph-sizing.md`](controller-glyph-sizing.md)):
+80% of the element's height, 10% clear above and below, on its middle line, the width from the
+glyph's own proportions. The element is the button, or one line of text: a wrapped dialogue
+reply's A is sized from its last line and stands after its last letter, the same size for one,
+two or three lines. That A is the one exception to 80%: it is 100% of the line (the
+maintainer asked for it after seeing 80%). Windows draws each glyph at run time at exactly that box. The HUD cues (R3
+party cue, Abilities swap cue, LT and RT tab arrows, the combat cues, the Xbox HUD queue Y) keep
+their sizes: the maintainer chose that after comparing both in the game.
+
+**What the Mac needs:** the Mac shows the build-time textures and mirrors the old Windows rules
+(the audit's M1 to M9, [`controller-glyph-sizing-audit.md`](controller-glyph-sizing-audit.md)).
+In its own placing code:
+
+| Mac site | Was | Now |
+| --- | --- | --- |
+| `kmrp-controller/overlays.cpp` `UniformBadge`, `ShowBacked` | fit to the button, at least 3/4 of the fill; Level Up 28/40 or 28/52 | glyph height `(element * 8 + 5) / 10`, width by its proportions, no wider than the fill; a wrapped caption by one line |
+| `kmrp-controller/layout.cpp` confirmation and Journal A | square, side = the button | 80% of the button, centred on it |
+| `kmrp-controller/layout.cpp` dialogue A | 1.25 x the shortest reply row, 5/8 down the last line | **100%** of one line (`(line * 10 + 5) / 10`, the one exception, `kDialogueTenths`), centred on the last line's letters, after its last letter |
+| `kmrp-assets/options_pad.h` | fill x 0.9375 / 0.86 | 80% of the fill |
+| `kmrp-controller/layout.cpp` remapping table and footer | row x 4/5; the file's square | 80% of the row; 80% of the button |
+| `kmrp-controller/xbox_hud.cpp` combat message and pause notice | line + 3/8 | `SquarePictureSide(line)` = 80% / 0.86 of the line |
+| `kmrp-controller/pazaak.cpp` LT, RT beside the title | 18 x panel height / 480 | 80% of the title's line |
+| `kmrp-controller/cues.cpp` | unchanged | unchanged (HUD cues) |
+
+A square picture of one glyph keeps its 0.86 rim (`SQUARE_GLYPH_FILL`), so a label showing one is
+the glyph's height over 0.86. **How to check:** a conversation with a reply that wraps (a test
+`.dlg` with replies of one, two and three lines, as in the reference's section 8): the A must be
+the same size after each, and as tall as one line (every other glyph about four fifths).
+
+## 187. Every HD Font and Original Font glyph on whole pixels (Windows 2026-12-08)
+
+On Windows the module no longer scales a whole HD atlas to its drawn size. Scaled whole,
+the atlas's cell corners fell between texels, a different fraction for each row (letters a
+pixel above or below their neighbours), and every glyph's width came out a fraction of a
+pixel. The engine's line breaker (`0x0045A2F0`) truncates each width to a whole pixel and
+Draw (`0x0045A850`) does not, so full lines ran past their box: 694, 700 and 712 px in a
+688 px reply row at 800x600. Windows now makes each cell again by itself at the drawn size,
+widths whole, corners whole texels in a power-of-two square
+([`src/controller-native/K1AtlasAtSize.h`](../src/controller-native/K1AtlasAtSize.h), plain
+C++17, no Windows code). This supersedes item 155's packing: `K1AtlasCompact.h` is gone.
+Original Font, whose TXI alone was scaled, had the same fractional widths (seen: "woul" and
+"wh" cut at 800x600) and goes through the same step; its cells grow (1.68 times at 1440
+lines), and growing uses the same area average as shrinking, which keeps them as sharp as
+the card drew them (linear growing blurred them at 3440x1440).
+
+**What the Mac needs:** in `macos/patches/kmrp-assets/fonts.cpp`:
+
+| Mac site | Was | Now |
+| --- | --- | --- |
+| `CachedFont`, fitted branch | `FitAtlas(tga, sized / own, newWidth)`, `texturewidth` the fitted width; Original Font not fitted | `KmrpAtlasAtSize::Build(txi, tga, drawn / own, sized / drawn, side)` on the decoded atlas and the code page's TXI, after `FontTxiAtHeight`, for every style (no `fitted` argument); it writes the TGA, every corner and `texturewidth` itself |
+| `CachedFont`, cached name | `%02u-%08X` | `%02u-w%08X` (and `-w%08X-%08X`): the cache folder is named after the asset pack, so without a new name an atlas made the old way is read back |
+| the Override font fit | `FontTxiAtHeight` then `FitAtlas` | `FontTxiAtHeight` then `Build(txi, tga, sized / own, 1.0, side)`; names `ovrw-` |
+| `FitAtlas` | used by both | no longer needed |
+| `kmrp-assets/text_options.cpp`, `FitFonts` | returns at once for Original Font | refits every style when the sizes changed |
+
+The Mac's own packing (if it took item 155) goes with it. The build's caption measure
+(`tools/hd_font_sizes.py`, `shared_font_txi`) is unchanged on purpose: it still describes
+the whole-atlas fit, within half a pixel of each glyph drawn (checked on Windows: no
+Controller Layout caption sized for one line overflows with the new widths in any of the 66
+sets). **How to check:**
+`testing/regression/atlas_at_size_harness.cpp` (`Test-AtlasAtSize.py`) built with clang
+must write the same files as on Windows. In play: a reply long enough to wrap wraps inside
+its row, no letter cut at the right edge, and the letters of a line stand on one pixel row
+(at 800x600 the difference is plainest), in HD Font and in Original Font.
 
 ## Windows-only changes from 1.6.0 to 1.6.1 (nothing for the Mac)
 

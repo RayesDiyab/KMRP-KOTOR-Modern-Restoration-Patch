@@ -413,7 +413,7 @@ place. Destruction is handled by the same base-destructor path as the confirm A.
 | --- | --- |
 | replies can be picked | bit 0 of `[panel+0x1DF8]` is clear. When set, a line is playing and A skips it (`0x006A7266`) |
 | which reply | `[panel+0x68]`, which the D-pad moves (`0x006A72B9`, `0x006A72DB`), within `[list+0x2A0]` rows |
-| where | the row control in `[list+0x29C]`, with `LB_REPLIES` at `panel+0x19C4`. A square one text line high (the shortest row), right edge an eighth of that clear of where the text starts: list left + the scrollbar width (list width − row width). Clamped to the screen, and hidden when the row is scrolled out of the list |
+| where | the row control in `[list+0x29C]`, with `LB_REPLIES` at `panel+0x19C4`. A square one text line high (the shortest row), right edge an eighth of that clear of where the text starts: list left + the scrollbar width (list width − row width). Clamped to the screen, and hidden when the row is scrolled out of the list. *Changed since:* placed from the drawn layout (below), and since 2026-12-08 (issue 131) 100% of one line, after the reply's last letter ([`controller-glyph-sizing.md`](../docs/controller-glyph-sizing.md)) |
 | art | `kmr?cnfa` per family, as for the confirm A |
 
 **Not settled statically, and logged for the play-test:** whether the row rects
@@ -471,7 +471,7 @@ line breaker's units, not the screen's:
 | the text object | `[CSWGuiText+0x14]`, vtable `0x00741878`: string `+0x14`, font `+0x18`, line lengths `[+0x34]`, line count `+0x38`, scale `+0x40` |
 | its `+0x50`, `0x0045B7A0` | height at a width: re-wraps through `+0x4C` (`0x0045A2F0`), then lines × round(round((`spacingB` + `fontheight`) × 100) × scale) |
 | the line breaker | per glyph, trunc(((lower-right u − upper-left u) × `texturewidth` + `spacingR`) × scale × 100); the font information's arrays at `+0x24` and `+0x18`, 12 bytes a glyph |
-| `Draw`, `0x0045A850` | the same glyph widths × scale, then divided by the render viewport's width and height (`0x007B946C`/`+0x6E`, indexed by `0x007B9460`). On screen that is one atlas texel per pixel, as `Test-FontAtlasScale.py` required of the sets' atlases until 2026-12-06 (the module now fits each atlas to its drawn size, `FitAtlas`) |
+| `Draw`, `0x0045A850` | the same glyph widths × scale, then divided by the render viewport's width and height (`0x007B946C`/`+0x6E`, indexed by `0x007B9460`). On screen that is one atlas texel per pixel, as `Test-FontAtlasScale.py` required of the sets' atlases until 2026-12-06 (the module then fitted each atlas to its drawn size, `FitAtlas`; since 2026-12-08 it makes each cell again at its drawn size on whole pixels, `K1AtlasAtSize.h`, because the line breaker truncates each width to a whole pixel and Draw does not) |
 
 So the measure would be the drawn width × the text object's scale, and this
 section first concluded the scale was about 0.53 at 3440x1440 (320 against
@@ -488,6 +488,16 @@ The A's middle now goes 5/8 of the line height below the top of the reply's last
 line, which is 20 px there; a reply's lines are centred in its row. Half a line
 was seen as high, and a whole line (the build before) as low. **Untested in
 game.**
+
+*Changed 2026-12-08 (issue 131):* the A is no longer a square 1.25 times the
+shortest row placed 5/8 down the line. Its glyph is 80% of the reply's last line,
+10% clear above and below, centred on that line after its last letter
+(`KmrpGlyphFitK1`). Measured in an 800x600 window: 11 px after replies of one, two
+and three lines, where the old A was 15 px and reached 3 px below the letters. Later
+that day the maintainer made this A 100% of the line, the one exception to 80%
+(`KmrpGlyphFitShareK1` with `kDialogueTenths`): 14 px in the same window, still
+centred on the letters.
+[`controller-glyph-sizing.md`](../docs/controller-glyph-sizing.md).
 
 **Placed from the drawn layout instead.** The A goes at the end of the
 highlighted reply's **last** line. That line's width is Σ (lower-right u −

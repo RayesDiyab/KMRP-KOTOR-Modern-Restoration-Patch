@@ -15,6 +15,8 @@
 #include "K1InputDevice.h"
 #include "K1NativeJoystick.h"
 #include "K1XboxControls.h"
+#include "K1CaptionInk.h"
+#include "K1GlyphSize.h"
 
 namespace {
 // Rows on the Controller Layout screen: GLYPH_nn and TEXT_nn each. Must equal
@@ -196,7 +198,7 @@ constexpr std::uintptr_t K1_MESSAGE_BOX_VTABLE = 0x74FDB0;
 constexpr std::uintptr_t K1_SOLO_MODE_QUERY_VTABLE = 0x756F28;
 constexpr unsigned K1_MESSAGE_BOX_OK = 0x2F4;      // K1XboxControls.cpp has the
 constexpr unsigned K1_MESSAGE_BOX_CANCEL = 0x4B8;  // provenance of both offsets
-struct ConfirmBadge { void* panel; void* label; char family; bool shown; }
+struct ConfirmBadge { void* panel; void* label; char drawn[17]; bool shown; }
     confirmBadges[8] = {};
 
 
@@ -204,10 +206,33 @@ void showControl(void* c, bool visible) {
     At<unsigned>(c,0x44)=(At<unsigned>(c,0x44)&~2u)|(visible?2u:0);
 }
 
+// The family's A for `element` (left, top, width, height: a button, or one line of text),
+// sized by the one rule (KmrpGlyphFitK1, K1GlyphSize.h; issue 131): `rect` its box, `tenths`
+// of the element's height (80% but for a reply's A) on its middle line, `drawn` the A drawn
+// at that size, with no rim.
+// Until 2026-12-08 each A here was a square label of a size of its own (the button's height,
+// or a line and a quarter) wearing kmr?cnfa, whose A fills 0.86 of it.
+// `tenths`: the share of the element's height, 8 (80%) but for a conversation reply's A, which
+// is as tall as its line (KmrpGlyphSize::kDialogueTenths; the maintainer, 2026-12-08).
+bool fitA(const int* element, int rect[4], char drawn[17], int tenths=KmrpGlyphSize::kTenths) {
+    char resref[16]={};
+    sprintf_s(resref,"kmr%ccnfa",KmrpGlyphLetterK1());
+    return KmrpGlyphFitShareK1(resref,element,0,tenths,rect,drawn)!=0;
+}
+
+// `label` at `rect` wearing `drawn`, which is set only when it is another than `was`.
+void showA(void* label, const int* rect, const char* drawn, char* was) {
+    setExtentIfChanged(label,rect);
+    if (std::strcmp(drawn,was)!=0) {
+        using Fill=void(__thiscall*)(void*,const void*,int);
+        EngineFn<Fill>(0x414C00)(static_cast<char*>(label)+0x70,drawn,1);
+        std::memcpy(was,drawn,17);
+    }
+}
+
 
 void updateConfirmBadges() {
     const bool pad=IsControllerInputActiveK1();
-    const char family=KmrpGlyphLetterK1();
     for (auto& b: confirmBadges) {
         if (!b.panel) continue;
         // The focused button's extent is read up to Cancel+0x14; the label is
@@ -224,20 +249,17 @@ void updateConfirmBadges() {
             continue;
         }
         // The button's extent is final by now: FixMessageLabel sizes it when
-        // the box is laid out, not per draw. A disc the height of the button,
-        // a quarter of that height clear of its left edge.
+        // the box is laid out, not per draw. The A sized from the button (fitA),
+        // a quarter of the button's height clear of its left edge.
         const int* r=reinterpret_cast<const int*>(static_cast<char*>(active)+4);
-        const int size=r[3];
-        const int rect[4]={r[0]-size-size/4, r[1], size, size};
-        setExtent(b.label,rect);
-        if (family!=b.family) {
-            char resref[16]={};
-            sprintf_s(resref,"kmr%ccnfa",family);
-            using Fill=void(__thiscall*)(void*,const void*,int);
-            EngineFn<Fill>(0x414C00)(static_cast<char*>(b.label)+0x70,
-                               KmrpDrawnFillK1(static_cast<char*>(b.label)+0x70,resref),1);
-            b.family=family;
+        int rect[4]={};
+        char drawn[17]={};
+        if (!fitA(r,rect,drawn)) {
+            if (b.shown) { showControl(b.label,false); b.shown=false; }
+            continue;
         }
+        rect[0]=r[0]-r[3]/4-rect[2];
+        showA(b.label,rect,drawn,b.drawn);
         if (!b.shown) { showControl(b.label,true); b.shown=true; }
     }
 }
@@ -279,7 +301,7 @@ constexpr unsigned K1_LIST_ROW_COUNT = 0x2A0;
 constexpr unsigned K1_LIST_SELECTED = 0x2C8;           // int16, the list's first row shown (logged only)
 constexpr int K1_DIALOG_MAX_ROWS = 64;
 struct DialogBadge {
-    void* panel; void* label; char family; bool shown; int loggedCount;
+    void* panel; void* label; char drawn[17]; bool shown; int loggedCount;
 } dialogBadges[4] = {};
 
 // The highlighted reply's CSWGuiText: +0xD0 of what the row's vtable+0x50
@@ -305,7 +327,7 @@ void* replyText(void* row) {
 // texels wide: the font information (the font's vtable+0x38) holds the two
 // arrays at +0x24 and +0x18, 12 bytes a glyph, and texturewidth at +0x0C, as
 // the line breaker (0x0045A2F0) reads them. KMRP's atlases draw one texel per
-// pixel (the module fits each to its drawn size, K1RuntimeAssets.cpp FitAtlas), so
+// pixel (the module makes each again at its drawn size, K1AtlasAtSize.h), so
 // texels are pixels.
 //
 // Not CSWGuiText::GetIdealWidthAndHeight (0x00414F10), which the first builds
@@ -385,7 +407,6 @@ void logDialogGeometry(const DialogBadge& b, char* list, void** rows, int count,
 
 void updateDialogBadges() {
     const bool pad=IsControllerInputActiveK1();
-    const char family=KmrpGlyphLetterK1();
     for (auto& b: dialogBadges) {
         if (!b.panel) continue;
         if (!IsReadableK1(b.panel,K1_DIALOG_FLAGS+4) || !IsReadableK1(b.label,0x140)) {
@@ -404,21 +425,8 @@ void updateDialogBadges() {
             if (count<=0) b.loggedCount=0;      // the next set of replies logs again
             continue;
         }
-        // One text line: the shortest row, so a reply that wraps onto two lines
-        // still gets a glyph the height of a line, level with its first line.
-        int line=0;
-        for (int i=0;i<count;++i) {
-            if (!IsReadableK1(rows[i],0x14)) continue;
-            const int h=At<int>(rows[i],0x10);
-            if (h>0 && (line==0 || h<line)) line=h;
-        }
         const int* listRect=reinterpret_cast<const int*>(list+4);
         const int* r=reinterpret_cast<const int*>(static_cast<char*>(rows[highlight])+4);
-        if (line<=0) line=r[3];
-        // A quarter larger than a one-line row (maintainer, 2026-09-25): the art
-        // has a transparent rim, and at the row's own height the A read smaller
-        // than the text.
-        const int size=line+line/4;
         // The reply text starts after the list's scrollbar, which sits on the
         // left and is the width the rows leave free (list width - row width):
         // at 3440x1440 the rows are 3312 wide in a 3344 list, so 32 px. The
@@ -433,50 +441,53 @@ void updateDialogBadges() {
         void* const text=replyText(rows[highlight]);
         ReplyLine last={};
         const bool measured=text && lastReplyLine(text,last);
-        // Half the badge past the text: an eighth, with the art's rim, still
-        // touched the last letter in play (2026-09-25). Inside the panel, since
-        // the engine does not draw a panel's children outside it.
-        int left=textStart+last.width+size/2;
-        if (left+size>panelRect[2]) left=panelRect[2]-size;
-        if (left<0) left=0;
-        // Centred on the letters of the last line, from the line height
-        // (maintainer, 2026-09-25: "vertical lineheight based centering"). A
-        // reply of n lines is n lines of the font, centred in its row, so its
-        // last line starts n-1 lines below the block's top. Within that line the
-        // letters are low: the play-test screenshot of 2026-09-25 put this font's
-        // capital tops and baseline 11 and 28 px into a 32 px line at 3440x1440,
-        // so their middle is 5/8 of a line down, and the A's middle goes there.
-        // The two builds before put it at half a line (seen as sitting high) and
-        // at a whole line (seen as low).
+        // The A belongs to the reply's LAST line, and is sized from that one line, not
+        // from the reply's rows (issue 131; the maintainer, 2026-12-08: "if it's one
+        // choice of dialogue that is multiple lines, it should only be as big as the last
+        // line"). A reply of n lines is n lines of the font, centred in its row, so its
+        // last line starts n-1 lines below the block's top. Until that day the A was a
+        // line and a quarter of the SHORTEST row, with kmr?cnfa's rim round it.
         const int lines=measured ? last.lines : 1;
-        const int lineHeight=measured && last.lineHeight>0 ? last.lineHeight : line;
+        const int lineHeight=measured && last.lineHeight>0 ? last.lineHeight : r[3];
         const int block=lines*lineHeight;
         const int lastLineTop=r[1]+(r[3]>block ? (r[3]-block)/2 : 0)+(lines-1)*lineHeight;
-        const int centre=lastLineTop+lineHeight*5/8;
-        int top=listRect[1]+centre-size/2;
-        if (top+size>panelRect[3]) top=panelRect[3]-size;
-        if (top<0) top=0;
+        // On the middle of that line's letters (maintainer, 2026-09-25: "vertical
+        // lineheight based centering"), read from the font's own picture as the badges
+        // on buttons read it (K1CaptionInk.h); where it cannot be read, 5/8 of the line
+        // down, where the play-test screenshot of 2026-09-25 put this font's capital tops
+        // and baseline (11 and 28 px into a 32 px line at 3440x1440).
+        double share=5.0/8.0;
+        int fontLine=0;
+        if (measured) {
+            double read=0.0;
+            if (K1CaptionInk::Letters(At<void*>(text,0x14),&read,&fontLine)) share=read;
+        }
+        const int centre=lastLineTop+static_cast<int>(share*lineHeight+0.5);
+        const int element[4]={0, listRect[1]+centre-lineHeight/2, 0, lineHeight};
+        int rect[4]={};
+        char drawn[17]={};
+        // 100% of the line, not 80% (the maintainer, 2026-12-08): KmrpGlyphSize::kDialogueTenths.
+        const bool fitted=measured && fitA(element,rect,drawn,KmrpGlyphSize::kDialogueTenths);
+        // Half a line past the text, inside the panel, since the engine does not draw a
+        // panel's children outside it.
+        int left=textStart+last.width+lineHeight/2;
+        if (left+rect[2]>panelRect[2]) left=panelRect[2]-rect[2];
+        if (left<0) left=0;
+        rect[0]=left;
+        if (rect[1]+rect[3]>panelRect[3]) rect[1]=panelRect[3]-rect[3];
+        if (rect[1]<0) rect[1]=0;
         // Shown while its row is in the list's view; the badge itself is kept
         // inside the panel above, so a bottom row does not lose it.
         const bool inList=centre>=0 && centre<=listRect[3];
-        const int rect[4]={left, top, size, size};
         if (b.loggedCount!=count) {
             logDialogGeometry(b,list,rows,count,highlight,rect,last);
             b.loggedCount=count;
         }
-        if (!inList || !measured) {             // scrolled out, or nothing measured
+        if (!inList || !fitted) {               // scrolled out, or nothing measured
             if (b.shown) { showControl(b.label,false); b.shown=false; }
             continue;
         }
-        setExtent(b.label,rect);
-        if (family!=b.family) {
-            char resref[16]={};
-            sprintf_s(resref,"kmr%ccnfa",family);
-            using Fill=void(__thiscall*)(void*,const void*,int);
-            EngineFn<Fill>(0x414C00)(static_cast<char*>(b.label)+0x70,
-                               KmrpDrawnFillK1(static_cast<char*>(b.label)+0x70,resref),1);
-            b.family=family;
-        }
+        showA(b.label,rect,drawn,b.drawn);
         if (!b.shown) { showControl(b.label,true); b.shown=true; }
     }
 }
@@ -495,7 +506,7 @@ void updateDialogBadges() {
 // LBL_JOURNAL keeps its slot. The new one goes in the array's first empty slot:
 // the binder pads with nulls up to each ID it stores (0x0040B970), and the .gui
 // has no ID 16, the net shift's, so there is one between the lines and OK.
-struct SummaryBadge { void* panel; void* label; char family; bool shown; }
+struct SummaryBadge { void* panel; void* label; char drawn[17]; bool shown; }
     summaryBadges[4] = {};
 
 void* bindExtraLabel(void* panel, const char* like) {
@@ -522,7 +533,7 @@ void* bindExtraLabel(void* panel, const char* like) {
 
 
 
-// Shown while a pad is in use: a disc the height of OK, a quarter of that height
+// Shown while a pad is in use: the A sized from OK (fitA), a quarter of OK's height
 // clear of its left edge, as updateConfirmBadges does it. `ok` is OK's rect.
 bool updateSummaryBadge(void* panel, const int* ok) {
     for (auto& b: summaryBadges) {
@@ -532,18 +543,14 @@ bool updateSummaryBadge(void* panel, const int* ok) {
             if (b.shown) { showControl(b.label,false); b.shown=false; }
             return false;
         }
-        const int size=ok[3];
-        const int rect[4]={ok[0]-size-size/4, ok[1], size, size};
-        setExtentIfChanged(b.label,rect);
-        const char family=KmrpGlyphLetterK1();
-        if (family!=b.family) {
-            char resref[16]={};
-            sprintf_s(resref,"kmr%ccnfa",family);
-            using Fill=void(__thiscall*)(void*,const void*,int);
-            EngineFn<Fill>(0x414C00)(static_cast<char*>(b.label)+0x70,
-                               KmrpDrawnFillK1(static_cast<char*>(b.label)+0x70,resref),1);
-            b.family=family;
+        int rect[4]={};
+        char drawn[17]={};
+        if (!fitA(ok,rect,drawn)) {
+            if (b.shown) { showControl(b.label,false); b.shown=false; }
+            return false;
         }
+        rect[0]=ok[0]-ok[3]/4-rect[2];
+        showA(b.label,rect,drawn,b.drawn);
         if (!b.shown) { showControl(b.label,true); b.shown=true; }
         return true;
     }
@@ -744,6 +751,27 @@ int* rectOf(void* c) { return reinterpret_cast<int*>(static_cast<char*>(c) + 4);
 void place(void* c, int left, int top, int width, int height) {
     const int r[4] = {left, top, width > 1 ? width : 1, height > 1 ? height : 1};
     setExtentIfChanged(c, r);
+}
+// `label` showing `picture`, one of the patch's pictures of one glyph, sized by the one rule
+// for the element at `top`, `height` tall (KmrpGlyphFitK1, K1GlyphSize.h; issue 131): its
+// own box, `left` its left edge, and the glyph drawn at that size. Where it cannot be, the
+// picture on a square `fallback` wide, as before that day. The width it takes.
+int fitPicture(void* label, const char* picture, int left, int top, int height, int fallback) {
+    const int element[4] = {left, top, 0, height};
+    int r[4] = {};
+    char drawn[17] = {};
+    if (KmrpGlyphFitK1(picture, element, 0, r, drawn)) {
+        setExtentIfChanged(label, r);
+        char* const params = static_cast<char*>(label) + 0x70;
+        if (_strnicmp(params + 0x40, drawn, 16)) {
+            using Fill = void(__thiscall*)(void*, const void*, int);
+            EngineFn<Fill>(0x414C00)(params, drawn, 1);
+        }
+        return r[2];
+    }
+    labelFill(label, picture);
+    place(label, left, top + (height - fallback) / 2, fallback, fallback);
+    return fallback;
 }
 int textWidth(void* label) { int lh = 0; return labelTextWidth(label, lh); }
 void* rowGlyph(int row) { return owned[K1_LAYOUT_FIXED + row]; }
@@ -992,8 +1020,9 @@ void layoutDrawing(void* focus, char family) {
 // heading's hairline and the help line, centred on the screen as the footer is. A row
 // is as tall as a one-line caption box (TOP_CAPTION_H, the file's) where there is room,
 // less on short screens, since the heads, the ten actions, the five that stay and half
-// a row between them must fit. Pictures are square, four fifths of a row; the dot and
-// the padlock follow the picture at the drawing's proportions of it. The name column is
+// a row between them must fit. A row's picture is sized from the row by the one rule
+// (fitPicture; issue 131), the question mark too; the dot and the padlock follow four
+// fifths of a row at the drawing's proportions of it. The name column is
 // as wide as the widest name, measured in the screen's own font.
 void layoutTable(void* focus, char family) {
     const int* headLine = rectOf(deco(4));
@@ -1017,7 +1046,6 @@ void layoutTable(void* focus, char family) {
     const int nameX = left + pad, buttonX = nameX + nameW + colGap;
     const int lineH = (std::max)(1, headLine[3]);
     auto name = [&](void* c, int x, int w, int y) { place(c, x, y + (rowH - boxH) / 2, w, boxH); };
-    auto picture = [&](void* c, int y) { place(c, buttonX, y + (rowH - pic) / 2, pic, pic); };
     name(rm.head[0], nameX, nameW, tableTop);
     name(rm.head[1], buttonX, buttonW, tableTop);
     place(rm.line[0], left, tableTop + rowH - lineH / 2, width, lineH);
@@ -1033,16 +1061,11 @@ void layoutTable(void* focus, char family) {
         place(rm.frame[a], left, y, width, rowH);
         name(rm.actionText[a], nameX, nameW, y);
         setColour(rm.actionText[a], faded ? dim : none ? kOrange : focus == rm.frame[a] ? kYellow : rm.cyan);
-        if (none) {
-            labelFill(rm.actionGlyph[a], kAsk);
-        } else {
-            char resref[16] = {};
-            sprintf_s(resref, "kmr%crm%s", family, KmrpRemap::GlyphCodes[button]);
-            labelFill(rm.actionGlyph[a], resref);
-        }
-        picture(rm.actionGlyph[a], y);
+        char resref[16] = {};
+        if (!none) sprintf_s(resref, "kmr%crm%s", family, KmrpRemap::GlyphCodes[button]);
+        const int shown = fitPicture(rm.actionGlyph[a], none ? kAsk : resref, buttonX, y, rowH, pic);
         At<float>(rm.actionGlyph[a], 0x70 + 0x0C) = faded ? 0.35f : 1.0f;
-        place(rm.dot[a], buttonX + pic + pad, y + (rowH - dot) / 2, dot, dot);
+        place(rm.dot[a], buttonX + shown + pad, y + (rowH - dot) / 2, dot, dot);
         showControl(rm.dot[a], !none && button != a);
     }
     // The rows that stay, under a line half a row down: grey, each with its padlock.
@@ -1055,10 +1078,9 @@ void layoutTable(void* focus, char family) {
         setColour(rm.stayText[s], listening ? dimGrey : kGrey);
         char resref[16] = {};
         sprintf_s(resref, "kmr%clyt%02d", family, kStay[s].row);
-        labelFill(rm.stayGlyph[s], resref);
-        picture(rm.stayGlyph[s], y);
+        const int shown = fitPicture(rm.stayGlyph[s], resref, buttonX, y, rowH, pic);
         At<float>(rm.stayGlyph[s], 0x70 + 0x0C) = listening ? 0.35f : 1.0f;
-        place(locks[s], buttonX + pic + pad, y + (rowH - lock) / 2, lock, lock);
+        place(locks[s], buttonX + shown + pad, y + (rowH - lock) / 2, lock, lock);
     }
 }
 
@@ -1120,7 +1142,7 @@ void layoutRemap() {
     }
     const int bh = rm.back[3];
     const int middle = rm.back[0] + rm.back[2] / 2;
-    const int gx = rm.backGlyph[0] - rm.back[0], gy = rm.backGlyph[1] - rm.back[1], gs = rm.backGlyph[2];
+    const int gx = rm.backGlyph[0] - rm.back[0], gs = rm.backGlyph[2];
     void* const backButton = owned[1];
     void* const backGlyph = owned[K1_LAYOUT_BACK_GLYPH];
     // Default's box is the view's: the footer under it keeps the view's buttons.
@@ -1151,12 +1173,13 @@ void layoutRemap() {
     for (int i = view ? 1 : 0, slot = 0; i < 4; ++i, ++slot) {
         const int x = first + slot * (fw + gap);
         place(footer[i].button, x, rm.back[1], fw, bh);
-        place(footer[i].glyph, x + gx, rm.back[1] + gy, gs, gs);
-        if (footer[i].code) {
-            char resref[16] = {};
-            sprintf_s(resref, "kmr%crm%s", family, footer[i].code);
-            labelFill(footer[i].glyph, resref);
-        }
+        // Each glyph sized from its button by the one rule (fitPicture; issue 131), where
+        // the file puts the glyph across. Until 2026-12-08 the file's GLYPH_BACK square,
+        // 28 of Back's 40 units, with the picture's rim inside it.
+        char resref[16] = {};
+        if (footer[i].code) sprintf_s(resref, "kmr%crm%s", family, footer[i].code);
+        else sprintf_s(resref, "kmr%clytbk", family);
+        fitPicture(footer[i].glyph, resref, x + gx, rm.back[1], bh, gs);
     }
     // Save while the layout cannot be saved, Remap while no pad answers, and Default
     // while the layout already is the default: grey, the glyph faint.
@@ -1192,10 +1215,9 @@ void layoutRemap() {
         place(rm.listenLine, left, top + pad + titleH + helpH / 4, width, helpH);
         char resref[16] = {};
         sprintf_s(resref, "kmr%clyt%02d", family, kRowBack);
-        labelFill(rm.listenGlyph, resref);
         const int by = top + height - pad - bh;
         place(rm.listenCancel, middle - fw / 2, by, fw, bh);
-        place(rm.listenGlyph, middle - fw / 2 + gx, by + gy, gs, gs);
+        fitPicture(rm.listenGlyph, resref, middle - fw / 2 + gx, by, bh, gs);
     }
     // Unsaved changes: the screen dimmed, a box in its middle, its two buttons Back's
     // width as the file has it.
@@ -1213,13 +1235,11 @@ void layoutRemap() {
         const int by = top + height - bh - bh / 2;
         place(rm.discard, panel[2] / 2 - bw / 4 - bw, by, bw, bh);
         place(rm.cancel, panel[2] / 2 + bw / 4, by, bw, bh);
-        place(rm.discardGlyph, panel[2] / 2 - bw / 4 - bw + gx, by + gy, gs, gs);
-        place(rm.cancelGlyph, panel[2] / 2 + bw / 4 + gx, by + gy, gs, gs);
         char resref[16] = {};
         sprintf_s(resref, "kmr%crma", family);
-        labelFill(rm.discardGlyph, resref);
+        fitPicture(rm.discardGlyph, resref, panel[2] / 2 - bw / 4 - bw + gx, by, bh, gs);
         sprintf_s(resref, "kmr%crmb", family);
-        labelFill(rm.cancelGlyph, resref);
+        fitPicture(rm.cancelGlyph, resref, panel[2] / 2 + bw / 4 + gx, by, bh, gs);
         // The same box asks before the view's Default replaces the saved layout.
         const bool asking = mode == Mode::Default;
         setText(rm.unsavedTitle, asking ? "Default Layout" : "Unsaved Changes");
@@ -1538,7 +1558,7 @@ void ControllerLayoutReleaseGffK1(void* panel) {
             void* c=bindExtraLabel(panel,"LBL_JOURNAL");
             if (!c) return;                // no such tag, or no free slot
             showControl(c,false);
-            b={panel,c,0,false};
+            b={panel,c,{},false};
             log("summary-badge-bound");
             return;
         }
@@ -1550,7 +1570,7 @@ void ControllerLayoutReleaseGffK1(void* panel) {
             void* c=bind(panel,"LBL_KMRPDLG");
             if (!c) return;                // a dialog.gui without the label
             showControl(c,false);
-            b={panel,c,0,false,0};
+            b={panel,c,{},false,0};
             log("dialog-badge-bound");
             return;
         }
@@ -1563,7 +1583,7 @@ void ControllerLayoutReleaseGffK1(void* panel) {
             void* c=bind(panel,"LBL_KMRPA");
             if (!c) return;                // an older confirm.gui: no badge
             showControl(c,false);
-            b={panel,c,0,false};
+            b={panel,c,{},false};
             return;
         }
         return;

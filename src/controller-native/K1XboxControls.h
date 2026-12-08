@@ -33,6 +33,18 @@ bool KmrpQueueLayoutPanelK1(void* panel);   // the screen's pictures for the bac
 
 // The pictures and the prompts on them.
 extern "C" int __cdecl KmrpGlyphPictureK1(const char* glyphName, int* rect, char* out);
+// The one place a glyph's size is decided (issue 131, K1GlyphSize.h). `picture` is a glyph's
+// own name in the family in use ("A", "LT") or one of this patch's pictures of one glyph
+// ("kmrxcnfa", the family's letter in it); `element` (left, top, width, height) is what the
+// glyph belongs to: a button's fill area or ONE line of text. `rect` becomes the glyph's box,
+// 80% of the element's height on its middle line, as wide as the glyph's proportions make it
+// (no wider than `maxWidth` when that is above 0, its height following), its left edge the
+// element's; `out` the glyph drawn at exactly that size, with no rim. 0 when it cannot be.
+extern "C" int __cdecl KmrpGlyphFitK1(const char* picture, const int* element, int maxWidth, int* rect, char* out);
+// The same at `tenths` of the element's height instead of 8: the conversation's A, 10
+// (KmrpGlyphSize::kDialogueTenths). Not exported: only this patch sizes that glyph.
+extern "C" int __cdecl KmrpGlyphFitShareK1(const char* picture, const int* element, int maxWidth, int tenths,
+                                           int* rect, char* out);
 const char* KmrpLogicalFillK1(const char* fill);                     // the picture a fill stands for
 const char* KmrpDrawnFillK1(const void* params, const char* fill);   // the drawing made of it for a border
 // The swoop prompt drawn for this screen's size, its name in `out`.

@@ -137,7 +137,7 @@ TESTS = {
     "Test-HandPrototypes": ("quick", py("Test-HandPrototypes"), [], ""),
     "Test-FontInfo": ("quick", py("Test-FontInfo"), [], ""),
     "Test-CodePage": ("quick", py("Test-CodePage"), [], ""),
-    "Test-AtlasCompact": ("quick", py("Test-AtlasCompact"), [], ""),
+    "Test-AtlasAtSize": ("quick", py("Test-AtlasAtSize"), [], ""),
     "Test-PadCarry": ("quick", py("Test-PadCarry"), [], ""),
     "Test-ActionSlotEvent": ("quick", py("Test-ActionSlotEvent"), [], ""),
     "Test-GameArtFailure": ("quick", py("Test-GameArtFailure"), [], ""),

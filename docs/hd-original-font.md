@@ -48,7 +48,12 @@ whole-pixel tie). It must be a square: an oblong one changed the step between li
 Options description's lines over each other ([in-game text options](ingame-text-options.md),
 section 5, "Correction: the Options description's lines overlapped"). At the bake size the 17 atlases
 then take 110 to 115 MB by code page, 1.6.0's took 236 MB, and unpacked they would take
-320 MB (`testing/regression/Test-AtlasCompact.py`, 2026-12-06).
+320 MB (`Test-AtlasCompact.py`, 2026-12-06, removed with the packing). Since 2026-12-08
+the packing and the fit are one step, `K1AtlasAtSize.h`: each cell made again by itself at
+the drawn size on whole pixels, in a square a power of two a side, so every glyph's width
+is a whole number of pixels and every corner a whole texel ([in-game text
+options](ingame-text-options.md), section 5, "Correction: letters off their line, lines
+past their row").
 
 The module learns the code page from the game's `dialog.tlk` (`K1CodePage.h`; the
 reference is `tools/kmrp_codepage.py`, whose notes give the rules). Where KMRP has no font

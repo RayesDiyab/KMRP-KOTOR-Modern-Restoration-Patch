@@ -94,7 +94,10 @@ def shared_font_txi(name, height):
     size, which the blend helper measures captions with: K1RuntimeAssets.cpp
     ApplyTextPreferences (the height from the reference table, FontTargetHeight; the
     dimensions scaled to it, FontTxiAtHeight; the atlas fitted to it, FitAtlas), in
-    the same single precision."""
+    the same single precision. Since 2026-12-08 the module makes each cell again on
+    whole pixels instead (K1AtlasAtSize.h), each glyph within half a pixel of the width
+    measured here; this stays the whole-atlas fit on purpose, as the module's
+    ReferenceTxi does, so every set is the same file."""
     f32 = lambda v: struct.unpack('<f', struct.pack('<f', v))[0]
     reference = f32(f32(f32(FONT_SIZE_REFERENCE[name]) * SIZE_REFERENCE_SCALE) / HD_BAKE_SCALE)
     scale_micros = (max(720, int(height)) * 1000000 + 360) // 720

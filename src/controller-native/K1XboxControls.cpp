@@ -8,6 +8,7 @@
 #include <windows.h>
 #include "K1EngineAddresses.h"
 #include "K1Rect.h"
+#include "K1GlyphSize.h"
 #include "K1EngineMemory.h"
 
 #include "K1InputDevice.h"
@@ -2470,61 +2471,6 @@ void K1SweepRuntimePictures(void* manager)
     }
 }
 
-// The glyph of `shape` drawn for `rect`, the label the made texture would be stretched over:
-// `rect` becomes the glyph's own box on screen, its width and height from one factor (the
-// height from the glyph's proportions), and `out` the texture drawn for it.
-bool K1DrawnBadge(const BadgeShape& shape, char family, K1BadgeRect* rect, char out[17])
-{
-    if (!shape.glyphName || shape.boxWidth <= 0 || shape.boxHeight <= 0 || rect->width <= 0 || rect->height <= 0) {
-        return false;
-    }
-    const std::string name = std::string(1, family) + "/" + shape.glyphName;
-    const KmrpGlyph* glyph = FindK1Glyph(name);
-    if (!glyph) {
-        return false;
-    }
-    const double across = rect->width / 100000.0, down = rect->height / 100000.0;
-    const double middleX = rect->left + (shape.boxLeft + shape.boxWidth / 2.0) * across;
-    const double middleY = rect->top + (shape.boxTop + shape.boxHeight / 2.0) * down;
-    int dw = static_cast<int>(std::lround(shape.boxWidth * across));
-    int dh = static_cast<int>(std::lround(static_cast<double>(dw) * glyph->height / glyph->width));
-    if (dw < 1) dw = 1;
-    if (dh < 1) dh = 1;
-    if (dw > 2048 || dh > 2048 || !K1BadgeTexture(name, *glyph, dw, dh, out)) {
-        return false;
-    }
-    *rect = {static_cast<int>(std::lround(middleX - dw / 2.0)), static_cast<int>(std::lround(middleY - dh / 2.0)), dw, dh};
-    return true;
-}
-
-// For KMRP's own option pages (K1OptionsPad.h), whose Default and Close are copies of
-// Graphics Options' and wear its badges: `rect` (left, top, width, height) is where that
-// badge's label goes, placed as ShowK1BadgeOverlay places it, and becomes the glyph's own
-// box in it, `out` the glyph drawn at that size (K1DrawnBadge), so the two screens show
-// the same picture on the same pixels (the maintainer, 2026-10-28: "can Text size and font
-// copy the buttons layout for Graphics options Default and close buttons?"). `resref` is
-// the badge's name in any family; 0 where there is no such badge or it cannot be drawn.
-extern "C" int __cdecl KmrpBadgeGlyphK1(const char* resref, char family, int* rect, char* out)
-{
-    if (!resref || !rect || !out) return 0;
-    for (const BadgeShape& shape : kBadgeShapes) {
-        bool same = true;
-        for (int i = 0; i < 16 && same; ++i) {
-            const char a = i == 3 ? 'p' : resref[i];
-            same = a == shape.resref[i];
-            if (a == '\0') break;
-        }
-        if (!same) continue;
-        K1BadgeRect r{rect[0], rect[1], rect[2], rect[3]};
-        char drawn[17] = {};
-        if (!K1DrawnBadge(shape, family, &r, drawn)) return 0;
-        rect[0] = r.left; rect[1] = r.top; rect[2] = r.width; rect[3] = r.height;
-        std::memcpy(out, drawn, 17);
-        return 1;
-    }
-    return 0;
-}
-
 // A glyph by its own name ("LT", "RT", "A"...) in the family in use, drawn `rect`'s height
 // tall and as wide as its own proportions make it, its box on `rect`'s middle; `rect`
 // becomes the glyph's box and `out` the picture (K1BadgeTexture). For a glyph that stands
@@ -2547,6 +2493,45 @@ extern "C" int __cdecl KmrpGlyphPictureK1(const char* glyphName, int* rect, char
     std::memcpy(out, drawn, 17);
     return 1;
 }
+
+// The glyph a picture shows and its full name ("x/A"): `picture` is a glyph's own name in the
+// family in use, or one of this patch's pictures of a single glyph (a scene of one part:
+// kmr?cnfa, the remapping and Controller Layout pictures, the cues), whose glyph it is.
+const KmrpGlyph* K1GlyphOfPicture(const char* picture, std::string* name)
+{
+    if (!picture || !picture[0]) return nullptr;
+    char want[17] = {};
+    std::strncpy(want, picture, 16);
+    if (const K1Scene* const scene = FindK1Scene(want)) {
+        if (scene->parts.size() != 1) return nullptr;
+        *name = scene->parts[0].glyph;
+        return FindK1Glyph(*name);
+    }
+    *name = std::string(1, KmrpGlyphLetterK1()) + "/" + picture;
+    return FindK1Glyph(*name);
+}
+
+extern "C" int __cdecl KmrpGlyphFitK1(const char* picture, const int* element, int maxWidth, int* rect, char* out)
+{
+    return KmrpGlyphFitShareK1(picture, element, maxWidth, KmrpGlyphSize::kTenths, rect, out);
+}
+
+extern "C" int __cdecl KmrpGlyphFitShareK1(const char* picture, const int* element, int maxWidth, int tenths,
+                                           int* rect, char* out)
+{
+    if (!element || !rect || !out || element[3] <= 0) return 0;
+    std::string name;
+    const KmrpGlyph* const glyph = K1GlyphOfPicture(picture, &name);
+    if (!glyph || glyph->width == 0 || glyph->height == 0) return 0;
+    const KmrpRect box = KmrpGlyphSize::Fit(element[0], element[1], element[3], glyph->width, glyph->height, maxWidth, tenths);
+    if (box.width <= 0 || box.height <= 0 || box.width > 2048 || box.height > 2048) return 0;
+    char drawn[17] = {};
+    if (!K1BadgeTexture(name, *glyph, box.width, box.height, drawn)) return 0;
+    rect[0] = box.left; rect[1] = box.top; rect[2] = box.width; rect[3] = box.height;
+    std::memcpy(out, drawn, 17);
+    return 1;
+}
+
 // `textWas` is the caption's rectangle as it was before this file moved the caption
 // to the button's middle line (ShowK1BadgeOverlay); `textMoved` says that it has.
 // `resref` and `shown` are what the label draws while the pad is in use, and
@@ -2908,44 +2893,6 @@ std::uint32_t K1CaptionSignature(void* button)
 // `tall`, when not 0, is the label's height and puts the badge on a label whatever
 // the button's shape, and `outside` then puts it left of the button instead of
 // beside the caption (ShowK1BackedBadge).
-// The one place a badge's size on screen is decided: its texture was made for an area
-// `madeWidth` by `madeHeight`, and it is drawn `*width` by `*height`, always in the
-// made proportions, so a badge is never wider without being as much taller. It is as
-// large as fits the area `areaWidth` by `areaHeight` both ways; `byHeight` asks for
-// exactly the area's height instead (a badge of a given height, ShowK1BackedBadge).
-void K1UniformBadge(long long areaWidth, long long areaHeight, long long madeWidth, long long madeHeight,
-                    bool byHeight, int* width, int* height)
-{
-    if (madeWidth <= 0 || madeHeight <= 0 || areaWidth <= 0 || areaHeight <= 0) {
-        *width = static_cast<int>(areaWidth > 0 ? areaWidth : 0);
-        *height = static_cast<int>(areaHeight > 0 ? areaHeight : 0);
-        return;
-    }
-    if (byHeight || areaWidth * madeHeight >= madeWidth * areaHeight) {
-        *height = static_cast<int>(areaHeight);
-        *width = static_cast<int>((areaHeight * madeWidth + madeHeight / 2) / madeHeight);
-    } else {
-        *width = static_cast<int>(areaWidth);
-        *height = static_cast<int>((areaWidth * madeHeight + madeWidth / 2) / madeWidth);
-    }
-    // Never less than three quarters of the area's height (not for `byHeight`, which has
-    // the whole height already). A texture is as wide as the button it was made for and
-    // the glyph is a small part of it, so where the layout in force has made a button much
-    // taller in proportion, fitting the whole texture across it leaves a glyph a fraction
-    // of the button's height: the container's three buttons, made for a fill area of
-    // 273x10, had badges a quarter as tall as their buttons in KMRP's sets (the maintainer
-    // on the Mac, 2026-10-08, at 3840x2160: "too small"). The label is then wider than its
-    // button and is placed by its glyph. The main menu's Quit, which the fit both ways is
-    // for, is at 0.79 of its row and is not touched. (The Mac's UniformBadge, tracker item 23.)
-    if (!byHeight) {
-        const int least = static_cast<int>((areaHeight * 3 + 2) / 4);
-        if (*height < least) {
-            *height = least;
-            *width = static_cast<int>((static_cast<long long>(least) * madeWidth + madeHeight / 2) / madeHeight);
-        }
-    }
-}
-
 // Whether a texture made for an area `madeWidth` by `madeHeight` is drawn in its own
 // proportions when stretched over an area `width` by `height`: the two scales, across
 // and down, differ by less than half a pixel over the area's height, which is about
@@ -3082,6 +3029,14 @@ bool ShowK1BadgeOverlay(void* control, const char resref[16], int tall = 0, bool
     // equal rows had their A 85 px left of the caption and Quit, whose row is another
     // shape, 17 px (seen 2026-10-09). There every badge stands beside its caption.
     const bool whereMade = asMade && tall <= 0 && width == shape->width && height == shape->height;
+    // The glyph itself, drawn on the label at exactly its size (K1BadgeTexture). Without it
+    // the button keeps the badge texture on its fill, as made (SetK1ControllerPromptFill).
+    const std::string glyphName = std::string(1, resref[3]) + "/" + (shape->glyphName ? shape->glyphName : "");
+    const KmrpGlyph* const glyph = shape->glyphName ? FindK1Glyph(glyphName) : nullptr;
+    if (!glyph || glyph->width == 0 || glyph->height == 0) {
+        HideK1BadgeOverlay(control);
+        return false;
+    }
 
     K1BadgeOverlay* entry = FindK1BadgeOverlay(control);
     if (!entry) {
@@ -3120,30 +3075,50 @@ bool ShowK1BadgeOverlay(void* control, const char resref[16], int tall = 0, bool
         entry = free;
     }
     K1BadgeRect wanted;
-    // The label is as tall as the button's fill area, or as it was asked to be; the
-    // distances below are shares of that height.
+    // The element the glyph belongs to: the button's fill area, or, for a badge that
+    // stands on its button's own box (ShowK1BackedBadge), that box, whose border's
+    // inset is not ours. `height` stays the height the distances below are shares of:
+    // the fill area's, or the one the backed badge asked for.
+    int element = height;
     if (tall > 0) {
-        // On the whole button, whose box is its own: its border's inset is not ours.
+        element = at.height;
         height = tall < at.height ? tall : at.height;
     }
-    // The badge's size: one factor for its width and its height (K1UniformBadge),
-    // the largest at which it fits the area both ways. Until 2026-10-09 the factor
-    // was the area's height over the made height alone, so a button made taller
-    // than its fellows had a larger badge: the main menu's Quit beside KMRP at
-    // 3440x1440, 630x81 where the other four rows are 630x66, had an A a fifth
-    // larger than theirs (the probe of that day: label 725x81 for a shape of
-    // 206x23, the others 630x66 for 210x22).
-    K1UniformBadge(width, height, shape->width, shape->height, tall > 0, &wanted.width, &wanted.height);
-    height = wanted.height;
+    // A caption the engine has broken into lines gives its glyph the height of one line,
+    // not the button's, and the glyph stands on its last (the maintainer, 2026-12-08: a
+    // glyph is as big as one line of its text, never the whole block).
+    void* const captionString = *reinterpret_cast<void**>(
+        static_cast<char*>(control) + K1_BUTTON_TEXT_OFFSET + K1_TEXT_STRING_OFFSET);
+    const int captionLines = IsReadableK1(captionString, 0x3C)
+        ? *reinterpret_cast<const int*>(static_cast<char*>(captionString) + 0x38) : 1;
+    const bool byLastLine = captionLines > 1;
+    if (byLastLine) {
+        int oneLine = 0;
+        if (MeasureK1Caption(control, &oneLine) > 0 && oneLine > 0 && oneLine < element) {
+            element = oneLine;
+        }
+    }
+    // The glyph's size: the one rule (K1GlyphSize.h, issue 131), 80% of the element's
+    // height, as wide as the glyph's own proportions make it and no wider than the fill.
+    // The label is the glyph's own box. Until 2026-12-08 the label was the whole badge
+    // texture fitted to the fill and raised to three quarters of its height
+    // (K1UniformBadge), and the glyph a share of it the build had baked in, 0.80 to 0.96
+    // of the fill (docs/controller-glyph-sizing-audit.md, W1 to W3).
+    {
+        const KmrpRect fitted = KmrpGlyphSize::Fit(0, 0, element, glyph->width, glyph->height, tall > 0 ? 0 : width);
+        wanted.width = fitted.width;
+        wanted.height = fitted.height;
+    }
     // In the middle of the button it is drawn in, top to bottom, whatever its size
     // and wherever its caption was (the caption is brought to the same line, below).
-    wanted.top = at.top + (at.height - height) / 2;
-    {
-        const int centred = (width - wanted.width) / 2;
-        const int glyph = centred + static_cast<int>(static_cast<long long>(wanted.width) * shape->glyph / 1000);
-        const int reach = height / 2 + height / 8;      // half a glyph and a little air
-        const bool fits = glyph - reach >= 0 && glyph + reach <= width;
-        wanted.left = at.left + inset + (fits ? centred : shape->glyph < 500 ? 0 : width - wanted.width);
+    wanted.top = at.top + (at.height - wanted.height) / 2;
+    if (whereMade) {
+        // In the unchanged game, across where its art has it: the middle of the glyph's
+        // box in the texture as the build placed it.
+        const double middle = at.left + inset + (shape->boxLeft + shape->boxWidth / 2.0) * width / 100000.0;
+        wanted.left = static_cast<int>(std::lround(middle - wanted.width / 2.0));
+    } else {
+        wanted.left = at.left + inset + (width - wanted.width) / 2;
     }
     // Better than either, where the caption can be measured: beside the caption as
     // it is on screen, a quarter of the button's height away. The texture has the
@@ -3234,14 +3209,18 @@ bool ShowK1BadgeOverlay(void* control, const char resref[16], int tall = 0, bool
             } else if (vertical == 0x20u) {
                 blockTop = block.top + block.height - all;
             }
-            const int middle = static_cast<int>(blockTop + (lines - 1) * fontLine / 2.0 + letters * fontLine + 0.5);
+            // On the letters of the whole block's middle line; sized by one line (trial
+            // 'L'), on its last line's.
+            const double lineAt = byLastLine ? (lines - 1) * static_cast<double>(fontLine)
+                                             : (lines - 1) * fontLine / 2.0;
+            const int middle = static_cast<int>(blockTop + lineAt + letters * fontLine + 0.5);
             // Not kept inside the button: the label is the button's whole height, so
             // keeping it there undid the move (the play-test log of 2026-10-28).
             wanted.top = middle - wanted.height / 2;
         }
         const int gap = height / 4, air = height / 8;
-        const int glyphLeft = static_cast<int>(static_cast<long long>(wanted.width) * (shape->glyph - shape->glyphWidth / 2) / 1000);
-        const int glyphRight = static_cast<int>(static_cast<long long>(wanted.width) * (shape->glyph + shape->glyphWidth / 2) / 1000);
+        // The label is the glyph's own box (above).
+        const int glyphLeft = 0, glyphRight = wanted.width;
         // A button marked so (KmrpBadgeCentreK1) has glyph and caption centred together on
         // it, the caption moved over by half the glyph and its gap: class selection's
         // Select and Cancel, each on a capsule of its own, where a glyph beside a centred
@@ -3308,12 +3287,14 @@ bool ShowK1BadgeOverlay(void* control, const char resref[16], int tall = 0, bool
         wanted.left = left;
     }
     void* const label = entry->label;
-    const char* fill = resref;
-    // The glyph drawn at the size it is shown, on a label of its own box (above).
+    // The glyph drawn at the size it is shown, on a label of its own box (above). Where it
+    // cannot be drawn the button keeps the badge texture on its fill, as made.
     char drawnFill[17];
-    if (K1DrawnBadge(*shape, resref[3], &wanted, drawnFill)) {
-        fill = drawnFill;
+    if (!K1BadgeTexture(glyphName, *glyph, wanted.width, wanted.height, drawnFill)) {
+        HideK1BadgeOverlay(control);
+        return false;
     }
+    const char* const fill = drawnFill;
     using SetExtentFn = void(__thiscall*)(void*, const K1BadgeRect*);
     reinterpret_cast<SetExtentFn>((*reinterpret_cast<void***>(label))[1])(label, &wanted);
     // Stretched over the label, as a layout's FILLSTYLE 2 has a button's fill: the low
@@ -3444,8 +3425,22 @@ int K1BackedWidthNeeded(void* control, const K1BackedBadge& backed)
         return 0;
     }
     const long long tall = static_cast<long long>(own.height) * 28 / backed.height;
-    const long long glyph = tall * shape->width * shape->glyphWidth / (static_cast<long long>(shape->height) * 1000);
-    return static_cast<int>(2 * (tall * 3 / 4) + glyph + tall / 3 + caption + 2);
+    // The glyph as ShowK1BadgeOverlay sizes it: by the one rule from the button's own
+    // height, or from one caption line where the caption is broken into lines.
+    const KmrpGlyph* const glyph = shape->glyphName
+        ? FindK1Glyph(std::string(1, KmrpGlyphLetterK1()) + "/" + shape->glyphName) : nullptr;
+    if (!glyph || glyph->width == 0 || glyph->height == 0) {
+        return 0;
+    }
+    int element = own.height;
+    if (K1BackedCaptionLines(control) > 1) {
+        int oneLine = 0;
+        if (MeasureK1Caption(control, &oneLine) > 0 && oneLine > 0 && oneLine < element) {
+            element = oneLine;
+        }
+    }
+    const long long glyphWidth = KmrpGlyphSize::Fit(0, 0, element, glyph->width, glyph->height).width;
+    return static_cast<int>(2 * (tall * 3 / 4) + glyphWidth + tall / 3 + caption + 2);
 }
 
 bool IsK1BackedBadge(const char resref[16])

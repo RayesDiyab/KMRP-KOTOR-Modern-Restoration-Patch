@@ -288,7 +288,9 @@ panel clipping hid it. After the second play-test that day it moved to the end
 of the reply's text, where the engine's measure put it mid-sentence; since the
 third it sits at the end of the reply's last line, measured from the drawn
 layout. Since the fifth it is centred on that line's letters, 5/8 of the
-line height below the line's top. The reply list fills the whole
+line height below the line's top. *(Changed 2026-12-08, issue 131: the A is
+now 100% of one line, the one exception to the 80% rule, centred on the reply's last line after its last letter, so a
+wrapped reply gets the same A as a one-line reply; [`controller-glyph-sizing.md`](controller-glyph-sizing.md).)* The reply list fills the whole
 bottom bar, so nothing fits beneath it. The A shows only while replies can be
 picked, so it never has to say "Skip". See `LBL_KMRPDLG` in
 [custom-gui-controls.md](../reverse-engineering/custom-gui-controls.md).
@@ -665,6 +667,9 @@ and `kmrprb_jrnsort` (`tools/build_controller_prompt_textures.py`,
 39px tall against an 84px Close, so their glyphs are correspondingly smaller.
 Short controls already take a larger share of their height (0.40 rather than
 0.29); beyond that the glyph would not fit inside the button.
+*(Superseded 2026-12-08, issue 131: these shares are gone on Windows. Every
+glyph is 80% of its button's height, held to the button's width where that is
+narrower, so short and tall buttons get the same share; [`controller-glyph-sizing.md`](controller-glyph-sizing.md).)*
 
 
 ## The prompt vocabulary is family-independent — 2026-09-08

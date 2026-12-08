@@ -517,6 +517,27 @@ update check in any case.
 
 ### Changed
 
+- **Every controller glyph sized by one rule (issue 131).** A glyph is 80% as tall as the
+  element it belongs to, 10% clear above and below, its width from its own proportions. The
+  element is a button, or one line of text: a dialogue reply that wraps gets the same A as a
+  one-line reply, after its last line. One header holds the rule (`K1GlyphSize.h`) and one
+  export draws the glyph at that size (`KmrpGlyphFitK1`), which KMRP's option pages call too.
+  [`docs/controller-glyph-sizing.md`](docs/controller-glyph-sizing.md); the audit of the about
+  50 earlier rules is [`docs/controller-glyph-sizing-audit.md`](docs/controller-glyph-sizing-audit.md).
+  - **The one exception: the conversation reply's A is 100% of its line**, at the
+    maintainer's request after seeing it at 80%. It is still sized from the last line and
+    centred on its letters.
+  - **Measured:** the reply A is 14 px after one, two and three lines in an 800x600 window
+    (15 px before issue 131, hanging below the line; 11 px at 80%); 28 px at 3440x1440
+    (22 px at 80%).
+  - **Kept as they were, by choice:** the HUD cues (tab arrows, swap cue, R3, combat cues,
+    the queue Y). The maintainer compared them at 80% in the game and kept them.
+  - **Removed:** `K1UniformBadge` (the three-quarter floor), `K1DrawnBadge` and the export
+    `KmrpBadgeGlyphK1`. `Test-BadgeShape.py` now checks the rule over every shape row and
+    scale, and fails when the rule is set to 7 tenths.
+  - **Untested in play:** a wrapped button caption (none found), the R3 cue, the Pazaak
+    title glyphs. The Mac is item 186 of the handoff.
+
 - **The old HD font is deleted; KMRP has two fonts, the game's own and KMRP Original HD.**
   The old HD font (from Old Republic and Arimo) has not been shown since 2026-10-31, but its
   files still decided two things. Both now come from the font the game shows.
@@ -599,6 +620,31 @@ update check in any case.
 
 ### Fixed
 
+- **Letters stand on one line, evenly spaced, and lines no longer run past their row, in
+  HD Font and Original Font.** Seen by the maintainer on 2026-12-08 in 800x600 captures of
+  the reply list: letters a pixel higher or lower than their neighbours, uneven gaps, and
+  replies cut off at the row's right edge. Both came from scaling each HD atlas whole to its
+  drawn size: its cells' corners fell between texels, a different fraction for each row of
+  the atlas (e one pixel below n), and each glyph's width came out a fraction of a pixel,
+  which the engine's line breaker truncates (`0x0045A2F0`) and its Draw does not
+  (`0x0045A850`), so full lines were drawn 6 to 24 px wider than the 688 px row they were
+  broken for. Original Font, whose TXI alone was scaled, had the same fractional widths and
+  cut "would" and "who" off the same rows. The module now makes each cell again at its
+  drawn size on whole pixels, in a power-of-two square, each new texel the average of the
+  old ones it covers, shrinking or growing (`src/controller-native/K1AtlasAtSize.h`, which
+  replaces `K1AtlasCompact.h` and `FitAtlas`): for HD Original in every code page, for
+  Original Font, and for Modded Font from Override; saving a new text size remakes Original
+  Font's too (`FitFonts`). Cached fonts are made again once (new names). `Test-AtlasAtSize`
+  (quick group, replacing `Test-AtlasCompact`) checks 1,053 atlases, Original Font's grown
+  to 2.53 times among them; `Test-OverrideFontMetrics` and `Test-TextOptions` follow the
+  change. Seen in the test game: at 800x600 and 3440x1440 the five-line reply fixture wraps
+  inside its rows in both fonts, its letters on whole pixels; Original Font at 3440x1440 is
+  as sharp as the card drew it (linear growing, tried first, blurred it). The build's
+  caption measure keeps the whole-atlas widths: with the new ones no Controller Layout
+  caption sized for one line overflows in any of the 66 sets (the tightest keeps 8 px).
+  Not checked: the Mac. The account is in
+  [`docs/ingame-text-options.md`](docs/ingame-text-options.md), section 5, "Correction:
+  letters off their line, lines past their row".
 - **Restore Original leaves no Modern Driver Compatibility files behind.** K1DC writes
   `K1DriverCompat.ini` and `logs\K1DriverCompat.log` beside the game while it runs, and a
   restore left both, the only files of a played game it kept (found on 2026-12-08 on a GOG

@@ -50,6 +50,7 @@
 #include <vector>
 #include "K1InputDevice.h"
 #include "K1XboxControls.h"
+#include "K1GlyphSize.h"
 #include "K1XboxHud.h"
 
 void CapturePartyRosterBindingsK1(void* panel);
@@ -4179,6 +4180,9 @@ void BindOneCueK1(void* panel, const char* tag, std::size_t follow, const char* 
         using Rect = KmrpRect;
         Rect at = *FieldAt<Rect>(control, 4);
         bool changed = false;
+        // These cues on the HUD's parts keep their own sizes, not the 80% rule of
+        // K1GlyphSize.h: the maintainer compared both on 2026-12-08 and kept these
+        // (issue 131; docs/controller-glyph-sizing.md).
         if (std::strcmp(tag, "LBL_KMRPSWAP") == 0) {
             const int width = (at.width * 12 + 5) / 10, height = (at.height * 12 + 5) / 10;
             at = {at.left + at.width - width, at.top - (height - at.height) / 2, width, height};
@@ -6124,7 +6128,12 @@ void UpdatePazaakSetupPadK1()
     }
     // The trigger glyphs beyond the cyan arrows: LT left of "Available Cards", RT right of
     // "Chosen Cards" (the arrow 13 x 0.9 units long, 4 units from the text, 3 more to the glyph).
-    const float glyphH = 18.0f * u;
+    // Each glyph sized by the one rule from one line of the title it stands beside
+    // (K1GlyphSize.h; issue 131): 80% of the title's line. Until 2026-12-08 18 units of the
+    // panel's height over 480, whatever the title's font.
+    int titleLine = 0;
+    KmrpGui::labelTextWidth(ltext, titleLine);
+    const float glyphH = titleLine > 0 ? static_cast<float>(KmrpGlyphSize::Height(titleLine)) : 18.0f * u;
     const float arrowLen = 13.0f * 0.9f * u;
     if (ltLeft > 0) SetupTriggerGlyphK1(g.lt, "LT", ltLeft - 4.0f * u - arrowLen - 3.0f * u, true, avMid, glyphH, g.ltAt, g.ltFor);
     if (rtRight > 0) SetupTriggerGlyphK1(g.rt, "RT", rtRight + 4.0f * u + arrowLen + 3.0f * u, false, chMid, glyphH, g.rtAt, g.rtFor);

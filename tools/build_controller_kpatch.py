@@ -260,11 +260,12 @@ def functions():
     # Graphics Options, for KMRP's own option pages (K1OptionsPad.h); since 2026-10-28 the
     # pictures those pages set, drawn for their size and in one batch, and Graphics Options'
     # badges' glyphs drawn for those pages' copies of its Default and Close, and the HUD
-    # Size preview's pictures queued for drawing in the background.
+    # Size preview's pictures queued for drawing in the background; since 2026-12-08 any glyph
+    # sized by the one rule (KmrpGlyphFitK1, issue 131), in place of Graphics Options' badges.
     return {h['function'] for h in hooks()} | {'KmrpControllerConfirmHeldK1', 'KmrpXboxHudOwnsK1',
                                                'KmrpPadInUseK1', 'KmrpGlyphLetterK1', 'KmrpPadFocusSkipK1',
                                                'KmrpPaintGraphicsEntryPromptK1', 'KmrpPictureBatchK1',
-                                               'KmrpSetPictureK1', 'KmrpBadgeGlyphK1', 'KmrpQueuePictureK1',
+                                               'KmrpSetPictureK1', 'KmrpGlyphFitK1', 'KmrpQueuePictureK1',
                                                'KmrpQueueTexturePreloadK1'}
 
 
