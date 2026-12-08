@@ -383,8 +383,10 @@ is not there.
   `install --force` installs the same build again.
 * **Uninstall:** `uninstall`, as Restore Original: KMRP's files go, the game's
   `binkw32.dll`, `swkotor.ini` keys and the 4 GB flag come back. A file KMRP wrote
-  that changed since is left in place and said. The `swkotor.ini` backup and the
-  install log stay in `KMRP\backups` and `KMRP\logs`.
+  that changed since is left in place and said. Modern Driver Compatibility's
+  `K1DriverCompat.ini` and `logs\K1DriverCompat.log`, which it writes while the game
+  runs, go too, unless they were there before KMRP; a dry run lists them under `remove`.
+  The `swkotor.ini` backup and the install log stay in `KMRP\backups` and `KMRP\logs`.
 
 ## 13. Troubleshooting
 

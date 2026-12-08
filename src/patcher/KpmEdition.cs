@@ -192,6 +192,15 @@ namespace Kmrp
         // put there means the player runs K1DC their own way, and the two would patch the
         // same places, so KMRP leaves its copy out (its author: use only one of the two).
         private const string StandaloneDriverCompatName = "k1-modern-driver-compatibility.asi";
+        // What K1DC 2.0.x writes beside the game while it runs: its settings, every line
+        // commented out until a player edits one, and its log, in a logs folder it makes.
+        // A "k1dc" row names each one that was not there when KMRP was installed, and
+        // Restore Original removes those (the maintainer, 2026-12-08). Until then they were
+        // left behind, the only files a played game kept after a restore.
+        private const string DriverCompatRunRow = "k1dc";
+        private const string DriverCompatLogFolder = "logs";
+        private static readonly string[] DriverCompatRunFiles =
+            { "K1DriverCompat.ini", DriverCompatLogFolder + "\\K1DriverCompat.log" };
         private const string KpatchModuleEntry = "binaries/windows_x86.dll";
         // KMRP's art pack (tools/kmrp_pack.py), embedded as Kmrp.assets.pack and written
         // into patches\ beside the module, which reads it there. KOTOR Patch Manager
@@ -962,9 +971,14 @@ namespace Kmrp
             // its files where it wrote them: moved first, its licence stayed in KMRP's folder
             // and this install then refused it (2026-11-01, Test-ReinstallOverOlderBuild).
             KmrpFolder.Migrate(targetPath, report);
+            // K1DC's files that the earlier install found absent stay KMRP's to remove: the
+            // restore below keeps them (a player's edited settings survive a reinstall), and
+            // they are there now only because the game ran.
+            List<string[]> driverCompatRuns = new List<string[]>();
             if (IsInstalled(targetPath))
             {
                 upgrading = true;
+                driverCompatRuns = ReadRecords(targetPath).FindAll(r => r[0] == DriverCompatRunRow);
                 // Everything the earlier install put here goes, and only what the
                 // settings choose now is installed: a patch turned off since is removed,
                 // one turned on is added (the maintainer, 2026-10-19; Test-InstallerPatch
@@ -1003,6 +1017,12 @@ namespace Kmrp
             string kpatchFolder = null;
             try
             {
+                // First, so a rollback of an upgrade still takes out what the earlier install
+                // left. With KMRP's own runtime only, which is what loads K1DC for KMRP; whether
+                // or not K1DC is chosen now, as Advanced Settings can add it later
+                // (ApplySettings), and only K1DC writes these names.
+                if (engine)
+                    RecordDriverCompatRunFiles(folder, driverCompatRuns, records);
                 SafeProgress(progress, 6, "Updating display settings…");
                 dpiState = InstallPlatform.InstallDpi(targetPath, report);
                 // NVIDIA's present method is the player's (2026-10-30): the module draws each
@@ -1127,6 +1147,7 @@ namespace Kmrp
                 catch (Exception error) { first = first ?? error.Message; }
             };
             step(() => InstallPlatform.RestoreDriverCompat(targetPath, null));
+            step(() => RemoveDriverCompatRunFiles(folder, records, null));
             step(() => RemoveKpatches(records, null));
             step(() => RemoveOwned(folder, records, null));
             step(() => RemoveInProgress(folder));
@@ -1199,6 +1220,10 @@ namespace Kmrp
             if (whole)
                 RemoveKpmRuntime(targetPath, untouched, records, report);
             RemoveOwned(folder, records, report);
+            // Not for an install over this one, which keeps them and their rows (Install),
+            // nor when K1DC's module stays with KOTOR Patch Manager's runtime.
+            if (!keepCache && (!handedOver || whole))
+                RemoveDriverCompatRunFiles(folder, records, report);
             RemoveInProgress(folder);
             RemovePatchOptions(folder, records);
             UndoEngineChanges(targetPath, records, report);
@@ -2289,6 +2314,62 @@ namespace Kmrp
                 throw blocked;
         }
 
+        /// <summary>A "k1dc" row for each of K1DC's run-time files, and its logs folder, that
+        /// is not here now or that the install before this one recorded (`carried`).</summary>
+        private static void RecordDriverCompatRunFiles(string folder, List<string[]> carried, InstallJournal records)
+        {
+            List<string> names = new List<string>(DriverCompatRunFiles);
+            names.Add(DriverCompatLogFolder);
+            foreach (string name in names)
+            {
+                string path = GamePath.Combine(folder, name);
+                bool there = name == DriverCompatLogFolder ? Directory.Exists(path) : File.Exists(path);
+                if (!there || carried.Exists(r => r[1] == name))
+                    records.Add(new[] { DriverCompatRunRow, name });
+            }
+        }
+
+        /// <summary>Removes the K1DC files the "k1dc" rows name, and its logs folder when
+        /// that is a row and now empty. A file that will not go is said, and the restore goes
+        /// on: these are K1DC's settings and log, not the game's.</summary>
+        private static void RemoveDriverCompatRunFiles(string folder, List<string[]> records, Action<string> report)
+        {
+            int removed = 0;
+            foreach (string name in DriverCompatRunFiles)
+            {
+                if (!records.Exists(r => r[0] == DriverCompatRunRow && r[1] == name))
+                    continue;
+                string path = GamePath.Combine(folder, name);
+                try
+                {
+                    if (File.Exists(path))
+                    {
+                        FileGuard.Delete(path);
+                        removed++;
+                    }
+                }
+                catch (IOException)
+                {
+                    SafeReport(report, "Could not remove " + name + " (Modern Driver Compatibility's); delete it by hand.");
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    SafeReport(report, "Could not remove " + name + " (Modern Driver Compatibility's); delete it by hand.");
+                }
+            }
+            string logs = GamePath.Combine(folder, DriverCompatLogFolder);
+            try
+            {
+                if (records.Exists(r => r[0] == DriverCompatRunRow && r[1] == DriverCompatLogFolder) &&
+                    Directory.Exists(logs) && Directory.GetFileSystemEntries(logs).Length == 0)
+                    Directory.Delete(logs);
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            if (removed > 0)
+                SafeReport(report, "Removed Modern Driver Compatibility's settings file and log, which it wrote while the game ran.");
+        }
+
         // ------------------------------------------------------------ KMRP's .kpatch files
 
         /// <summary>Puts KMRP's .kpatch file where KOTOR Patch Manager's app finds
@@ -2570,7 +2651,14 @@ namespace Kmrp
                 (parts.Length == 2 && parts[0] == "options" &&
                  (parts[1] == OptionsName || parts[1] == ControllerOptionsName)) ||
                 (parts.Length == 4 && parts[0] == "kpatch" && IsKpatchPath(parts[1]) &&
-                 (parts[3] == "created" || parts[3] == "replaced"));
+                 (parts[3] == "created" || parts[3] == "replaced")) ||
+                (parts.Length == 2 && parts[0] == DriverCompatRunRow && IsDriverCompatRunName(parts[1]));
+        }
+
+        // Restore deletes what a "k1dc" row names, so it names only K1DC's own files.
+        private static bool IsDriverCompatRunName(string name)
+        {
+            return name == DriverCompatLogFolder || Array.IndexOf(DriverCompatRunFiles, name) >= 0;
         }
 
         /// <summary>What is wrong with the manifest here, or null: unreadable, without the
@@ -2591,7 +2679,8 @@ namespace Kmrp
                 foreach (string line in lines)
                 {
                     string[] parts = line.Split('\t');
-                    if (Array.IndexOf(new[] { "file", "moved", "laa", "ini", "options", "kpatch" }, parts[0]) >= 0 &&
+                    if (Array.IndexOf(new[] { "file", "moved", "laa", "ini", "options", "kpatch", DriverCompatRunRow },
+                            parts[0]) >= 0 &&
                         !IsValidRow(parts) && !(parts[0] == "kpatch" && parts.Length == 4))
                         return "this row is not one KMRP writes: " + line;
                 }

@@ -40,8 +40,12 @@ the game folder; the rest of this document names them as they were.
 `KotorPatcher.dll`, `patch_config.toml`, `kpm_install_state.json`, the `binkw32.dll`
 proxy and `binkw32Hooked.dll`, `patches\` (the modules and `kmrp-assets.pack`),
 `configs\` (`kmrp.ini` and `kmrp-controller.ini`, the patch options), and K1DC's
-`dinput8.dll` and `.asi`. K1DC's own `K1DriverCompat.ini` and `logs\` are Synchro's and
-untouched. What only the standalone installer wrote, until 2026-09-29
+`dinput8.dll` and `.asi`. K1DC's own `K1DriverCompat.ini` and `logs\K1DriverCompat.log`,
+which it writes while the game runs, stay where it writes them. Since 2026-12-08 an install
+with KMRP's own runtime records each of them, and the `logs` folder, that is not there yet
+(a `k1dc` row in `KMRP\kpm.manifest`); an install over it keeps them and their rows, and
+Restore Original removes them, and the folder once empty (the maintainer: "remove them,
+both files"). One that was there before KMRP is the player's, and stays. What only the standalone installer wrote, until 2026-09-29
 (`swkotor.exe.kotor-ui-backup`, `KOTOR_UI_Override_Backup` and its manifest,
 `KMRP_Controller.manifest`, `swkotor.exe.kotor-ui-patch.json`), stays where it wrote it,
 and its own restore reads it there.

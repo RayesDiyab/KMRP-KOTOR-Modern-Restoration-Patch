@@ -200,9 +200,14 @@ the four hashes above. For a file with one of them:
   - the GUI string cache emptied on each change; Polish letters drawn (Windows-1250).
 - **KMRP on build 514081**, installed, played and uninstalled on scratch games with
   Allard's tables and with KGMP's: [build-514081.md](build-514081.md), *Verified*.
-- **Not seen in play**: the female lines with Allard's Russian tables on 514077 (their fonts
-  are issues 122 and 123), and Steam's executable. Steam's is the same program behind SteamStub, so the same VAs and
-  bytes; KPM applies the hooks in memory there too.
+- **Allard's Russian tables on 514077** (2026-12-08, GOG's `9C10E045...` with Allard's 1.72
+  files, installed with the command line): the Russian menus and character creation, the
+  Abilities step's "Осталось очков", and Trask's StrRef 10314 with "упала ... ударилась" for
+  a new female character (the log: `talk table: female lines (character creation)`), "упал
+  ... ударился" for a male one; restored afterwards with every file as before but the logs,
+  the backups and what the game wrote while playing.
+- **Not seen in play**: Steam's executable. Steam's is the same program behind SteamStub, so
+  the same VAs and bytes; KPM applies the hooks in memory there too.
 
 ## Verifying by hand
 

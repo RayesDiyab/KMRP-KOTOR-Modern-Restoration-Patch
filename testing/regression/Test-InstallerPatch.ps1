@@ -35,7 +35,11 @@
     module imports (Windows 7, faked with KMRP_TEST_MISSING_IMPORT): the install writes
     the vendored Windows 7 and 8 build's two files beside the game with their manifest and
     no .kpatch, and Restore Original removes them. (Until 2026-10-31 case 8 checked the
-    2.0.0 standalone files and case 9 that neither was written.)
+    2.0.0 standalone files and case 9 that neither was written.) Since 2026-12-08 both
+    cases also check what K1DC writes while the game runs, faked after the install: case 8
+    that K1DriverCompat.ini, logs\K1DriverCompat.log and logs are recorded as absent, that
+    a reinstall keeps them and their rows, and that the restore removes them; case 9 that a
+    player's own K1DriverCompat.ini from before the install is kept, and the log removed.
     Case 10 (2026-10-19): Marked Empty Containers on, off in every case above (its default
     is on): ShaeMyName's patch is the third in patch_config.toml with its one hook and no
     DLL, nothing of it goes into patches\, its .kpatch is the bundled file, and Restore
@@ -418,9 +422,27 @@ try {
     Assert ((Test-Path -LiteralPath $dcModule) -and (Get-Sha $dcModule) -eq $dcModuleHash) "patches\k1-modern-driver-compatibility.dll is the module inside the bundled patch"
     $dcKpatch = Join-Path $kpmPatches "k1-modern-driver-compatibility.kpatch"
     Assert ((Test-Path -LiteralPath $dcKpatch) -and (Get-Sha $dcKpatch) -eq (Get-Sha $bundled)) "k1-modern-driver-compatibility.kpatch in KOTOR Patch Manager's patch folder is the bundled file, unchanged"
+    # What K1DC writes beside the game while it runs, its settings and its log in a logs
+    # folder (2026-12-08): neither was there at install, so both are KMRP's to remove. A
+    # reinstall keeps them, edited settings and all, and Restore Original removes them.
+    $manifestPath = Join-Path $folder "KMRP\kpm.manifest"
+    $rows = [IO.File]::ReadAllText($manifestPath)
+    Assert ($rows -match '(?m)^k1dc\tK1DriverCompat\.ini\r?$' -and $rows -match '(?m)^k1dc\tlogs\\K1DriverCompat\.log\r?$' -and
+        $rows -match '(?m)^k1dc\tlogs\r?$') "the manifest records K1DriverCompat.ini, logs\K1DriverCompat.log and logs as absent before the install"
+    [IO.File]::WriteAllText((Join-Path $folder "K1DriverCompat.ini"), "# K1 Modern Driver Compatibility`r`nLOOK=ati`r`n", [Text.UTF8Encoding]::new($false))
+    New-Item -ItemType Directory -Force -Path (Join-Path $folder "logs") | Out-Null
+    [IO.File]::WriteAllText((Join-Path $folder "logs\K1DriverCompat.log"), "K1 Modern Driver Compatibility 2.0.1`r`n", [Text.UTF8Encoding]::new($false))
+    $runIni = Get-Sha (Join-Path $folder "K1DriverCompat.ini")
+    Assert ((Invoke-Installer @("--in-place", "`"$game`"", "1920x1080")) -eq 0) "a reinstall succeeds"
+    Assert ((Test-Path -LiteralPath (Join-Path $folder "K1DriverCompat.ini")) -and (Get-Sha (Join-Path $folder "K1DriverCompat.ini")) -eq $runIni -and
+        (Test-Path -LiteralPath (Join-Path $folder "logs\K1DriverCompat.log"))) "the reinstall keeps K1DC's settings, unchanged, and its log"
+    $rows = [IO.File]::ReadAllText($manifestPath)
+    Assert ($rows -match '(?m)^k1dc\tK1DriverCompat\.ini\r?$' -and $rows -match '(?m)^k1dc\tlogs\\K1DriverCompat\.log\r?$' -and
+        $rows -match '(?m)^k1dc\tlogs\r?$') "and its manifest still records the three as KMRP's to remove"
     Assert ((Invoke-Installer @("--restore", "`"$game`"")) -eq 0) "the restore succeeds"
     $after = Get-Listing $folder | Where-Object { $_ -notmatch $kept }
-    Assert (($after -join "`n") -eq ($before -join "`n")) "the folder is as it was before the older KMRP, file for file"
+    Assert (($after -join "`n") -eq ($before -join "`n")) "the folder is as it was before the older KMRP, file for file: K1DC's settings and log are gone"
+    Assert (-not (Test-Path -LiteralPath (Join-Path $folder "logs"))) "the logs folder K1DC made is gone"
     Assert (-not (Test-Path -LiteralPath $dcKpatch)) "the .kpatch this install created is removed"
 
     Write-Host "Case 9  Modern Driver Compatibility on, on a PC that cannot run its .kpatch"
@@ -431,6 +453,8 @@ try {
     Set-KmrpSettings $true $true "" "" $false $true
     $game = New-Fixture "driver-compat-windows7"
     $folder = Split-Path -Parent $game
+    # A player's own K1DC settings, there before KMRP: kept by the restore (2026-12-08).
+    [IO.File]::WriteAllText((Join-Path $folder "K1DriverCompat.ini"), "# the player's own`r`nLOOK=nvidia`r`n", [Text.UTF8Encoding]::new($false))
     $before = Get-Listing $folder
     $env:KMRP_TEST_MISSING_IMPORT = "WaitOnAddress"
     try { Assert ((Invoke-Installer @("--in-place", "`"$game`"", "1920x1080")) -eq 0) "the install succeeds" }
@@ -444,9 +468,14 @@ try {
     Assert ((Test-Path -LiteralPath $manifest) -and ([IO.File]::ReadAllText($manifest) -match '(?m)^version\t2\.0\.1-win7\r?$')) "KMRP\driver-compat.manifest records version 2.0.1-win7"
     Assert (((Get-Config $folder).Ids -join ",") -eq "kmrp,kmrp-controller") "KMRP's patch and the controller patch, without K1DC's .kpatch"
     Assert (-not (Test-Path -LiteralPath (Join-Path $folder "patches\k1-modern-driver-compatibility.dll"))) "no K1DC module in patches\"
+    $rows = [IO.File]::ReadAllText((Join-Path $folder "KMRP\kpm.manifest"))
+    Assert (-not ($rows -match '(?m)^k1dc\tK1DriverCompat\.ini\r?$') -and $rows -match '(?m)^k1dc\tlogs\\K1DriverCompat\.log\r?$') "the manifest leaves the player's K1DriverCompat.ini out and records the log as absent"
+    New-Item -ItemType Directory -Force -Path (Join-Path $folder "logs") | Out-Null
+    [IO.File]::WriteAllText((Join-Path $folder "logs\K1DriverCompat.log"), "K1 Modern Driver Compatibility 2.0.1-win7`r`n", [Text.UTF8Encoding]::new($false))
     Assert ((Invoke-Installer @("--restore", "`"$game`"")) -eq 0) "the restore succeeds"
     $after = Get-Listing $folder | Where-Object { $_ -notmatch $kept }
-    Assert (($after -join "`n") -eq ($before -join "`n")) "the folder is as it was, file for file: both files and the manifest are gone"
+    Assert (($after -join "`n") -eq ($before -join "`n")) "the folder is as it was, file for file: both files and the manifest are gone, K1DC's log too, and the player's K1DriverCompat.ini is kept"
+    Assert (-not (Test-Path -LiteralPath (Join-Path $folder "logs"))) "the logs folder K1DC made is gone"
 
     Write-Host "Case 10 Marked Empty Containers on"
     Set-KmrpSettings $true $true "" "" $false $false $true

@@ -499,8 +499,10 @@ all fall back to the default. A settings file is never worth failing a patch ove
 * **Where Synchro's files live.** Since 2026-10-20 KMRP keeps its own files in a `KMRP`
   folder in the game folder; only its record of K1DC, `driver-compat.manifest`, moved
   there. `dinput8.dll` and the `.asi` stay beside `swkotor.exe`, where the game loads
-  them, and K1DC's own `K1DriverCompat.ini` and `logs\` folder are Synchro's and
-  untouched.
+  them, and K1DC's own `K1DriverCompat.ini` and `logs\` folder stay beside the game,
+  where it writes them. Since 2026-12-08 Restore Original removes the two files, and
+  `logs\` once empty, when they were not there before KMRP was installed
+  ([`kpm-edition.md`](kpm-edition.md), "KMRP's own folder since 2026-10-20"); a copy that was there before is kept.
 
 ## 8. Verifying by hand
 

@@ -492,8 +492,15 @@ namespace Kmrp
             plan.Set("action", "restore");
             plan.Set("route", engine ? "kmrp-runtime" : "kpm-managed");
             plan.Set("kpmTookOver", handedOver);
-            plan.Set("kpmRuntimeRemoved", handedOver && KpmHoldsOnlyKmrp(targetPath, out untouched));
+            bool whole = handedOver && KpmHoldsOnlyKmrp(targetPath, out untouched);
+            plan.Set("kpmRuntimeRemoved", whole);
             List<object> remove = new List<object>(), keep = new List<object>();
+            // K1DC's settings and log, as Restore removes them (RemoveDriverCompatRunFiles).
+            if (!handedOver || whole)
+                foreach (string name in DriverCompatRunFiles)
+                    if (records.Exists(r => r[0] == DriverCompatRunRow && r[1] == name) &&
+                        File.Exists(GamePath.Combine(folder, name)))
+                        remove.Add(name);
             foreach (string[] record in records)
             {
                 if (record[0] != "file" || (handedOver && IsRuntimeRecord(record)))
