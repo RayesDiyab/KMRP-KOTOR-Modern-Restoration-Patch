@@ -13,8 +13,12 @@ plan, every picture drawn at the size it is shown, is
 **Status: complete on Windows (2026-10-30, the maintainer: "mark it complete").** Every one
 of the 85 layout files has its status and none is pending: 73 laid out here, 3 placed at
 run time by other code (the HUD's table, the status summary's), 8 never loaded, 1 KMRP's
-own. Seen in the Steam game at 3440x1440 batch by batch. Still open: the Mac does not call
-it yet ([handoff item 102](macos-handoff-1.5-to-1.6.md)). Since 2026-10-30 the 66 sets
+own. Seen in the Steam game at 3440x1440 batch by batch. The Mac lays out the same 73
+screens since 1.6.0 (`macos/PORT-1.6.md`); what it still lacks (its sets' copies, the
+controller's cued screens and drawn pictures) is
+[handoff item 191](macos-handoff-1.6-to-1.6.1.md). *Corrected 2026-12-08: until then this
+said "Still open: the Mac does not call it yet (handoff item 102)", true when written and
+out of date once the Mac's 1.6 port called it.* Since 2026-10-30 the 66 sets
 carry no copy of these screens, so the Windows module ships no menu screen's layout at all
 (section 3, "The sets hold none of these").
 

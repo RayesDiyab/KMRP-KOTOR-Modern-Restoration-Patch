@@ -27,6 +27,13 @@ commit is either an item below or a row of the Windows-only table at the end. Th
 table had no rows for 168 to 178 until this check, and rows 161 to 167 still said
 "uncommitted"; both are corrected.
 
+**Checked again on 2026-12-08** against every commit of `v1.6.0..da57772` (60 commits), before
+the maintainer moves to the Mac. The 18 commits since the last check are items 180 to 189, item
+190 (ae65c31, which had no item), or rows of the Windows-only table. Item 191 is new and comes from
+no commit: the maintainer asked for Live Adaptive Layout to be complete on the Mac, as on
+Windows and Linux. "Starting on the Mac", after the overview table, groups every item by what it
+asks of the Mac.
+
 **Nothing here was built or run on a Mac.** Findings about the Mac were read in `macos/`. These
 Mac files were changed on Windows since 1.6.0, each with the Windows change it follows, and
 none has been compiled by the Mac's build (until 2026-12-07 this said five files; the last
@@ -44,6 +51,7 @@ four commits below were missing):
 | `macos/patches/kmrp-layout/granted_popup.cpp`, `text_fit.cpp`, `text_fit.h`, `text_rows.cpp` | c8043c4 | 176 |
 | `macos/tools/kmrp-livelayout-table.h` (generated) | c8043c4, 39e9bf0 | 177, 179 |
 | `macos/tools/appstore/make_runtime.py`, `testing/regression/Test-MacAppStore.py` | 88b0a4c | 178 |
+| `macos/tools/kmrp-embedded.h` (declarations of KMRP Reverb's functions only), `kmrp-roomreverb.c`, `kmrp-reverb-map.h`, `kmrp-doorway-blend.h` (new; only the Windows module builds them) | 0b829cd, 80ae467, c1ce181 | Windows-only table |
 
 **Version.** Windows' `PatchVersion` is `1.6.1-beta.1`, set for the Linux-only beta of issue
 102 (CHANGELOG, Unreleased). No 1.6.1 release version is set on any platform yet.
@@ -101,6 +109,27 @@ Mac's own code needs the change.
 | 187 | Every HD Font and Original Font glyph on whole pixels: each atlas cell made again at its drawn size (`K1AtlasAtSize.h`, replaces item 155's packing) | 0588f67 | Port |
 | 188 | Bastila's blade yellow in her party selection picture, `po_pbastila3.tga` (issue 134) | 022bade | Shared: rebuild |
 | 189 | KMRP's font linked as a `.tpc` where the override has the name as one (`K1FontTpc.h`; issue 133) | 2abe697 | Port |
+| 190 | Load screen captions follow the area's own picture (issue 130); the mouse taken at once at the main menu (issue 132) | ae65c31 | Port, small: the Mac has both faults |
+| 191 | Live Adaptive Layout complete on the Mac: the sets without the 73 screens, the controller's 16 cued screens made at run time, every controller picture drawn at its size | the maintainer's request, 2026-12-08 | Port: the Mac has the menu layout half since 1.6.0 |
+
+## Starting on the Mac
+
+Every item above, by what it asks. Within a group, the order is the suggested order of work.
+
+| What to do | Items |
+| --- | --- |
+| **First:** `macos/build.sh` stops without it | 150 |
+| Build, then test in play: made in `macos/` on Windows, never compiled there | 145, 146, 149, 156, 176, 178 |
+| Comes with the build (shared files): check in play | 148, 151, 157, 177, 179, 180, 183, 188 |
+| Port, fonts, in this order (each builds on the one before) | 155, 187, 189 |
+| Port, controller and HUD | 152, then 163; 153, 154, 161, 162, 165, 166, 167, 169, 170, 172, 173, 186 |
+| Port, engine list sites | 168 |
+| Port, translations' female table (check first whether the Mac game opens `dialogf.tlk`) | 181, then 182 and 184 |
+| Port, small, found in the last check | 190 |
+| Port, the largest piece: Live Adaptive Layout's other half | 191 (its part C can come before 186, so 186's sizes are drawn rather than scaled) |
+| Check on a Mac, port only if the Mac has the fault | 147, 164, 171, 174, 175 |
+| Optional | 158 (drop the seven unloaded HUD files), 159 (C-02, C-07, C-08 are present on the Mac) |
+| Nothing | 160; 185 (Windows' build 514081 only) |
 
 **Not fixed on Windows**, so nothing for the Mac yet (2026-12-07): issue 120 (mouse and pad;
 the README now points at Steam Input's layout, no code change), and the gameplay reports
@@ -977,6 +1006,130 @@ check:** `testing/regression/font_tpc_harness.cpp` (`Test-FontTpc.py`) built wit
 pass as on Windows. In play: a `.tpc` font in the override (any of the 18 names), HD Font
 chosen: the menus read correctly and show KMRP's letters, not pieces of the override's.
 
+## 190. Load screen captions follow the area's picture; the mouse taken at once at the main menu (Windows 2026-12-07, issues 130 and 132)
+
+Found missing from this handoff on 2026-12-08: ae65c31 had no item. Both faults are in the Mac's
+code as they were in Windows'.
+
+**Issue 130.** KMRP puts a caption on the bar in the art behind it, and looked at that art again
+only in a GUI frame. A load screen is placed on its `.gui`'s picture (`load_default`). Then the
+game shows the area's own picture, whose bars stand a few rows lower, and the whole load is one
+frame. So the hint and "Loading" stayed on the old bars and dropped 6 and 3 px when the load
+ended. Windows now checks, on each draw of a caption placed on art, what its control is drawn on
+(`ArtFollows` in `src/controller-native/K1TextLayout.cpp`, a few rectangle tests). It places the
+panel again when that changed, or when the picture has been uploaded since.
+
+**Issue 132.** The mouse filter ignores the mouse for 1.5 s after the screen's size changes, and
+took the first size it saw for a change. So the quiet time began on the first move at the main
+menu: a player who skipped the movies moved the mouse with no pointer, and the pad's badges
+stayed up. Windows now only notes the first size (`MouseIsBeingUsedK1`, `K1XboxControls.cpp`).
+
+**What the Mac needs:**
+
+| Mac site | Was | Now |
+| --- | --- | --- |
+| `kmrp-layout/text_fit.cpp`, the captions on their art's bar (`ArtCaptions`, from about line 629) | the bar found when the panel is laid out | as Windows' `ArtFollows`: on each draw, compare what the control is drawn on (the picture's name and its upload) with what it was placed on, and place the panel again when it differs |
+| `kmrp-controller/prompts.cpp` `Frame()` (about line 939) | a size different from `g_mouse.screenWidth`/`screenHeight`, which start at 0, sets `quietUntil` | the first size only stored; `quietUntil` set only on a later change |
+
+**How to check:** load a save from the main menu and watch the hint and "Loading" as the area's
+picture replaces the default one: they stay on their bars. Skip the movies with the pad, then
+move the mouse at once: the pointer shows and the badges go within a frame or two. Windows' live
+trials, `testing/controller/trial_load_screen_text.py` and `trial_menu_mouse.py`, show what was
+measured there.
+
+## 191. Live Adaptive Layout complete on the Mac (the maintainer's request, 2026-12-08)
+
+The maintainer asked for Live Adaptive Layout to work on the Mac as it does on Windows and Linux
+(the Linux AppImage installs the Windows modules under Proton, so Linux is Windows here). It is
+partly there already, and this item says exactly which part.
+
+**What the Mac has since 1.6.0** ([`macos/PORT-1.6.md`](../macos/PORT-1.6.md), items 86 to 124):
+the menu layout half. `AdaptLiveLayout` in `macos/patches/kmrp-assets/assets.cpp` lays out the 73
+screens of `macos/tools/kmrp-livelayout-table.h` for the size in use, from a mod's file in the
+override folder or the game's own through `chitin.key`. Then come the galaxy map, the main menu's
+bars and the files made from a mod's copies, in Windows' order. It was **seen in play** at
+3024x1964 and 1024x768. The HUD is placed from the shared table (items 59 and 119), also seen.
+Shared fixes since 1.6.0 arrive with the table (items 157, 177, 179).
+
+**What the Mac lacks**, in three parts. On Windows each is done and seen in play.
+
+**A. The sets still carry the 73 screens (item 123).** Windows' art pack leaves them out, so one
+file never has two sources. The Mac's sets keep a copy of each as a fallback: when a screen
+cannot be laid out, the set's copy stands, and that copy is a build-time layout which ignores a
+mod's file. To do:
+- leave the 73 names out of the Mac's sets, as `tools/build_native_assets.py` does for Windows
+  (`LIVE_LAYOUTS`, read from the table);
+- in `AdaptLiveLayout`, log a screen that could not be laid out as an error, as Windows'
+  `AdaptLiveLayoutK1` does, rather than falling back;
+- make `Test-MacAssets` expect the sets without them.
+
+**B. The controller's 16 cued screens are carried, not made at run time (item 124).** On Windows
+the controller patch carries only `kmrplayout.gui`. As the game starts, it calls
+`KmrpControllerCues(key, name, source, out, donor)` from `macos/tools/kmrp-guiadapt.c` for each
+of `KmrpControllerCueScreen(i)`, with `kmrplayout.gui` as the donor
+([`controller-live-adaptive-layout.md`](controller-live-adaptive-layout.md), "The screens'
+cues"). So a GUI mod's screen gets the pad's cues too. The Mac's `make_controller_assets.py`
+sets `CARRY_CUED = True` and carries the 16 files, made at build time from the game's own
+layouts, so a mod's screen has no cues. To do:
+- in the Mac controller module, call `KmrpControllerCues` the same way before its folder is given
+  to the game (`standalone.cpp`, where the folder is registered at `0x10026c73e`), with the
+  override file when the player has one;
+- then set `CARRY_CUED = False`.
+
+The helper is plain C in `kmrp-guiadapt.c`, which the Mac already builds for KMRP's assets
+module. The controller module would link it too.
+
+**C. Every controller picture is carried as a texture, not drawn at its size (items 99 and
+101).** Windows' controller patch carries no texture. It keeps every picture as outlines in
+`kmrp-glyphs.bin`: the badges, the cues, the Controller Layout and remapping pictures, the swoop
+prompt and the Xbox-style HUD's frames. It draws each at the size of the control that shows it,
+with `kmrp_glyph_draw` from `macos/tools/kmrp-glyphs.c`, and writes it into its folder
+(`K1XboxControls.cpp`; the whole mechanism is in `controller-live-adaptive-layout.md`, sections 3
+and 4). The Mac's build sets `CARRY_DRAWN = True` and passes `--controller-art` to
+`prepare_universal_resources.py`, so its sets and controller carry about a thousand fixed-size
+textures, which the engine scales. To do, following Windows' five paths (the sweep each frame, a
+picture set by name, stamps, the swoop prompt, the background thread for the Controller Layout):
+- build `kmrp-glyphs.c` into the controller module and ship `kmrp-glyphs.bin` beside it;
+- port the drawing (`K1SceneTexture`: name `kmzs` + hash + size, TGA with a `mipmap 0`,
+  `clamp 3` TXI) onto the Mac's `WritePicture` in `pazaak.cpp`, which already writes a drawn
+  picture and lists the folder again;
+- then drop `CARRY_DRAWN` and `--controller-art`, the `build.sh` guard on badges in the sets,
+  and the sets' `kmr*` art.
+
+This is the largest part. It also gives item 186's sizes exactly instead of scaled.
+
+The engine sites part C needs, Windows' against what the Mac code already has:
+
+| What | Windows | Mac |
+| --- | --- | --- |
+| `CSWGuiBorderParams::SetFillImage` | 0x00414C00 | 0x1004A17C2 (`prompts.cpp`, `layout.cpp`) |
+| The folder listed again after a picture is written | 0x004088E0 | `standalone::ListAgain` (`CExoResMan::AddKeyTable` 0x100369130) |
+| The GUI manager's panels and modal stack | +0x88/+0x8C, +0x94/+0x98 | +0xD8/+0xE0, +0xE8/+0xF0 (`prompts.cpp`) |
+| The screen size | 0x0078D1D4, 0x0078D1D8 | the manager's +0xA4, +0xA6 (`prompts.cpp`) |
+| `CSWGuiPanel` constructor, destructor | 0x0040B570, 0x0040CF70 | 0x10049D7F8, 0x10049D8C8 (`layout.cpp`) |
+| `StartLoadFromLayout`, `InitControl` | 0x0040A680, 0x0040B930 | 0x10049DFE4, 0x10049E476 |
+| Label, button constructors | 0x0041ACD0, 0x0041C0F0 | 0x1004A54AA, 0x1004A5E8E |
+| Label, button, toggle vtables | 0x0073E5B8, 0x0073E658, 0x0073EB88 | 0x1005B3C50, 0x1005B47B8, 0x1005B3DA8 |
+| Progress bar vtable | 0x0073E7A0 | **not yet found**; its Draw is 0x1004A6F2C (`xbox_hud.cpp`) |
+| The in-game interface's own controls (target menu, party members) | `CSWGuiMainInterface` +0xBC, +0x1F88 | the Mac's `xbox_hud.cpp` reaches them; offsets as it has them |
+| A label's and a button's fill parameters | +0x70; +0x80 and +0xF4 | `layout.cpp` `kLabelFillParams`; `prompts.cpp` `kButtonBorderFill`, `kButtonHilightFill` |
+
+Every Mac address above is one the Mac code already calls or reads. None was read again for
+this item.
+
+**Suggested order:** A (small), then B (small, one helper call), then C (large). With A and B done,
+a GUI mod in the override folder gets KMRP's layout and the pad's cues on the Mac, as on Windows.
+
+**How to check:**
+- `testing/regression/Test-LiveLayout.py` passes on the Mac, built with clang.
+- A: a Mac set no longer holds `optionsmain.gui`, and the screens look as before at 3024x1964 and
+  1024x768.
+- B: a test `optionsmain.gui` in the override folder, laid out for 640x480, shows KMRP's layout
+  and the pad's badges.
+- C: the Mac's controller files hold no `kmrpa_*` texture, the badges are sharp at 1024x768 and
+  at the display's own size, and the Controller Layout opens with its pictures at once after a
+  change of resolution.
+
 ## Windows-only changes from 1.6.0 to 1.6.1 (nothing for the Mac)
 
 | Change | Commit | Why not the Mac |
@@ -998,6 +1151,10 @@ chosen: the menus read correctly and show KMRP's letters, not pieces of the over
 | The Windows installer's command line for unattended installs: `detect`, `install`, `verify`, `uninstall`, presets, a JSON config file, JSON output and exit codes (`CommandLine.cs`, `HeadlessOperations.cs`, [`headless-installer.md`](headless-installer.md)); Install's refusals gathered into `CheckInstall` and tagged by kind | 00748fa | the Windows installer. The Mac installer is a script of its own with no unattended mode; a Mac modpack interface would follow the same exit codes and JSON fields if one is ever wanted |
 | Restore Original removes Modern Driver Compatibility's `K1DriverCompat.ini` and `logs\K1DriverCompat.log` when they were not there before the install (a `k1dc` row in `KMRP\kpm.manifest`, `KpmEdition.cs`) | 4a2c204 | K1DC is Windows code; the Mac installs none |
 | Docs and comments: KMRP ships no menu layout (Live Adaptive Layout makes them) | 7a0c0b7 | documents, and comments in `tools/` with no change in behaviour |
+| EAX through OpenAL Soft heard working; shorter Advanced Sound descriptions in the game's manner (issue 117, `K1HrtfPolicy.h`, `K1SoundOptions.cpp`) | 283b0eb, ead1586 | the Windows module's sound options, as the EAX rows above |
+| The docs audit for build 514081, dialogF.tlk and the command line (README, SECURITY, features, the installer's `--help` ending with the guide's address) | 36424d9 | documents and the Windows installer; what concerns the Mac is in items 181 to 185 |
+| `Test-OpenAlInstall` anchored to the `if (engine)` that opens `InstallEngine`'s block | 2abe697 | a Windows installer test |
+| This document's own updates | 2912b20, 1cb329e, dda85ea, da57772 | documents |
 | The GUI audit's baseline: the workbench description's scrollbar is not applicable | 1bf7a0f | test data |
 | README, features and press kit for the 1.6 release | 8ffe0e5, 2497b9d | documents |
 | The 1.6.1 issue plan, the crash audit's and the code audit's documents, issue 122's docs | 4384efc, fa311f7, fcb4828, 88c31c1, 19d752a | documents (what they ask of the Mac is in the items above) |
