@@ -225,6 +225,17 @@ def assemble():
     return recipe
 
 
+def block_instructions(recipe):
+    """Every instruction of the block's code, reached from the runs that enter it: {VA:
+    capstone instruction}. The 514081 build translates the game addresses among their
+    operands (tools/kmrp_514081.py)."""
+    md = reloc.disassembler()
+    runs = [(va, len(old)) for _, va, old, _ in recipe.runs()]
+    inbound = reloc.scan_inbound(recipe, runs)
+    instructions, _ = reloc.descend(md, recipe, reloc.entry_points(recipe, inbound))
+    return instructions
+
+
 def relocations(recipe):
     md = reloc.disassembler()
     runs = [(va, len(old)) for _, va, old, _ in recipe.runs()]

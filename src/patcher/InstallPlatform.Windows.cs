@@ -24,6 +24,16 @@ namespace Kmrp
 
         static partial void OnRemoveArtCache(Action<string> report) { ArtPreparation.RemoveCache(report); }
 
+        // For the tests (Test-HeadlessInstaller.ps1): KOTOR Patch Manager's settings read from
+        // the file KMRP_TEST_KPM_SETTINGS names instead of %APPDATA%\KPatchLauncher\settings.json,
+        // so a test never reads or changes the player's own.
+        static partial void OnKpmSettingsPath(ref string path)
+        {
+            string test = Environment.GetEnvironmentVariable("KMRP_TEST_KPM_SETTINGS");
+            if (!String.IsNullOrEmpty(test))
+                path = test;
+        }
+
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern bool MoveFileExW(string from, string to, uint flags);
 

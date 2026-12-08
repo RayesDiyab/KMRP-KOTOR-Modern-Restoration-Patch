@@ -112,7 +112,7 @@ namespace Kmrp
     /// swkotor.ini, DPI and NVIDIA settings, and on its own K1 Modern Driver
     /// Compatibility (DriverCompatOperations). For KOTOR Patch Manager it leaves K1DC
     /// to KPM, where Synchro's K1DC is a .kpatch of its own.</summary>
-    internal static class KpmEditionOperations
+    internal static partial class KpmEditionOperations
     {
 
         // KOTOR Patch Manager's runtime, laid out as its proxy deployment lays out a
@@ -326,22 +326,89 @@ namespace Kmrp
             return GameExecutable.Identify(targetPath) == GameExecutable.Steam;
         }
 
-        /// <summary>The refusal for an executable KMRP does not install on: a translation's
-        /// own (TranslatedExecutable, issue 129) named, with a copy kept in KMRP\backups,
-        /// and any other file the message given.</summary>
-        private static InvalidDataException UnsupportedExecutable(string targetPath, string otherwise)
+        /// <summary>A warning, or null, when the game folder's two talk tables are not one
+        /// translation's pair: dialogf.tlk in another language than dialog.tlk, or with more
+        /// lines. That is what a Steam verify or a GOG repair leaves after a translation (it
+        /// puts back the English dialog.tlk and leaves dialogf.tlk, which is not the game's),
+        /// and KMRP would then show English lines to a male player and the translation's to a
+        /// female one (issue 129). A dialog.tlk with more lines
+        /// than dialogf.tlk is normal: mods add lines to dialog.tlk alone, and the female
+        /// table falls back to it. Only the two headers are read.</summary>
+        internal static string TalkTableMismatch(string folder)
         {
-            TranslatedExecutable translated = TranslatedExecutable.Identify(targetPath);
-            return new InvalidDataException(translated != null
-                ? translated.Refusal(translated.KeepCopy(targetPath)) : otherwise);
+            uint maleLanguage, maleCount, femaleLanguage, femaleCount;
+            if (!TryReadTalkTable(FindInFolder(folder, "dialog.tlk"), out maleLanguage, out maleCount) ||
+                !TryReadTalkTable(FindInFolder(folder, "dialogf.tlk"), out femaleLanguage, out femaleCount))
+                return null;
+            if (maleLanguage == femaleLanguage && femaleCount <= maleCount)
+                return null;
+            return "Warning: dialogf.tlk (" + femaleCount.ToString(CultureInfo.InvariantCulture) + " lines, language " +
+                femaleLanguage.ToString(CultureInfo.InvariantCulture) + ") does not belong with dialog.tlk (" +
+                maleCount.ToString(CultureInfo.InvariantCulture) + " lines, language " +
+                maleLanguage.ToString(CultureInfo.InvariantCulture) + "). A translation's dialog.tlk was probably " +
+                "put back to the game's own by a verify or a repair: copy the translation's dialog.tlk in again, " +
+                "or remove its dialogf.tlk.";
+        }
+
+        /// <summary>A file of the folder by name, in any letter case (the Polish translation's
+        /// is dialogF.TLK, and the Linux installer's file system tells the cases apart); null
+        /// when there is none.</summary>
+        private static string FindInFolder(string folder, string name)
+        {
+            try
+            {
+                foreach (string path in Directory.GetFiles(folder))
+                    if (String.Equals(Path.GetFileName(path), name, StringComparison.OrdinalIgnoreCase))
+                        return path;
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            return null;
+        }
+
+        /// <summary>A TLK V3.0 header's language and line count.</summary>
+        private static bool TryReadTalkTable(string path, out uint language, out uint count)
+        {
+            language = count = 0;
+            if (path == null)
+                return false;
+            try
+            {
+                byte[] header = new byte[20];
+                using (FileStream stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                    if (stream.Read(header, 0, 20) != 20)
+                        return false;
+                if (Encoding.ASCII.GetString(header, 0, 8) != "TLK V3.0")
+                    return false;
+                language = BitConverter.ToUInt32(header, 8);
+                count = BitConverter.ToUInt32(header, 12);
+                return true;
+            }
+            catch (IOException) { return false; }
+            catch (UnauthorizedAccessException) { return false; }
+        }
+
+        /// <summary>The refusal for an executable KMRP does not install on. (Until 2026-12-08
+        /// the two translations' build 514081 was refused here too, with a copy of the file kept
+        /// in KMRP\backups; KMRP installs on it since, issue 129.)</summary>
+        private static InvalidDataException UnsupportedExecutable(string message)
+        {
+            return Failure.Tag(new InvalidDataException(message), FailureKind.Unsupported);
+        }
+
+        /// <summary>The European build 514081, which two translations install (GameExecutable).</summary>
+        internal static bool Is514081(string targetPath)
+        {
+            GameExecutable exe = GameExecutable.Identify(targetPath);
+            return exe != null && exe.Is514081;
         }
 
         /// <summary>The executable as this edition sees it: CD 1.03 or GOG's as the
-        /// standalone accepts them, or Steam's.</summary>
+        /// standalone accepts them, Steam's, or the European build 514081.</summary>
         private static ExecutableState InspectSource(string targetPath)
         {
             ExecutableState standalone = PatchOperations.InspectStandalone(targetPath);
-            return standalone == ExecutableState.Unsupported && IsSteam(targetPath)
+            return standalone == ExecutableState.Unsupported && (IsSteam(targetPath) || Is514081(targetPath))
                 ? ExecutableState.SupportedClean : standalone;
         }
 
@@ -374,6 +441,8 @@ namespace Kmrp
                     : "KMRP is installed.";
             if (IsSteam(targetPath))
                 return "Steam's swkotor.exe — ready to install.";
+            if (Is514081(targetPath))
+                return "The " + GameExecutable.Identify(targetPath).Description + ": ready to install.";
             return PatchOperations.DescribeStandalone(targetPath);
         }
 
@@ -419,16 +488,17 @@ namespace Kmrp
         // page gives them.
         private const string SettingsRow = "settings";
         private static readonly string[] SettingKeys =
-            { "controller", "driver-compatibility", "map-notes", "hd-icons", "high-fps", "empty-containers", "debug-logs" };
+            { "controller", "driver-compatibility", "map-notes", "hd-icons", "high-fps", "empty-containers", "female-talk-table",
+              "debug-logs" };
         private static readonly string[] SettingNames =
             { "Native Controller Support", "Modern Driver Compatibility", "Area Map Marker Fixes", "HD Item Icons",
-              "High FPS Fix", "Marked Empty Containers", "Debug Logs" };
+              "High FPS Fix", "Marked Empty Containers", "dialogF.tlk Support", "Debug Logs" };
 
         private static bool[] SettingValues()
         {
             return new[] { KmrpSettings.ControllerSupport, KmrpSettings.DriverCompatibility, KmrpSettings.MarkerFixes,
                            KmrpSettings.HdIcons, KmrpSettings.HighFpsFix, KmrpSettings.MarkedEmptyContainers,
-                           KmrpSettings.DebugLogs };
+                           KmrpSettings.FemaleTalkTable, KmrpSettings.DebugLogs };
         }
 
         private static string[] SettingsRecord()
@@ -580,7 +650,8 @@ namespace Kmrp
                 return "KOTOR Patch Manager manages this game.";
             if (RuntimeChangedSinceInstall(folder, records))
                 return "KOTOR Patch Manager has changed the install since.";
-            if (GameExecutable.Identify(targetPath) == null)
+            GameExecutable exe = GameExecutable.Identify(targetPath);
+            if (exe == null)
                 return "swkotor.exe is not a version KMRP knows.";
             // K1DC's build for Windows 7 and 8, or a copy of the player's own, is not one
             // of the patches; switching it is the whole install's (DriverCompatRoute).
@@ -590,21 +661,22 @@ namespace Kmrp
                 (InstallPlatform.DriverCompatMissing() != null ||
                  File.Exists(GamePath.Combine(folder, StandaloneDriverCompatName))))
                 return "Modern Driver Compatibility is installed outside KOTOR Patch Manager on this PC.";
-            foreach (string name in new[] { ConfigName, KpmStateName })
+            // Build 514081 has no kpm_install_state.json (InstallEngine).
+            foreach (string name in exe.Is514081 ? new[] { ConfigName } : new[] { ConfigName, KpmStateName })
                 if (!OwnedAsWritten(folder, records, name))
                     return name + " changed since it was installed.";
             // A module that stays must be this installer's own: patch_config.toml is written
             // from this installer's hook tables, and a hook naming a function the installed
             // module lacks is lost (2026-09-25, 23 hooks). Builds of one commit share a build
             // date, so CompareInstalled can call two of them the same (2026-11-10).
-            List<string> now = ChosenPatches(folder, null);
+            List<string> now = ChosenPatches(folder, null, exe);
             for (int i = 0; i < Kpatches.GetLength(0); i++)
             {
                 string module = PatchFolder + "\\" + Kpatches[i, 1] + ".dll";
                 string path = GamePath.Combine(folder, module);
                 if (!now.Contains(Kpatches[i, 1]) || !File.Exists(path))
                     continue;
-                byte[] mine = PatchModule(Kpatches[i, 2], false);
+                byte[] mine = ModuleFor(exe, i, false);
                 if (mine != null && GoldPatch.HashFile(path) != HashBytes(mine))
                     return module + " is not this installer's.";
             }
@@ -665,9 +737,10 @@ namespace Kmrp
             string changed = ChangedSettings(targetPath);
             Dictionary<string, bool> before = InstalledSettings(targetPath);
             List<string> was = ConfiguredPatches(folder);
-            List<string> now = ChosenPatches(folder, report);
+            List<string> now = ChosenPatches(folder, report, exe);
             InstallJournal records = new InstallJournal(targetPath, width, height, ReadRecords(targetPath));
-            string kpm = KpmPatchesFolder();
+            // No .kpatch goes to KOTOR Patch Manager's folder for build 514081 (InstallCore).
+            string kpm = exe.Is514081 ? null : KpmPatchesFolder();
             List<string> taken = new List<string>(), added = new List<string>();
             try
             {
@@ -695,7 +768,7 @@ namespace Kmrp
                     }
                     else
                     {
-                        byte[] data = PatchModule(Kpatches[i, 2], id != EmptyContainersPatchId);
+                        byte[] data = ModuleFor(exe, i, id != EmptyContainersPatchId);
                         if (data != null)
                             WriteOwned(folder, module, data, records);
                         if (kpatch != null)
@@ -713,8 +786,9 @@ namespace Kmrp
                 WritePatchOptions(folder, OptionsName, PatchOptions(), records);
                 if (now.Contains(ControllerPatchId))
                     WritePatchOptions(folder, ControllerOptionsName, ControllerPatchOptions(), records);
-                RewriteOwned(folder, KpmStateName, new UTF8Encoding(false).GetBytes(
-                    KpmState(targetPath, exe, now)), records);
+                if (!exe.Is514081)
+                    RewriteOwned(folder, KpmStateName, new UTF8Encoding(false).GetBytes(
+                        KpmState(targetPath, exe, now)), records);
                 // KOTOR Patch Manager's backup record, where this install set the 4 GB flag,
                 // lists the patches too (WriteKpmBackup).
                 string[] backup = records.Rows.Find(r => r[0] == "file" && r[1].IndexOf(KpmBackupInfix,
@@ -788,49 +862,85 @@ namespace Kmrp
             finally { timing.Stop(); }
         }
 
+        /// <summary>What Install's checks found: an install by the standalone installer to
+        /// replace, how the installed build stands against this one (CompareInstalled), and
+        /// a runtime file that is KOTOR Patch Manager's (ForeignRuntimeFile), with which this
+        /// installs for KPM rather than with KMRP's own runtime (Engine false).</summary>
+        internal sealed class InstallCheck
+        {
+            internal bool Standalone;
+            internal int? Age;
+            internal string Foreign;
+            internal bool Engine { get { return Foreign == null; } }
+        }
+
+        /// <summary>Every check of Install's that can refuse, in its order, before anything
+        /// changes; each refusal is tagged with its kind (Failure). The command line's dry run
+        /// makes the same checks (PlanInstall), so what it says would be refused is what an
+        /// install refuses. `targetPath` is a full path to a file that exists.</summary>
+        private static InstallCheck CheckInstall(string targetPath)
+        {
+            InstallCheck check = new InstallCheck();
+            check.Standalone = IsStandaloneInstall(targetPath);
+            if (check.Standalone && !PatchOperations.CanRestoreStandalone(targetPath))
+                throw Failure.Tag(new InvalidOperationException(
+                    "An earlier KMRP, which patched swkotor.exe, is installed, and its backup of " +
+                    "the original swkotor.exe or swkotor.ini is missing or damaged, so it cannot " +
+                    "be removed. Reinstall the game's original swkotor.exe, then install again."), FailureKind.Conflict);
+            if (!check.Standalone && GameExecutable.Identify(targetPath) == null)
+                throw UnsupportedExecutable("This swkotor.exe is not one KMRP supports: Steam's, GOG's, the " +
+                    "editable 1.03 one, or the Polish, KGMP or Russian translation's. No changes were made.");
+            // A newer build than this one is never replaced by it: the window then offers
+            // only Restore Original, and this refuses for the command line (the
+            // maintainer, 2026-10-19).
+            check.Age = CompareInstalled(targetPath);
+            if (check.Age == 1)
+                throw Failure.Tag(new InvalidOperationException("The KMRP installed in this game is a newer build (" +
+                    BuildStamp.Display(InstalledBuild(targetPath).Value) + ") than this installer (" +
+                    BuildStamp.Display(BuildStamp.Current.Value) + "). No changes were made. To go back to " +
+                    "this build, restore the original files first, then install."), FailureKind.Conflict);
+            if (!File.Exists(IniOperations.PathForExecutable(targetPath)))
+                throw Failure.Tag(new FileNotFoundException(
+                    "swkotor.ini was not found beside swkotor.exe. Launch the game once or place the INI in the game folder before installing.",
+                    IniOperations.PathForExecutable(targetPath)), FailureKind.MissingPrerequisite);
+            RequireReadableManifest(targetPath);
+            // KPM's own files decide, since 2026-09-30 alone: the Advanced Settings
+            // option that also chose an install for KPM was removed (MainForm).
+            check.Foreign = ForeignRuntimeFile(targetPath, check.Standalone);
+            // Build 514081 only with KMRP's own copy of the runtime: KOTOR Patch Manager's app
+            // does not know the file, so a game it manages would load patches made for the
+            // original executable on other code, or refuse KMRP's (issue 129).
+            if (!check.Engine && !check.Standalone && Is514081(targetPath))
+                throw Failure.Tag(new InvalidOperationException(check.Foreign + " is in the game folder: KOTOR Patch Manager manages " +
+                    "this game, and it does not support this swkotor.exe, the " +
+                    GameExecutable.Identify(targetPath).Description + ". Remove KOTOR Patch Manager's patches from " +
+                    "the game (in KPM untick every patch and press Apply), then install KMRP. No changes were made."),
+                    FailureKind.Conflict);
+            if (check.Engine)
+                RequireBink(targetPath);
+            return check;
+        }
+
         private static void InstallCore(string targetPath, int width, int height, Action<string> report,
             Action<int, string> progress, InstallClock timing)
         {
             SafeProgress(progress, 0, "Preparing game files…");
             targetPath = Path.GetFullPath(targetPath);
             if (!File.Exists(targetPath))
-                throw new FileNotFoundException("swkotor.exe was not found.", targetPath);
+                throw Failure.Tag(new FileNotFoundException("swkotor.exe was not found.", targetPath),
+                    FailureKind.MissingPrerequisite);
             ResolutionChoice resolution = ResolutionCatalog.Find(width, height);
 
             // Every check that can refuse comes first, so a refusal changes nothing.
             // The bar: the files in the first fifth, which take a second or two, and the art,
             // which takes the rest of the time (ArtPreparation), from 22% (2026-10-19).
             SafeProgress(progress, 2, "Checking game files…");
-            bool standalone = IsStandaloneInstall(targetPath);
-            if (standalone && !PatchOperations.CanRestoreStandalone(targetPath))
-                throw new InvalidOperationException(
-                    "An earlier KMRP, which patched swkotor.exe, is installed, and its backup of " +
-                    "the original swkotor.exe or swkotor.ini is missing or damaged, so it cannot " +
-                    "be removed. Reinstall the game's original swkotor.exe, then install again.");
-            if (!standalone && GameExecutable.Identify(targetPath) == null)
-                throw UnsupportedExecutable(targetPath, "This swkotor.exe is not the Steam, GOG or Editable 1.03 " +
-                    "version KMRP supports. No changes were made.");
-            // A newer build than this one is never replaced by it: the window then offers
-            // only Restore Original, and this refuses for the command line (the
-            // maintainer, 2026-10-19).
-            int? age = CompareInstalled(targetPath);
-            if (age == 1)
-                throw new InvalidOperationException("The KMRP installed in this game is a newer build (" +
-                    BuildStamp.Display(InstalledBuild(targetPath).Value) + ") than this installer (" +
-                    BuildStamp.Display(BuildStamp.Current.Value) + "). No changes were made. To go back to " +
-                    "this build, restore the original files first, then install.");
-            if (!File.Exists(IniOperations.PathForExecutable(targetPath)))
-                throw new FileNotFoundException(
-                    "swkotor.ini was not found beside swkotor.exe. Launch the game once or place the INI in the game folder before installing.",
-                    IniOperations.PathForExecutable(targetPath));
-            RequireReadableManifest(targetPath);
-            string foreign = ForeignRuntimeFile(targetPath, standalone);
-            // KPM's own files decide, since 2026-09-30 alone: the Advanced Settings
-            // option that also chose an install for KPM was removed (MainForm).
-            bool engine = foreign == null;
-            if (engine)
-                RequireBink(targetPath);
-            else if (foreign != null)
+            InstallCheck check = CheckInstall(targetPath);
+            bool standalone = check.Standalone;
+            int? age = check.Age;
+            string foreign = check.Foreign;
+            bool engine = check.Engine;
+            if (!engine)
                 SafeReport(report, foreign + " is in the game folder: KOTOR Patch Manager manages this " +
                     "game, so KMRP adds its patch there and leaves the game's files to it.");
 
@@ -873,10 +983,13 @@ namespace Kmrp
             // that was there before KMRP.
             GameExecutable exe = GameExecutable.Identify(targetPath);
             if (exe == null)
-                throw UnsupportedExecutable(targetPath, "swkotor.exe is not a version KMRP supports after the earlier " +
+                throw UnsupportedExecutable("swkotor.exe is not a version KMRP supports after the earlier " +
                     "install was removed, so nothing of this one was installed.");
             bool steam = exe.IsSteam;
             SafeReport(report, "Game version: " + exe.Name + ".");
+            string talkTables = TalkTableMismatch(FolderOf(targetPath));
+            if (talkTables != null)
+                SafeReport(report, talkTables);
 
             // Nothing is built for the resolution: the patch's module carries the engine
             // changes and what every resolution needs, applies the size the game is
@@ -921,18 +1034,22 @@ namespace Kmrp
                 WriteOwnedUnlessTheirs(folder, KmrpFolder.OpenAlLicense, ReadResource("Kmrp.openal.license"), records, report);
                 if (engine)
                 {
-                    List<string> patches = ChosenPatches(folder, report);
+                    List<string> patches = ChosenPatches(folder, report, exe);
                     InstallEngine(folder, Path.GetFileName(targetPath), exe, patches, records, report);
                     SafeProgress(progress, 16, "Setting the 4 GB flag…");
                     if (!steam)
                         SetLargeAddressAware(targetPath, exe, patches, records, report);
                     // Windows 7 and 8, where K1DC's .kpatch cannot run: its author's build
-                    // for them, beside the game (DriverCompatStandalone, InstallCore.cs).
-                    if (!patches.Contains(DriverCompatPatchId) && DriverCompatRoute(folder, null) == DriverCompatWindows7)
+                    // for them, beside the game (DriverCompatStandalone, InstallCore.cs). Not
+                    // on build 514081, which it was not made for.
+                    if (!exe.Is514081 && !patches.Contains(DriverCompatPatchId) &&
+                        DriverCompatRoute(folder, null) == DriverCompatWindows7)
                         DriverCompatStandalone.Install(targetPath, report);
                 }
-                SafeProgress(progress, 18, "Adding the patch to KPM…");
-                kpatchFolder = DeliverKpatches(folder, !engine, records, report);
+                // KMRP's .kpatch files are for the original executable: none for build 514081.
+                SafeProgress(progress, 18, exe.Is514081 ? "Installing KMRP's patch…" : "Adding the patch to KPM…");
+                if (!exe.Is514081)
+                    kpatchFolder = DeliverKpatches(folder, !engine, records, report);
                 SafeProgress(progress, 20, "Adding KMRP's art…");
                 Directory.CreateDirectory(GamePath.Combine(folder, PatchFolder));
                 WriteOwnedResource(folder, PatchFolder + "\\" + PackName, PackResource, records);
@@ -942,9 +1059,10 @@ namespace Kmrp
             catch (Exception failure)
             {
                 string left = RollBack(targetPath, records.Rows, iniState, dpiState);
-                throw new IOException(failure.Message + " " + (left ??
+                IOException stopped = new IOException(failure.Message + " " + (left ??
                     (upgrading ? "The earlier KMRP had already been removed; what this install changed was undone."
                                : "What this install changed was undone.")), failure);
+                throw left == null ? stopped : Failure.Tag(stopped, FailureKind.RollbackIncomplete);
             }
             // Every size the display offers made now, from the pack just written, so the
             // game starts and changes size without waiting (the maintainer, 2026-10-19:
@@ -963,6 +1081,10 @@ namespace Kmrp
                     SafeReport(report, "Steam's swkotor.exe was not modified: Steam refuses to start " +
                         "a changed one, so it runs without the 4 GB flag. If Steam verifies the game's " +
                         "files, it puts its own binkw32.dll back; install KMRP again afterwards.");
+                if (exe.Is514081)
+                    SafeReport(report, "This swkotor.exe is the " + exe.Description + ", which KMRP supports " +
+                        "with its own build of its patches, and which shows a translation's female lines itself. " +
+                        "KOTOR Patch Manager's app does not support it, so add no other patches with KPM.");
                 if (kpatchFolder != null)
                     SafeReport(report, "KMRP's patch" + (KmrpSettings.ControllerSupport ? " and the controller patch are" : " is") +
                         " also in KOTOR Patch Manager's patch " +
@@ -1376,9 +1498,9 @@ namespace Kmrp
             if (ReadRecords(targetPath).Exists(r => r[0] == "moved") ||
                 File.Exists(GamePath.Combine(folder, BinkName)))
                 return;
-            throw new FileNotFoundException("binkw32.dll was not found beside swkotor.exe. KMRP loads " +
+            throw Failure.Tag(new FileNotFoundException("binkw32.dll was not found beside swkotor.exe. KMRP loads " +
                 "through it; restore the game's own binkw32.dll (in Steam: Properties, Installed " +
-                "Files, Verify integrity) and try again.", GamePath.Combine(folder, BinkName));
+                "Files, Verify integrity) and try again.", GamePath.Combine(folder, BinkName)), FailureKind.MissingPrerequisite);
         }
 
         /// <summary>The patches this install puts in: KMRP's, the controller patch
@@ -1386,11 +1508,27 @@ namespace Kmrp
         /// Marked Empty Containers while that is on, and K1 Modern Driver Compatibility
         /// while that is on (DriverCompatChosen). KMRP's options are chosen separately
         /// (PatchOptions).</summary>
-        private static List<string> ChosenPatches(string folder, Action<string> report)
+        private static List<string> ChosenPatches(string folder, Action<string> report, GameExecutable exe)
         {
             List<string> patches = new List<string> { PatchId };
             if (KmrpSettings.ControllerSupport)
                 patches.Add(ControllerPatchId);
+            if (exe != null && exe.Is514081)
+            {
+                // KMRP's two patches alone: the others are KOTOR Patch Manager patches made for
+                // the original executable, whose hooks would land on other code here (issue 129).
+                List<string> left = new List<string>();
+                if (KmrpSettings.HighFpsFix)
+                    left.Add("High FPS Fixes");
+                if (KmrpSettings.MarkedEmptyContainers)
+                    left.Add("Marked Empty Containers");
+                if (KmrpSettings.DriverCompatibility)
+                    left.Add("Modern Driver Compatibility");
+                if (left.Count > 0)
+                    SafeReport(report, "Not installed on the " + exe.Description + ": " + String.Join(", ", left.ToArray()) +
+                        ". They are made for the original executable.");
+                return patches;
+            }
             if (KmrpSettings.HighFpsFix)
                 patches.Add(HighFpsPatchId);
             if (KmrpSettings.MarkedEmptyContainers)
@@ -1433,6 +1571,7 @@ namespace Kmrp
             {
                 new KeyValuePair<string, bool>("map-notes", KmrpSettings.MarkerFixes),
                 new KeyValuePair<string, bool>("hd-icons", KmrpSettings.HdIcons),
+                new KeyValuePair<string, bool>("female-talk-table", KmrpSettings.FemaleTalkTable),
                 new KeyValuePair<string, bool>("debug-logs", KmrpSettings.DebugLogs),
             };
         }
@@ -1595,7 +1734,7 @@ namespace Kmrp
                     continue;
                 // A patch without a module (Marked Empty Containers, the only one allowed
                 // to have none) puts nothing in patches\.
-                byte[] module = PatchModule(Kpatches[i, 2], Kpatches[i, 1] != EmptyContainersPatchId);
+                byte[] module = ModuleFor(exe, i, Kpatches[i, 1] != EmptyContainersPatchId);
                 if (module != null)
                     WriteOwned(folder, PatchFolder + "\\" + Kpatches[i, 1] + ".dll", module, records);
             }
@@ -1603,8 +1742,11 @@ namespace Kmrp
             WritePatchOptions(folder, OptionsName, options, records);
             if (controller)
                 WritePatchOptions(folder, ControllerOptionsName, controllerOptions, records);
-            WriteOwned(folder, KpmStateName, new UTF8Encoding(false).GetBytes(
-                KpmState(GamePath.Combine(folder, exeName), exe, patches)), records);
+            // KOTOR Patch Manager's record of the game, for its app: none for build 514081,
+            // which the app does not know, so that it never takes this install for one of its own.
+            if (!exe.Is514081)
+                WriteOwned(folder, KpmStateName, new UTF8Encoding(false).GetBytes(
+                    KpmState(GamePath.Combine(folder, exeName), exe, patches)), records);
 
             // The proxy last, since it is what makes the game load the rest.
             string bink = GamePath.Combine(folder, BinkName);
@@ -1640,8 +1782,8 @@ namespace Kmrp
             {
                 if (!patches.Contains(Kpatches[i, 1]))
                     continue;
-                bool hasModule = Kpatches[i, 1] != EmptyContainersPatchId || PatchModule(Kpatches[i, 2], false) != null;
-                config.Append('\n').Append(PatchConfigSection(Kpatches[i, 1], Kpatches[i, 3],
+                bool hasModule = Kpatches[i, 1] != EmptyContainersPatchId || ModuleFor(exe, i, false) != null;
+                config.Append('\n').Append(PatchConfigSection(Kpatches[i, 1], HooksResource(exe, i),
                     Kpatches[i, 1] == PatchId ? options : Kpatches[i, 1] == ControllerPatchId ? controllerOptions : none,
                     hasModule));
             }
@@ -1727,7 +1869,10 @@ namespace Kmrp
             }
             if (hash != exe.Hash || exe.LargeAddressAwareHash == null)
                 throw new InvalidDataException("swkotor.exe changed during the install. No changes were kept.");
-            WriteKpmBackup(targetPath, exe, patches, records);
+            // The backup is for KOTOR Patch Manager's app, which does not know build 514081;
+            // there the record alone takes the flag back, as it does here (UndoEngineChanges).
+            if (!exe.Is514081)
+                WriteKpmBackup(targetPath, exe, patches, records);
             records.Add(new[] { "laa", "set" });
             WriteCharacteristics(targetPath, PeCompatibility.LargeAddressAwareCharacteristics);
             if (GoldPatch.HashFile(targetPath) != exe.LargeAddressAwareHash)
@@ -1873,6 +2018,32 @@ namespace Kmrp
         {
             using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(name))
                 return stream == null ? null : ReadResource(name);
+        }
+
+        /// <summary>The module of patch `index` (Kpatches) for this executable: out of the
+        /// embedded .kpatch (PatchModule), or for the European build 514081 the module built
+        /// for it, embedded as it is (Kmrp514081.module, KmrpController514081.module;
+        /// build_kmrp.ps1). Null as PatchModule's.</summary>
+        private static byte[] ModuleFor(GameExecutable exe, int index, bool required)
+        {
+            if (exe == null || !exe.Is514081)
+                return PatchModule(Kpatches[index, 2], required);
+            string resource = Kpatches[index, 2].Replace(".kpatch", "514081.module");
+            byte[] module = TryReadResource(resource);
+            if (module == null && required)
+                throw new InvalidDataException("This build does not carry " + resource + ".");
+            return module;
+        }
+
+        /// <summary>The resource of patch `index`'s hooks for this executable: build 514081's
+        /// are under their own names (Kmrp514081.engine.hooks and its options,
+        /// KmrpController514081.engine.hooks; tools/build_native_kpatch.py
+        /// config_files_514081), translated from the others through src/engine/514081-map.json.</summary>
+        private static string HooksResource(GameExecutable exe, int index)
+        {
+            return exe != null && exe.Is514081
+                ? Kpatches[index, 3].Replace(".engine.hooks", "514081.engine.hooks")
+                : Kpatches[index, 3];
         }
 
         /// <summary>The patch's module, out of the embedded .kpatch: the installer carries
@@ -2438,10 +2609,10 @@ namespace Kmrp
         {
             string damage = ManifestDamage(targetPath);
             if (damage != null)
-                throw new InvalidDataException("KMRP's record of this install, " + KmrpFolder.KpmManifest +
+                throw Failure.Tag(new InvalidDataException("KMRP's record of this install, " + KmrpFolder.KpmManifest +
                     ", is damaged (" + damage + "), so KMRP cannot tell which files are its own. No changes " +
                     "were made. Put the game's files back (Steam's Verify integrity, or a reinstall of the " +
-                    "game), delete that file, and install again.");
+                    "game), delete that file, and install again."), FailureKind.Conflict);
         }
 
         private static List<string[]> ReadRecords(string targetPath)

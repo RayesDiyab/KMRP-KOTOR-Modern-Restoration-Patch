@@ -110,6 +110,7 @@ PARAMETERS = {
     'KmrpTalkGenderStatsK1': [('esi', 'pointer'), ('eax', 'int')],
     'KmrpTalkGenderPickedK1': [('edx', 'pointer')],
     'KmrpTalkGenderClearedK1': [],
+    'KmrpAbilityPointsLabelK1': [('esp+28', 'pointer')],
 }
 # KMRP's earlier patches, which this one replaces: the add-ons of the four-patch
 # edition (whose core had this id), and the experimental packages of 2026-10.
@@ -179,6 +180,13 @@ OPTIONS = [
     {'id': 'hd-icons', 'name': 'HD item icons',
      'description': "High-resolution item icons (JackInTheBox's KOTOR 1 HD Icon Pack). Off, "
                     "the game's own icons are shown."},
+    # Issue 129: the eight hooks that keep the talk table's gender at the player's sex, marked
+    # `option = "female-talk-table"` in kotor1-native-runtime.hooks.toml. On by default, at the
+    # maintainer's request (2026-12-08); off, the game sets the gender on each fetch as it
+    # always did.
+    {'id': 'female-talk-table', 'name': 'dialogF.tlk support',
+     'description': "A translation's female lines (its dialogf.tlk) for a female player, as the "
+                    "European executable shows them. Off, the original executable's male lines."},
     {'id': 'debug-logs', 'name': 'Debug logs', 'default': False,
      'description': 'Writes diagnostic log files beside the game. Leave off unless you are '
                     'reporting a problem.'},
@@ -186,10 +194,15 @@ OPTIONS = [
 
 
 def _table():
+    """The native table's hooks, each with the option it belongs to under 'option' (None for
+    one always installed)."""
     table = tomllib.loads(TABLE.read_text())
     if set(table['metadata']['target_versions']) != set(kpatch_common.VERSIONS.values()):
         raise ValueError('Native table target builds changed')
     for h in table['hooks']:
+        h.setdefault('option', None)
+        if h['option'] is not None and h['option'] not in {o['id'] for o in OPTIONS}:
+            raise ValueError(f"A native hook names an undeclared option: {h['option']}")
         parameters = [(p['source'], p['type']) for p in h.get('parameters', [])]
         if h['type'] == 'simple':
             if parameters or 'function' in h:
@@ -212,7 +225,7 @@ def option_hooks():
                    for h in kmrp_controller.kpm_patch_hooks('kmrp')]
     for h in kmrp_controller.kpm_patch_hooks('kmrp-movies'):
         conditioned.append((kmrp_controller.as_installed(h), None))
-    conditioned += [(h, None) for h in _table()]
+    conditioned += [({k: v for k, v in h.items() if k != 'option'}, h['option']) for h in _table()]
     conditioned += [(dict(h), None) for h in OWN_FRAME_HOOKS]
     for index, (h, _) in enumerate(conditioned):
         span = range(h['address'], h['address'] + len(h['original_bytes']))
@@ -279,6 +292,23 @@ def config_files():
         selected = [h for h, when in option_hooks() if when == condition]
         if selected or condition is None:
             name = f'{ID}.hooks.toml' if condition is None else f'{ID}.hooks.{condition}.toml'
+            files[name] = kmrp_controller.render_patch_hooks(selected)
+    return files
+
+
+def config_files_514081():
+    """The same pieces for the European build 514081 (Allard's Russian translation 1.72,
+    KGMP, the Polish translation), which KMRP's installer installs without KOTOR Patch
+    Manager's app: every hook translated through src/engine/514081-map.json
+    (tools/kmrp_514081.py), and the female talk table's left out, as 514081 keeps that
+    table's gender at the player's sex itself. Name to text."""
+    import kmrp_514081
+    amap = kmrp_514081.AddressMap.load()
+    files = {}
+    for condition in [None] + [o['id'] for o in OPTIONS if o['id'] != kmrp_514081.OPTION_NATIVE_TO_514081]:
+        selected = [kmrp_514081.translate_hook(h, amap) for h, when in option_hooks() if when == condition]
+        if selected or condition is None:
+            name = f'{ID}-514081.hooks.toml' if condition is None else f'{ID}-514081.hooks.{condition}.toml'
             files[name] = kmrp_controller.render_patch_hooks(selected)
     return files
 
@@ -375,9 +405,10 @@ def build(module: Path, out: Path, version: str, config_dir: Path = None):
     (out / 'verification.json').write_text(json.dumps(result, indent=2) + '\n')
     if config_dir:
         config_dir.mkdir(parents=True, exist_ok=True)
-        for name, text in config_files().items():
+        files = {**config_files(), **config_files_514081()}
+        for name, text in files.items():
             (config_dir / name).write_text(text, newline='\n')
-        result['config_files'] = sorted(config_files())
+        result['config_files'] = sorted(files)
     return result
 
 

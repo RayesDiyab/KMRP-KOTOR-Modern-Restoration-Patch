@@ -113,8 +113,14 @@ namespace Kmrp
                     start.UseShellExecute = false;
                     start.CreateNoWindow = true;
                     start.RedirectStandardOutput = true;
+                    // Read and dropped: the window has no stderr for a worker to inherit, and the
+                    // command line's (CommandLine.cs) is its own messages only; a worker's lines
+                    // name full paths, and the module logs what matters in kmrp-kpm.log
+                    // (2026-12-08, Test-HeadlessInstaller).
+                    start.RedirectStandardError = true;
                     Process worker = new Process();
                     worker.StartInfo = start;
+                    worker.ErrorDataReceived += delegate { };
                     worker.OutputDataReceived += delegate(object sender, DataReceivedEventArgs line)
                     {
                         bool read;
@@ -125,6 +131,7 @@ namespace Kmrp
                     };
                     worker.Start();
                     worker.BeginOutputReadLine();
+                    worker.BeginErrorReadLine();
                     workers.Add(worker);
                 }
                 tell();

@@ -986,7 +986,12 @@ namespace Kmrp
             ToggleView empty = Tile(tiles, 2, 1, tileWidth, tileHeight, "Marked Empty Containers", "ShaeMyName",
                 "Adds \"(empty)\" to the name of a container or body with nothing left in it.",
                 KmrpSettings.MarkedEmptyContainers, v => KmrpSettings.MarkedEmptyContainers = v);
-            ToggleView debug = Tile(tiles, 0, 2, tileWidth, tileHeight, "Debug Logs", "KMRP",
+            // dialogF.tlk support (issue 129), on by default: a translation's female lines for a
+            // female player. It takes the third row's first place, Debug Logs the second.
+            ToggleView female = Tile(tiles, 0, 2, tileWidth, tileHeight, "dialogF.tlk Support", "KMRP",
+                "A translation's female lines (its dialogf.tlk) for a female character. Off, the male lines.",
+                KmrpSettings.FemaleTalkTable, v => KmrpSettings.FemaleTalkTable = v);
+            ToggleView debug = Tile(tiles, 1, 2, tileWidth, tileHeight, "Debug Logs", "KMRP",
                 "Writes diagnostic log files beside the game. Turn on when reporting a problem.",
                 KmrpSettings.DebugLogs, v => KmrpSettings.DebugLogs = v);
 
@@ -999,6 +1004,7 @@ namespace Kmrp
                 empty.Checked = true;
                 controller.Checked = true;
                 driver.Checked = true;
+                female.Checked = true;
                 fps.Checked = KmrpSettings.HighFpsFixAuto;
                 KmrpSettings.ResetHighFpsFix();
                 debug.Checked = false;
@@ -1156,6 +1162,7 @@ namespace Kmrp
                 else
                     stepVerify.Set(null, exe == null ? "A supported swkotor.exe detected."
                         : exe == GameExecutable.Editable ? "The editable 1.03 swkotor.exe detected."
+                        : exe.Is514081 ? "The " + exe.Description + " detected."
                         : "The " + VersionName(exe) + " of KOTOR detected.");
                 return;
             }
@@ -1163,16 +1170,15 @@ namespace Kmrp
             if (state == ExecutableState.Missing)
                 stepVerify.Set(null, "No swkotor.exe here. Choose your KOTOR folder in step 1.");
             else if (state == ExecutableState.Unsupported)
-                stepVerify.Set(null, TranslatedExecutable.Identify(target) != null
-                    ? TranslatedExecutable.Identify(target).Subtitle
-                    : "This swkotor.exe is not the Steam, GOG or editable 1.03 version.");
+                stepVerify.Set(null, "This swkotor.exe is not one KMRP supports: Steam's, GOG's, the editable " +
+                    "1.03 one, or the Polish, KGMP or Russian translation's.");
             else
                 stepVerify.Set(null, "This swkotor.exe could not be read.");
         }
 
         private static string VersionName(GameExecutable exe)
         {
-            return exe == GameExecutable.Editable ? "editable 1.03 swkotor.exe" : exe.Name + " version";
+            return exe.VersionName;
         }
 
         /// <summary>One button across the primary's place, or Restore Original and Upgrade

@@ -148,13 +148,77 @@ update check in any case.
     missing from `dialogf.tlk` falls back to male (`0x0041E305`). A change empties the GUI
     string cache, as the European build does. Without a `dialogf.tlk` the game reads
     `dialog.tlk` either way, so English games are unchanged.
-  - **The installer** recognises the two translated executables by SHA-256 (with and without
-    the 4 GB flag), refuses them by name, keeps a copy in `KMRP\backups`, and says how to restore
-    the original on Steam and GOG. They are never accepted.
+  - **A `dialogf.tlk` that does not belong with `dialog.tlk`** (another language, or more lines
+    than it) is named in the install log with what to do, as a verify leaves the translation's
+    female table beside the English one (`KpmEditionOperations.TalkTableMismatch`,
+    `Test-TranslatedExecutable.py`).
+  - **The Abilities step's "Points Remaining"** in the translation's words: Allard's executable
+    translated that one string of the executable, which the original keeps in English. A ninth
+    hook (`0x006F83AF`, `K1TranslatedLabels.cpp`) gives the label the talk table's line 210,
+    the same phrase, when the table is a translation's.
+  - **dialogF.tlk Support**, a new Advanced Settings tile, on by default, beside Debug Logs:
+    the eight talk table hooks are the patch option `female-talk-table`, installed only with
+    it on. Off, every player gets the male lines, as on the original executable. Restore
+    Defaults turns it on; the AppImage has the same tile.
   - Verified in play on GOG's executable with the Polish tables: female and male saves,
     character creation and cancelling it, a cut-short `dialogf.tlk`. Not seen in play: Allard's
     Russian tables, and Steam's executable. `Test-TalkTableGender.py` checks the hooks, their
     bytes in the CD 1.03 and GOG files, and the recognised hashes.
+- **KMRP on the European build 514081: Allard's Russian translation 1.72, KGMP 1.1 and the
+  Polish translation (issue 129).** All three replace `swkotor.exe` with that build, which
+  KOTOR Patch Manager does not know; players can now keep it and install KMRP directly
+  ([`docs/build-514081.md`](docs/build-514081.md)):
+  - **One implementation.** Every game address KMRP uses is written for build 514077. The build
+    translates them through a committed map, `src/engine/514081-map.json` (529 addresses, 173
+    proved hook sites and engine runs), made from both executables by
+    `tools/build_514081_map.py`, and compiles both modules a second time with
+    `KMRP_BUILD_514081` (`tools/kmrp_514081.py`, `build_native_runtime.cmd`,
+    `build_controller_standalone.cmd`). The hooks and the engine recipe are translated the same
+    way. An address the map lacks stops the build.
+  - **Left out on 514081:** the eight talk table hooks (514081 keeps the player's gender
+    itself), and the patches others made for 514077: High FPS Fixes, Marked Empty Containers
+    and Modern Driver Compatibility. The log names what it skipped.
+  - **The installer** knows the two files by SHA-256, with and without the 4 GB flag
+    (`GameExecutable.European`, `.Russian`), names them on its second step, and installs the
+    514081 modules and hooks with KMRP's own copy of KOTOR Patch Manager's runtime. No
+    `.kpatch` goes to KOTOR Patch Manager's folder and no `kpm_install_state.json` is
+    written, as its app cannot manage this build; a game it already manages is refused,
+    with no change made. Restore, settings changes and the 4 GB flag work as on 514077.
+  - **Verified** on scratch games with Allard's 1.72 and with KGMP 1.1 Full: installed, both
+    modules' 90 engine runs applied, menus, the Load screen and a loaded save with the Xbox
+    HUD at 3440x1440, then uninstalled with every KGMP file as it was.
+    `Test-Build514081.py` (new, in CI) checks the map against the sources, hooks and engine
+    recipe, and with the two executables at hand each translated site's bytes in them.
+- **A command line for unattended installs: `detect`, `install`, `verify`, `uninstall`.**
+  Modpacks (KGMP, KOTORganizer) and scripts can install KMRP without the window, with the
+  same installer file ([`docs/headless-installer.md`](docs/headless-installer.md)):
+  - **The window's own operations.** `install` runs what Install, Upgrade, Repair and Apply
+    New Settings run, `uninstall` what Restore Original runs. Every refusal is now made in one
+    place, `KpmEditionOperations.CheckInstall`, which the install, the dry run and `detect`
+    share, and is tagged with its kind where it is thrown (`Failure`), its message unchanged.
+    The executable is recognised by `GameExecutable` alone, as before; no hash was added.
+  - **Options.** Presets (`recommended`, the shipped defaults and the default; `saved`, this
+    PC's Advanced Settings; `installed`, the install's own), every Advanced Setting by its
+    manifest key (`--controller off`, `--high-fps auto`), `--resolution`, a strict JSON
+    config file (schema version 1), `--dry-run`, `--force`. Settings hold for the run only:
+    the player's settings file is never written. A feature left out on build 514081 and
+    asked for explicitly is refused.
+  - **For scripts.** `--json` writes one ASCII JSON document on stdout and the messages on
+    stderr; exit codes tell success (0), installation error (1), invalid arguments (2),
+    unsupported executable (3), conflict (4), missing prerequisite (5), verification failed
+    (6) and incomplete rollback (7) apart. An install that is already there with the same
+    settings changes nothing; `uninstall` with nothing installed exits 0. Messages show the
+    user profile as `%USERPROFILE%`.
+  - **A window program on the console.** The installer stays a GUI-subsystem program, so a
+    double-click opens no console; on the command line it attaches to the caller's console or
+    writes to the redirected handles. Batch files wait for it; PowerShell does when it is
+    piped (`| Out-Host`, `| ConvertFrom-Json`), as the document says.
+  - `Test-HeadlessInstaller.ps1` (`full` group, run alone) checks it end to end on throwaway
+    games whose paths have spaces and letters outside ASCII: argument and config errors, each
+    command, idempotency, a rolled-back failure, refusals, verify, exact restoration, the KPM
+    route, talk tables and mods untouched, and the same folder from the window's operation and
+    the command line. `KMRP_TEST_KPM_SETTINGS` points KOTOR Patch Manager's settings at a
+    test's own file. Windows only: the AppImage and the Mac app have no command line.
 - **Display Mode: Fullscreen, Borderless Window or Windowed (issue 95).** A new arrow row on
   Advanced Graphics Options, between Anisotropy and Frame Buffer Effects, laid out like the
   Anti-aliasing row (the maintainer's design, 2026-12-07). Fullscreen is the default. The

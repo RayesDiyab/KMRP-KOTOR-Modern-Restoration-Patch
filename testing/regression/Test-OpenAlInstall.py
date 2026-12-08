@@ -19,7 +19,8 @@ ROOT = Path(__file__).resolve().parents[2]
 CSC = Path(r'C:\Windows\Microsoft.NET\Framework\v4.0.30319\csc.exe')
 SOURCES = ['KmrpPatcher.cs', 'AbilityIconGenerator.cs', 'GameArtGenerator.cs', 'ControllerPromptGenerator.cs',
            'AssemblyInfo.cs', 'KpmEdition.cs', 'GuiBlend.cs', 'InstallCore.cs', 'InstallPlatform.cs',
-           'InstallPlatform.Windows.cs', 'ArtPreparation.cs', 'ArtProgress.cs', 'LightField.cs']
+           'InstallPlatform.Windows.cs', 'ArtPreparation.cs', 'ArtProgress.cs', 'LightField.cs',
+           'HeadlessOperations.cs', 'CommandLine.cs']
 DLL = ROOT / 'build/deps/kmrp-openal.dll'
 LICENCE = ROOT / 'build/deps/kmrp-openal-LICENSE.txt'
 

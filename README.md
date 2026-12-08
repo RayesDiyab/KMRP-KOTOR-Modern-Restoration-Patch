@@ -430,6 +430,21 @@ released it. With Marked Empty Containers on, the default, it adds
 
 [docs/kpm-edition.md](docs/kpm-edition.md) describes both ways.
 
+### Unattended installs: modpacks and scripts (coming in 1.6.1)
+
+The Windows installer also runs from a command line, without its window, for modpacks and
+scripts: `detect`, `install`, `verify` and `uninstall`, with presets, every Advanced Setting
+as an option, a JSON config file, `--dry-run`, JSON output and exit codes that say what went
+wrong. It runs the same install as the window, refuses what the window refuses, and never
+writes the player's saved settings. Not in 1.6.0.
+
+```bat
+KMRP-Windows-1.6.1.exe install --game-dir "C:\Games\KOTOR" --preset recommended --non-interactive
+```
+
+In PowerShell pipe it (`| Out-Host`), or it does not wait. Everything else is in
+[docs/headless-installer.md](docs/headless-installer.md).
+
 ### Other platforms
 
 **macOS (Steam and Mac App Store), since KMRP 1.5.** A separate installer,

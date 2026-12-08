@@ -395,24 +395,28 @@ type = "pointer"
 # branch target, and nothing after it reads AL or the byte before FetchInternal does.
 [[hooks]]
 address = 0x0041E566
+option = "female-talk-table"
 type = "simple"
 original_bytes = [0x88, 0x46, 0x3C]
 replacement_bytes = [0x90, 0x90, 0x90]
 
 [[hooks]]
 address = 0x0041E944
+option = "female-talk-table"
 type = "simple"
 original_bytes = [0xC6, 0x46, 0x3C, 0x00]
 replacement_bytes = [0x90, 0x90, 0x90, 0x90]
 
 [[hooks]]
 address = 0x005EE3BE
+option = "female-talk-table"
 type = "simple"
 original_bytes = [0x88, 0x46, 0x3C]
 replacement_bytes = [0x90, 0x90, 0x90]
 
 [[hooks]]
 address = 0x0062E197
+option = "female-talk-table"
 type = "simple"
 original_bytes = [0x88, 0x46, 0x3C]
 replacement_bytes = [0x90, 0x90, 0x90]
@@ -423,6 +427,7 @@ replacement_bytes = [0x90, 0x90, 0x90]
 # target; EAX is the string read and is restored.
 [[hooks]]
 address = 0x0041E305
+option = "female-talk-table"
 type = "detour"
 function = "KmrpTalkFallbackDoneK1"
 original_bytes = [0x8D, 0x4C, 0x24, 0x20, 0x8B, 0xF0]
@@ -435,6 +440,7 @@ type = "pointer"
 # JMP at 0x005AFF37, at its first byte only.
 [[hooks]]
 address = 0x005AFF3C
+option = "female-talk-table"
 type = "detour"
 function = "KmrpTalkGenderStatsK1"
 original_bytes = [0x8A, 0x96, 0x88, 0x00, 0x00, 0x00]
@@ -449,6 +455,7 @@ type = "int"
 # character's creature, stored at the panel's +0x68 next. `push 0x22DC`, replayed.
 [[hooks]]
 address = 0x006DBA14
+option = "female-talk-table"
 type = "detour"
 function = "KmrpTalkGenderPickedK1"
 original_bytes = [0x68, 0xDC, 0x22, 0x00, 0x00]
@@ -461,6 +468,21 @@ type = "pointer"
 # 0x006F07D8, at its first byte only.
 [[hooks]]
 address = 0x006F07DF
+option = "female-talk-table"
 type = "detour"
 function = "KmrpTalkGenderClearedK1"
 original_bytes = [0x8B, 0x46, 0x44, 0x25, 0xFF, 0xFC, 0xFF, 0xFF]
+
+# The Abilities step's "Points Remaining" (abchrgen.gui, the panel's constructor at 0x006F6FA0):
+# the executable's English words, built into a CExoString at [esp+0x1C] (0x006F83A1 pushes
+# 0x00759CD4, 0x006F83AA constructs it), take the talk table's line 210 when that is a
+# translation's (issue 129, K1TranslatedLabels.cpp). `lea eax, [esp+0x1C]` and `push eax`,
+# replayed; not a branch target. The string lives until its destructor at 0x006F83CC.
+[[hooks]]
+address = 0x006F83AF
+type = "detour"
+function = "KmrpAbilityPointsLabelK1"
+original_bytes = [0x8D, 0x44, 0x24, 0x1C, 0x50]
+[[hooks.parameters]]
+source = "esp+28"
+type = "pointer"

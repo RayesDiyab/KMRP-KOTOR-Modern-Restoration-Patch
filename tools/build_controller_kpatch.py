@@ -341,6 +341,16 @@ def config_files():
     return {f'{ID}.hooks.toml': kmrp_controller.render_patch_hooks(hooks())}
 
 
+def config_files_514081():
+    """The same piece for the European build 514081 (Allard's Russian translation 1.72,
+    KGMP, the Polish translation): every hook translated through
+    src/engine/514081-map.json (tools/kmrp_514081.py). Name to text."""
+    import kmrp_514081
+    amap = kmrp_514081.AddressMap.load()
+    return {f'{ID}-514081.hooks.toml': kmrp_controller.render_patch_hooks(
+        [kmrp_514081.translate_hook(h, amap) for h in hooks()])}
+
+
 def build(module: Path, out: Path, version: str, config_dir: Path = None):
     target = out / NAME
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -361,9 +371,10 @@ def build(module: Path, out: Path, version: str, config_dir: Path = None):
         json.dumps(result, indent=2) + '\n')
     if config_dir:
         config_dir.mkdir(parents=True, exist_ok=True)
-        for name, text in config_files().items():
+        files = {**config_files(), **config_files_514081()}
+        for name, text in files.items():
             (config_dir / name).write_text(text, newline='\n')
-        result['config_files'] = sorted(config_files())
+        result['config_files'] = sorted(files)
     return result
 
 

@@ -52,6 +52,7 @@ constexpr const char* kClasses[] = {
 
 constexpr int kCount = static_cast<int>(sizeof(kPages) / sizeof(kPages[0]));
 constexpr int kMinLetters = 50;    // fewer letters from 0x80 up is Windows-1252
+constexpr int kSureTenths = 9;     // below 9/10 of the letters, no code page is sure: 0
 
 enum Class { None = 0, Small = 1, Capital = 2, OtherSmall = 3, OtherCapital = 4 };
 
@@ -92,13 +93,16 @@ public:
         }
     }
 
-    // 1250, 1251, 1252, 1253, 1254 or 1257, as tools/kmrp_codepage.py detect.
+    // 1250, 1251, 1252, 1253, 1254 or 1257, as tools/kmrp_codepage.py detect; 0 when the best
+    // page other than 1252 reads under nine tenths of the letters (SURE_TENTHS there).
     int Result() const
     {
         int best = 0;
         for (int page = 1; page < kCount; ++page)
             if (score[page] > score[best]) best = page;   // a tie keeps the earlier
-        return letters < kMinLetters || score[best] <= 0 ? 1252 : kPages[best];
+        if (letters < kMinLetters || score[best] <= 0) return 1252;
+        if (kPages[best] != 1252 && score[best] * 10 < letters * kSureTenths) return 0;
+        return kPages[best];
     }
 
     long long Score(int page) const { return score[page]; }

@@ -3619,6 +3619,24 @@ namespace Kmrp
             };
             optionPanel.Controls.Add(emptyToggle);
 
+            // The patch's female-talk-table option (issue 129): on by default. A translation's
+            // dialogf.tlk, its female lines, for a female player, as the European executable
+            // shows them; off, the original executable's male lines for everyone. The tile
+            // takes the third row's first place, Debug Logs moved to the second.
+            OptionToggle femaleToggle = new OptionToggle();
+            femaleToggle.Title = "dialogF.tlk Support";
+            femaleToggle.Author = "KMRP";
+            femaleToggle.Detail =
+                "A translation's female lines (its dialogf.tlk) for a female character. Off, the male lines.";
+            femaleToggle.Checked = KmrpSettings.FemaleTalkTable;
+            femaleToggle.SetBounds(optionColumn1, optionThirdTop, optionWidth, optionRowHeight);
+            femaleToggle.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            femaleToggle.CheckedChanged += delegate
+            {
+                KmrpSettings.FemaleTalkTable = femaleToggle.Checked;
+            };
+            optionPanel.Controls.Add(femaleToggle);
+
             // The patch's debug-logs option: off by default, for a player who was asked
             // for logs with a bug report.
             OptionToggle debugToggle = new OptionToggle();
@@ -3627,7 +3645,7 @@ namespace Kmrp
             debugToggle.Detail =
                 "Writes diagnostic log files beside the game. Turn on when reporting a problem.";
             debugToggle.Checked = KmrpSettings.DebugLogs;
-            debugToggle.SetBounds(optionColumn1, optionThirdTop, optionWidth, optionRowHeight);
+            debugToggle.SetBounds(optionColumn2, optionThirdTop, optionWidth, optionRowHeight);
             debugToggle.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             debugToggle.CheckedChanged += delegate
             {
@@ -3657,13 +3675,14 @@ namespace Kmrp
             settingsDefaults.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             settingsDefaults.Click += delegate
             {
-                // The documented defaults: the three components on, debug logs off
+                // The documented defaults: the components and dialogF.tlk support on, debug logs off
                 // (KmrpSettings).
                 driverToggle.Checked = true;
                 markerToggle.Checked = true;
                 iconsToggle.Checked = true;
                 emptyToggle.Checked = true;
                 controllerToggle.Checked = true;
+                femaleToggle.Checked = true;
                 // High FPS Fix follows the display again: the toggle first, since
                 // setting it records a choice, then the choice forgotten.
                 fpsToggle.Checked = KmrpSettings.HighFpsFixAuto;
@@ -4789,6 +4808,7 @@ namespace Kmrp
                 else
                     stepVerify.SetSubtitle(exe == null ? "A supported swkotor.exe detected."
                         : exe == GameExecutable.Editable ? "The editable 1.03 swkotor.exe detected."
+                        : exe.Is514081 ? "The " + exe.Description + " detected."
                         : "The " + VersionName(exe) + " of KOTOR detected.");
                 return;
             }
@@ -4799,16 +4819,15 @@ namespace Kmrp
             if (state == ExecutableState.Missing)
                 stepVerify.SetSubtitle("No swkotor.exe here. Choose your KOTOR folder in step 1.");
             else if (state == ExecutableState.Unsupported)
-                stepVerify.SetSubtitle(TranslatedExecutable.Identify(target) != null
-                    ? TranslatedExecutable.Identify(target).Subtitle
-                    : "This swkotor.exe is not the Steam, GOG or editable 1.03 version.");
+                stepVerify.SetSubtitle("This swkotor.exe is not one KMRP supports: Steam's, GOG's, the editable " +
+                    "1.03 one, or the Polish, KGMP or Russian translation's.");
             else
                 stepVerify.SetSubtitle("This swkotor.exe could not be read.");
         }
 
         private static string VersionName(GameExecutable exe)
         {
-            return exe == GameExecutable.Editable ? "editable 1.03 swkotor.exe" : exe.Name + " version";
+            return exe.VersionName;
         }
 
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
@@ -5445,6 +5464,12 @@ namespace Kmrp
         {
             try
             {
+                // The command line for unattended installs (CommandLine.cs,
+                // docs/headless-installer.md): detect, install, verify, uninstall, help and
+                // version. It handles its own errors and exit codes, and writes no
+                // startup-error log. The switches below are unchanged.
+                if (CommandLine.Handles(args))
+                    return CommandLine.Execute(args);
                 if (args.Length == 2 && args[0] == "--in-place")
                 {
                     PatchOperations.ApplyInPlace(args[1], delegate { });
@@ -5537,7 +5562,7 @@ namespace Kmrp
             }
         }
 
-        private static void ParseResolution(string value, out int width, out int height)
+        internal static void ParseResolution(string value, out int width, out int height)
         {
             width = 0;
             height = 0;

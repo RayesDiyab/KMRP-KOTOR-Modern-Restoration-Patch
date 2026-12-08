@@ -15,8 +15,8 @@
          module under patches\ is the one inside KMRP.kpatch, nothing is written to
          Override, no data file and no resolution list, and swkotor.ini holds the
          size asked for;
-      2. controller support and map notes off: only the hooks without a condition
-         are written, and configs\kmrp.ini says both are off;
+      2. controller support, map notes and dialogF.tlk support off: only the hooks
+         without a condition are written, and configs\kmrp.ini says all three are off;
       3. a resolution choice left in the settings by a build before 2026-10-07:
          no kmrp-resolutions.txt is written, the choice is gone;
       4. Restore Original: the folder is as it was, file for file;
@@ -130,7 +130,7 @@ function Get-Listing([string]$folder) {
     }
 }
 function Set-KmrpSettings([bool]$controller, [bool]$markers, [string]$off = "", [string]$extra = "", [bool]$highFps = $false,
-                          [bool]$driverCompat = $false, [bool]$emptyContainers = $false) {
+                          [bool]$driverCompat = $false, [bool]$emptyContainers = $false, [bool]$femaleTalkTable = $true) {
     $text = "{`r`n  `"driverCompatibility`": " + $driverCompat.ToString().ToLowerInvariant() +
         ",`r`n  `"markerFixes`": " + $markers.ToString().ToLowerInvariant() +
         ",`r`n  `"controllerSupport`": " + $controller.ToString().ToLowerInvariant()
@@ -142,6 +142,8 @@ function Set-KmrpSettings([bool]$controller, [bool]$markers, [string]$off = "", 
     # Always written too: left out, Marked Empty Containers is on, its default since
     # 2026-10-19. The cases before it were written without it; case 10 turns it on.
     $text += ",`r`n  `"markedEmptyContainers`": " + $emptyContainers.ToString().ToLowerInvariant()
+    # dialogF.tlk support (issue 129) is on by default, so it is written only when off (case 2).
+    if (-not $femaleTalkTable) { $text += ",`r`n  `"femaleTalkTable`": false" }
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $kmrpSettings) | Out-Null
     [IO.File]::WriteAllText($kmrpSettings, $text + "`r`n}`r`n", [Text.UTF8Encoding]::new($false))
 }
@@ -163,6 +165,7 @@ function Get-Options([string]$folder) {
         Controller = [regex]::Match($section, '(?m)^controller=([01])').Groups[1].Value   # gone since 2026-10-05: must be empty
         MapNotes = [regex]::Match($section, '(?m)^map-notes=([01])').Groups[1].Value
         HdIcons = [regex]::Match($section, '(?m)^hd-icons=([01])').Groups[1].Value
+        FemaleTalkTable = [regex]::Match($section, '(?m)^female-talk-table=([01])').Groups[1].Value
         DebugLogs = [regex]::Match($section, '(?m)^debug-logs=([01])').Groups[1].Value
     }
 }
@@ -206,6 +209,7 @@ try {
     $options = Get-Options $folder
     Assert ($options.Controller -eq "" -and $options.MapNotes -eq "1") "configs\kmrp.ini says map-notes is on, and has no controller option"
     Assert ($options.HdIcons -eq "1") "configs\kmrp.ini says hd-icons is on"
+    Assert ($options.FemaleTalkTable -eq "1") "configs\kmrp.ini says female-talk-table is on, its default"
     $controllerIni = Join-Path $folder "configs\kmrp-controller.ini"
     Assert ((Test-Path -LiteralPath $controllerIni) -and ([IO.File]::ReadAllText($controllerIni) -match '(?m)^debug-logs=0') -and
         -not ([IO.File]::ReadAllText($controllerIni) -match '(?m)^xbox-hud=')) "configs\kmrp-controller.ini has debug-logs off and leaves the Xbox-style HUD to the player's own setting"
@@ -242,7 +246,8 @@ try {
         $controllerModuleHash = [BitConverter]::ToString($sha.ComputeHash($moduleStream)).Replace("-", "")
         $moduleStream.Dispose()
     } finally { $zip.Dispose() }
-    Assert ($conditional -eq 0) "no hook of KMRP's patch is an option's"
+    # Since issue 129 eight hooks are an option's: dialogF.tlk support's female talk table.
+    Assert ($conditional -eq 8 -and [regex]::Matches($hooksText, '(?m)^when = "female-talk-table"').Count -eq 8) "eight hooks of KMRP's patch are dialogF.tlk support's, and no other is an option's"
     Assert ($config.Hooks -eq ($allHooks + $controllerHooks)) "every hook of both patches is in the config ($allHooks + $controllerHooks)"
     Assert ((Get-Sha (Join-Path $folder "patches\kmrp.dll")) -eq $moduleHash) "patches\kmrp.dll is the module inside KMRP.kpatch"
     Assert ((Get-Sha (Join-Path $folder "patches\kmrp-controller.dll")) -eq $controllerModuleHash) "patches\kmrp-controller.dll is the module inside the controller patch"
@@ -278,19 +283,21 @@ try {
     Assert (-not (Test-Path -LiteralPath $controllerKpatch)) "and the controller patch's"
     Assert (-not (Test-Path -LiteralPath $artCache)) "the art cache is removed"
 
-    Write-Host "Case 2  controller support and map notes off"
-    Set-KmrpSettings $false $false
+    Write-Host "Case 2  controller support, map notes and dialogF.tlk support off"
+    Set-KmrpSettings $false $false "" "" $false $false $false $false
     $game = New-Fixture "all-off"
     $folder = Split-Path -Parent $game
     Assert ((Invoke-Installer @("--in-place", "`"$game`"", "1920x1080")) -eq 0) "the install succeeds"
     $config = Get-Config $folder
     Assert (($config.Ids -join ",") -eq "kmrp") "without controller support the controller patch is not installed"
-    Assert ($config.Hooks -eq $allHooks) "KMRP's hooks, the same as beside the controller patch ($allHooks)"
+    Assert ($config.Hooks -eq ($allHooks - $conditional)) "KMRP's hooks but dialogF.tlk support's ($allHooks - $conditional)"
+    Assert (-not ($config.Text -match '(?m)^address = 0x0041E566$')) "no female talk table hook is in the config"
     Assert (-not (Test-Path -LiteralPath (Join-Path $kpmPatches "KOTOR 1 Native Controller Mod + Xbox HUD.kpatch"))) "the controller patch's .kpatch is not delivered"
     Assert (@(Get-ChildItem -LiteralPath (Join-Path $folder "patches")).Count -eq 2) "the patches folder holds KMRP's module alone, and the art pack"
     Assert (-not (Test-Path -LiteralPath (Join-Path $folder "configs\kmrp-controller.ini"))) "no options file for the controller patch"
     $options = Get-Options $folder
     Assert ($options.Controller -eq "" -and $options.MapNotes -eq "0") "configs\kmrp.ini says map-notes is off"
+    Assert ($options.FemaleTalkTable -eq "0") "configs\kmrp.ini says female-talk-table is off"
 
     Write-Host "Case 5  the delivered .kpatch"
     $python = (Get-Command python -ErrorAction SilentlyContinue).Source

@@ -424,6 +424,9 @@ $compilerArgs += (Join-Path $projectRoot "src\patcher\InstallPlatform.Windows.cs
 $compilerArgs += (Join-Path $projectRoot "src\patcher\ArtPreparation.cs")
 $compilerArgs += (Join-Path $projectRoot "src\patcher\ArtProgress.cs")
 $compilerArgs += (Join-Path $projectRoot "src\patcher\LightField.cs")
+# The command line for unattended installs (docs/headless-installer.md), since 2026-12-08.
+$compilerArgs += (Join-Path $projectRoot "src\patcher\HeadlessOperations.cs")
+$compilerArgs += (Join-Path $projectRoot "src\patcher\CommandLine.cs")
 
 # Properties -> Details must name the version the install record names. The two live
 # in different files and nothing compares them at run time, so they drifted twice:
@@ -457,6 +460,14 @@ if (-not (Test-Path -LiteralPath (Join-Path $kpmSubmodule "src\KotorPatcher\src\
 }
 $nativeDir = Join-Path $projectRoot "build\native-runtime"
 $nativePack = Join-Path $nativeDir "kmrp-assets.pack"
+# The same two modules for the European build 514081 (Allard's Russian translation 1.72, KGMP
+# and the Polish translation): the module scripts compile the sources a second time with
+# their game addresses translated through src\engine\514081-map.json (tools\kmrp_514081.py),
+# and the patch tools write those patches' hooks beside the others as kmrp-514081.hooks*.toml
+# and kmrp-controller-514081.hooks.toml. The installer carries the modules as they are, not
+# in a .kpatch: KOTOR Patch Manager's app does not know these executables.
+$nativeDir514081 = Join-Path $projectRoot "build\native-runtime-514081"
+$controllerDir514081 = Join-Path $projectRoot "build\controller-standalone-514081"
 $kpmDir = Join-Path $buildDir "kpm-patches"
 $kpmConfigDir = Join-Path $buildDir "kpm-config"
 $controllerName = "KOTOR 1 Native Controller Mod + Xbox HUD.kpatch"
@@ -496,7 +507,11 @@ $moduleOutputs = @(
     (Join-Path $controllerDist $controllerName), (Join-Path $controllerDist "verification.json"),
     (Join-Path $nativeDir "kmrp-native.pdb"), (Join-Path $nativeDir "kmrp-native.map"),
     (Join-Path $projectRoot "build\controller-standalone\kmrp-controller.pdb"),
-    (Join-Path $projectRoot "build\controller-standalone\kmrp-controller.map"))
+    (Join-Path $projectRoot "build\controller-standalone\kmrp-controller.map"),
+    (Join-Path $nativeDir514081 "kmrp-native.dll"), (Join-Path $controllerDir514081 "kmrp-controller.dll"),
+    (Join-Path $nativeDir514081 "kmrp-native.pdb"), (Join-Path $nativeDir514081 "kmrp-native.map"),
+    (Join-Path $controllerDir514081 "kmrp-controller.pdb"), (Join-Path $controllerDir514081 "kmrp-controller.map"),
+    (Join-Path $kpmConfigDir "kmrp-514081.hooks.toml"), (Join-Path $kpmConfigDir "kmrp-controller-514081.hooks.toml"))
 $toolchain =@(& cmd.exe /d /c (Join-Path $projectRoot "tools\toolchain_identity.cmd") 2>$null)
 if ($LASTEXITCODE -ne 0) { throw "tools\toolchain_identity.cmd failed" }
 $compilerFiles = New-Object System.Collections.Generic.List[string]
@@ -527,7 +542,7 @@ $moduleFingerprint = Get-InputFingerprint -Paths (@($moduleSources) + @($compile
     (Join-Path $projectRoot "LICENSE"), (Join-Path $projectRoot "THIRD_PARTY_NOTICES.md"),
     (Join-Path $projectRoot "build_kmrp.ps1"))) -Extra (@("python $pythonVersion", "packages $pythonPackages",
     "version $patchVersion") + $toolchain) `
-    -Reach "build_windows_engine,build_native_engine,build_native_kpatch,build_native_assets,kmrp_pack,build_controller_assets,build_controller_kpatch,build_bundled_kpatch_config"
+    -Reach "kmrp_514081,build_windows_engine,build_native_engine,build_native_kpatch,build_native_assets,kmrp_pack,build_controller_assets,build_controller_kpatch,build_bundled_kpatch_config"
 $modulesCurrent = (-not $FreshModules) -and (Test-Path -LiteralPath $moduleStamp -PathType Leaf)
 foreach ($output in $moduleOutputs) {
     if (-not (Test-Path -LiteralPath $output -PathType Leaf)) { $modulesCurrent = $false }
@@ -646,6 +661,12 @@ foreach ($symbolFile in @((Join-Path $nativeDir "kmrp-native.pdb"), (Join-Path $
         (Join-Path $projectRoot "build\controller-standalone\kmrp-controller.map"))) {
     Copy-Item -LiteralPath $symbolFile -Destination $symbolDir -Force
 }
+# Build 514081's, under the same names, in a folder of their own.
+New-Item -ItemType Directory -Force -Path (Join-Path $symbolDir "514081") | Out-Null
+foreach ($symbolFile in @((Join-Path $nativeDir514081 "kmrp-native.pdb"), (Join-Path $nativeDir514081 "kmrp-native.map"),
+        (Join-Path $controllerDir514081 "kmrp-controller.pdb"), (Join-Path $controllerDir514081 "kmrp-controller.map"))) {
+    Copy-Item -LiteralPath $symbolFile -Destination (Join-Path $symbolDir "514081") -Force
+}
 
 # ---------------------------------------------------------------- 7. the installer
 Start-Step "Compiling the installer"
@@ -677,6 +698,16 @@ $controllerKpatchPath = Join-Path $kpmDir "KOTOR 1 Native Controller Mod + Xbox 
 if (-not (Test-Path -LiteralPath $controllerKpatchPath)) { throw "tools\build_controller_kpatch.py did not write $controllerKpatchPath" }
 $engineArgs += "/resource:$controllerKpatchPath,KmrpController.kpatch"
 $engineArgs += "/resource:$(Join-Path $kpmConfigDir 'kmrp-controller.hooks.toml'),KmrpController.engine.hooks"
+# Build 514081's two modules and their hooks, the always-installed ones and one file per
+# option with hooks of its own (KpmEditionOperations.HooksResource and Module514081).
+$engineArgs += "/resource:$(Join-Path $nativeDir514081 'kmrp-native.dll'),Kmrp514081.module"
+$engineArgs += "/resource:$(Join-Path $controllerDir514081 'kmrp-controller.dll'),KmrpController514081.module"
+$engineArgs += "/resource:$(Join-Path $kpmConfigDir 'kmrp-514081.hooks.toml'),Kmrp514081.engine.hooks"
+foreach ($optionHooks in (Get-ChildItem -LiteralPath $kpmConfigDir -Filter "kmrp-514081.hooks.*.toml" -File)) {
+    $option = $optionHooks.Name.Substring("kmrp-514081.hooks.".Length, $optionHooks.Name.Length - "kmrp-514081.hooks.".Length - ".toml".Length)
+    $engineArgs += "/resource:$($optionHooks.FullName),Kmrp514081.engine.hooks.$option"
+}
+$engineArgs += "/resource:$(Join-Path $kpmConfigDir 'kmrp-controller-514081.hooks.toml'),KmrpController514081.engine.hooks"
 $engineArgs += "/resource:$highFpsKpatch,KmrpHighFps.kpatch"
 $engineArgs += "/resource:$(Join-Path $kpmConfigDir 'high-fps-fixes.hooks.toml'),KmrpHighFps.engine.hooks"
 $engineArgs += "/resource:$(Join-Path $projectRoot 'third_party\Included\HighFpsFixes-1.0.1 by D3M0\LICENSE'),Kmrp.license.highfps"

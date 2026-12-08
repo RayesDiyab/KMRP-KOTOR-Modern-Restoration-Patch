@@ -30,10 +30,12 @@ source = max(candidates, key=lambda p: p.stat().st_mtime)
 print(f"checking {source.relative_to(ROOT)}")
 result = native.validate(source)
 # No controller option since 2026-10-05: controller support is a patch of its own.
-assert result['id'] == 'kmrp' and result['options'] == ['map-notes', 'hd-icons', 'debug-logs'], result
+assert result['id'] == 'kmrp' and result['options'] == ['map-notes', 'hd-icons', 'female-talk-table', 'debug-logs'], result
 assert result['hooks_by_option']['map-notes'] == 0, 'map notes gate no hook'
 assert result['hooks_by_option']['debug-logs'] == 0, 'debug logs gate no hook'
-print(f"PASS: {source.name} validates ({result['hooks']} hooks, none an option's)")
+# dialogF.tlk support (issue 129) gates the eight female talk table hooks, and only those.
+assert result['hooks_by_option']['female-talk-table'] == 8, result['hooks_by_option']
+print(f"PASS: {source.name} validates ({result['hooks']} hooks, 8 of them dialogF.tlk support's)")
 
 with zipfile.ZipFile(source) as archive:
     files = {name: archive.read(name) for name in archive.namelist()}
@@ -62,10 +64,13 @@ def corrupted(case):
         assert ', "' + kpatch_common.STEAM + '"' in text
         text = text.replace(', "' + kpatch_common.STEAM + '"', '', 1)
     elif case in ('a condition added', 'an undeclared option'):
-        # No hook has a condition now, so one is put on the first hook: a declared
-        # option's, which the source does not give it, and an option that does not exist.
-        assert 'when = ' not in text
-        at = text.index('\n', text.index('address = ')) + 1
+        # A condition put on the first hook that has none: a declared option's, which the
+        # source does not give it, and an option that does not exist. (Every hook was
+        # without one until dialogF.tlk support's eight, issue 129.)
+        at = text.index('address = ')
+        while text[text.index('\n', at) + 1:].startswith('when = '):
+            at = text.index('address = ', at + 1)
+        at = text.index('\n', at) + 1
         text = text[:at] + ('when = "map-notes"\n' if case == 'a condition added' else 'when = "rumble"\n') + text[at:]
     elif case == 'a third option':
         manifest += '\n[[patch.options]]\nid = "movies"\nname = "Movie fixes"\ndescription = "x"\ntype = "toggle"\ndefault = true\n'

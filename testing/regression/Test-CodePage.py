@@ -4,7 +4,8 @@
 tools/kmrp_codepage.py is the reference and src/controller-native/K1CodePage.h the module's
 copy. Each is given dialog.tlk files with text in every language a KOTOR translation is
 in, or could be, each in its code page; both must name that code page. The header's letter
-table must be the one the reference writes. With --game, the installed game's dialog.tlk
+table must be the one the reference writes. Text no code page reads surely must be read as
+none of them, by both. With --game, the installed game's dialog.tlk
 is read too and both must agree on it.
 """
 from __future__ import annotations
@@ -77,6 +78,16 @@ SAMPLES = {
 for _name in ('French', 'German', 'Italian', 'Spanish'):
     SAMPLES[_name + ', language 0'] = (1252, 0, SAMPLES[_name][2])
 
+# Text no code page reads surely: Cyrillic letters, in Windows-1251, each word ending in a Latin
+# one, as no language is written. Windows-1250 scores best, at 88 letters in a hundred, under
+# the floor of nine tenths (kmrp_codepage.SURE_TENTHS), so neither reads it as a code page and
+# the game shows its own fonts. The floor's case: an Arabic translation's table of pre-shaped
+# glyphs, which scored 73 in a hundred and was read as Cyrillic before it (issue 129's audit).
+UNSURE = {
+    'Cyrillic glued to Latin letters': (1251, 0, "Гдеq корабльz? Мыx должныk спешитьv, покаw ситхиj насf неy "
+                                                 "нашлиb. Рыцариg джедаевh слабыd, ноp ониt неs сдадутсяr."),
+}
+
 
 def tlk(text: str, page: int, language: int) -> bytes:
     """A dialog.tlk with `text` in `page`, as many times as it takes to be a game's worth
@@ -120,6 +131,11 @@ def main() -> int:
         path.write_bytes(tlk(text, page, language))
         files[name] = (path, page)
         check(reference.detect(path.read_bytes()) == page, f'the reference reads {name} as {page or "none of ours"}')
+    for name, (encoding, language, text) in UNSURE.items():
+        path = out / (name.replace(' ', '_') + '.tlk')
+        path.write_bytes(tlk(text, encoding, language))
+        files[name] = (path, 0)
+        check(reference.detect(path.read_bytes()) == 0, f'the reference reads {name} as none of ours')
     if args.game:
         files['the game'] = (args.game / 'dialog.tlk', None)
     exe = harness(out)

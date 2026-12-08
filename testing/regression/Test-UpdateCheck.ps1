@@ -51,6 +51,8 @@ $sources = @(
     "src\patcher\ArtPreparation.cs",
     "src\patcher\ArtProgress.cs",
     "src\patcher\LightField.cs",
+    "src\patcher\HeadlessOperations.cs",
+    "src\patcher\CommandLine.cs",
     "testing\regression\UpdateCheckSelfTest.cs"
 ) | ForEach-Object { Join-Path $projectRoot $_ }
 $compilerArgs = @(

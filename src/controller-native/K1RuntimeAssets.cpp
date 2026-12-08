@@ -848,7 +848,8 @@ bool FontSizes(unsigned i, int height, float& target, float& sized)
 std::wstring GameFolder();
 
 // The code page the game's text is in, read from its dialog.tlk once a run (K1CodePage.h;
-// issue 122, 2026-12-06): 1250, 1251, 1252, 1253, 1254 or 1257, or 0 for a two-byte one.
+// issue 122, 2026-12-06): 1250, 1251, 1252, 1253, 1254 or 1257, or 0 for a two-byte one or
+// for text no code page reads surely (K1CodePage.h, kSureTenths; 2026-12-08).
 // No dialog.tlk, or one that cannot be read, is Windows-1252, as before that day.
 int GameCodePage()
 {
@@ -883,8 +884,8 @@ int GameCodePage()
         if (found)
             sprintf_s(line, "[KMRP] the game's text is in Windows-%d", found);
         else
-            sprintf_s(line, "[KMRP] the game's text is in a two-byte code page, which KMRP has no fonts for: "
-                            "the game shows its own");
+            sprintf_s(line, "[KMRP] the game's text is in a code page KMRP has no fonts for (a two-byte one, "
+                            "or none it reads surely): the game shows its own");
         KmrpRuntimeLog(line);
         return found;
     }();

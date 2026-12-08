@@ -9,6 +9,7 @@ import argparse
 import struct
 import build_windows_engine as engine
 import build_native_kpatch
+import kmrp_514081
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -66,30 +67,21 @@ def resolution_fields():
     return sorted(fields)
 
 
-def build():
+def parts():
+    """The engine recipe as KMRP's module carries it, for build 514077: the runs (feature, VA,
+    original bytes, new bytes), the block, its relocation fields, the resolution fields, the
+    block's instructions, and the game addresses those instructions use (VA, why)."""
     _, recipe, relocations, _ = engine.build()
     # The native validator owns this function; its operands must stay vanilla
     # until KPM installs the declared detour. It supersedes both fixed checks.
     omit = {0x5F0C65, 0x5F0C6F}
-    runs = [r for r in recipe.runs() if r[1] not in omit]
-    for feature, va, old, new in runs:
+    runs = []
+    for feature, va, old, new in recipe.runs():
+        if va in omit:
+            continue
         for hook in build_native_kpatch.all_hooks():
             if va < hook['address'] + len(hook['original_bytes']) and hook['address'] < va + len(old):
                 raise ValueError(f'Engine overlaps native hook at {va:08X}')
-    data = bytearray(b'KMRPKPM2' + struct.pack('<IIII', 2, engine.BLOCK_VA, engine.BLOCK_SIZE, 11))
-    data += b''.join(struct.pack('<I', 0x20) for p in range(11))
-    block_at = len(data)
-    block = bytearray(recipe.block)
-    # The .kmn page's first word (VA 0x876000) enables Derslok's map-note table. It is
-    # cleared here and set by a block edit of the map-notes feature (4), exactly as
-    # kmrp-kpm.dat carried it: map notes are an option of the patch.
-    if struct.unpack_from('<I', block, 0x9000)[0] != 1:
-        raise ValueError('Unexpected map-note flag in the engine block')
-    struct.pack_into('<I', block, 0x9000, 0)
-    data += block
-    data += struct.pack('<I', len(runs))
-    regions = [(engine.BLOCK_VA, engine.BLOCK_SIZE, block_at)]
-    for feature, va, old, new in runs:
         if va == 0x6DE08E:
             new = bytes.fromhex('E9 3E 00 00 00 90')
         elif va == 0x6DE0D1:
@@ -98,6 +90,36 @@ def build():
             new = POPUP_STEP
         elif va == 0x6C2704:
             new = STORE_COUNT
+        runs.append((feature, va, bytes(old), bytes(new)))
+    block = bytearray(recipe.block)
+    # The .kmn page's first word (VA 0x876000) enables Derslok's map-note table. It is
+    # cleared here and set by a block edit of the map-notes feature (4), exactly as
+    # kmrp-kpm.dat carried it: map notes are an option of the patch.
+    if struct.unpack_from('<I', block, 0x9000)[0] != 1:
+        raise ValueError('Unexpected map-note flag in the engine block')
+    struct.pack_into('<I', block, 0x9000, 0)
+    instructions = engine.block_instructions(recipe)
+    references = []
+    for pc in sorted(instructions):
+        ins = instructions[pc]
+        raw = bytes(block[pc - engine.BLOCK_VA:pc - engine.BLOCK_VA + ins.size])
+        for _, kind, value in kmrp_514081.code_operands(raw, pc):
+            if not kmrp_514081.BLOCK[0] <= value < kmrp_514081.BLOCK[1]:
+                references.append((value, f'engine block {"branch" if kind == "rel" else "operand"} at {pc:08X}'))
+    return {'runs': runs, 'block': bytes(block), 'relocations': list(relocations),
+            'fields': resolution_fields(), 'instructions': instructions, 'block_references': references}
+
+
+def serialize(p):
+    """The module's engine data (kNativeEngine) and resolution field descriptors."""
+    runs, relocations = p['runs'], p['relocations']
+    data = bytearray(b'KMRPKPM2' + struct.pack('<IIII', 2, engine.BLOCK_VA, engine.BLOCK_SIZE, 11))
+    data += b''.join(struct.pack('<I', 0x20) for _ in range(11))
+    block_at = len(data)
+    data += p['block']
+    data += struct.pack('<I', len(runs))
+    regions = [(engine.BLOCK_VA, engine.BLOCK_SIZE, block_at)]
+    for feature, va, old, new in runs:
         data += struct.pack('<III', feature, va, len(old)) + old
         regions.append((va, len(new), len(data)))
         data += new
@@ -109,7 +131,7 @@ def build():
         data += struct.pack('<II', {'IN': 1, 'OUT': 2, 'ABS': 3}[kind], va)
     data += engine.checksum(data)
     descriptors = []
-    for va, size, kind, base in resolution_fields():
+    for va, size, kind, base in p['fields']:
         owners = [(at + va - begin) for begin, length, at in regions
                   if begin <= va and va + size <= begin + length]
         if len(owners) != 1:
@@ -120,11 +142,24 @@ def build():
     return bytes(data), descriptors
 
 
+def build(target=None):
+    """The engine data for build 514077, or with target='514081' for the European build,
+    translated through src/engine/514081-map.json (tools/kmrp_514081.py)."""
+    p = parts()
+    if target == '514081':
+        p = kmrp_514081.translate_engine(p)
+    elif target is not None:
+        raise ValueError(f'unknown target build {target}')
+    return serialize(p)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=Path, default=ROOT / 'build/native-runtime/NativeEngine.generated.h')
+    parser.add_argument('--target', choices=['514081'],
+                        help='the European build 514081 instead of 514077 (tools/kmrp_514081.py)')
     args = parser.parse_args()
-    data, fields = build()
+    data, fields = build(args.target)
     lines = ['// Generated by tools/build_native_engine.py. Do not edit.',
              '#pragma once', 'static const unsigned char kNativeEngine[] = {']
     lines += [','.join(f'0x{b:02X}' for b in data[i:i+24]) + ',' for i in range(0, len(data), 24)]
@@ -137,7 +172,8 @@ def main():
     args.out.write_text(source)
     if args.out.read_text() != source:
         raise ValueError('Native engine header read-back failed')
-    print(f'{len(data)} embedded engine bytes, {len(fields)} guarded runtime fields')
+    print(f'{len(data)} embedded engine bytes, {len(fields)} guarded runtime fields'
+          + (f' (build {args.target})' if args.target else ''))
 
 
 if __name__ == '__main__':

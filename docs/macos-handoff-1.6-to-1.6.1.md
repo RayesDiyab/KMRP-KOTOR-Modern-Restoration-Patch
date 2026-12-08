@@ -91,7 +91,12 @@ Mac's own code needs the change.
 | 177 | The gold tooltip panel fits the screen (issue 119) | c8043c4 | Shared |
 | 178 | The App Store tool moves addresses passed as hook parameters (issue 108) | 88b0a4c | Ported (Mac tool): build and test |
 | 179 | The debug menus' panel fits the screen (`debug.gui`, live layout table remade) | 39e9bf0 | Shared |
-| 180 | The shapes behind the four action slots centred on them (`lbl_mimidbot.tga`, issue 128) | not committed yet | Shared |
+| 180 | The shapes behind the four action slots centred on them (`lbl_mimidbot.tga`, issue 128) | 41b4e25 | Shared |
+| 181 | The female talk table, `dialogf.tlk`, kept at the player's sex (issue 129) | 3bb8691 | Check: does the Mac game open `dialogf.tlk`; then Port |
+| 182 | The Abilities step's "Points Remaining" from the talk table's line 210 in a translation (issue 129) | not committed yet | Port |
+| 183 | The code page reader's floor: no code page under nine tenths of the letters, the game's own fonts (issue 129's audit) | not committed yet | Shared |
+| 184 | dialogF.tlk Support, an Advanced Settings option, on by default, for item 181's hooks (issue 129) | not committed yet | Port, with item 181 |
+| 185 | KMRP on the Windows European build 514081 (Allard's Russian 1.72, KGMP, the Polish translation): an address map and a second build of both modules (issue 129) | not committed yet | Windows only |
 
 **Not fixed on Windows**, so nothing for the Mac yet (2026-12-07): issue 120 (mouse and pad;
 the README now points at Steam Input's layout, no code change), and the gameplay reports
@@ -788,7 +793,7 @@ the player's sex. On Windows KMRP's module now keeps the talk table's gender byt
 at the player's sex instead of letting each fetch set it, as the European build 514081 does:
 four per-fetch writes NOPed and four detours (`src/controller-native/K1TalkTableGender.cpp`,
 every site and both builds' addresses in [`translated-executables.md`](translated-executables.md)).
-The installer refuses the two translated Windows executables by hash.
+Since item 185 the Windows installer also installs on that build itself, with these hooks left out.
 
 **What the Mac needs:** first, whether the Mac game opens a `dialogf.tlk` at all (the Windows
 build's talk table opens the name with "F" added; look for the same in the Mac executable's
@@ -799,6 +804,67 @@ again after the male fallback, and the GUI string cache emptied on a change. Non
 Windows addresses apply. **How to check:** the Polish `dialog.tlk` and `dialogf.tlk` in the
 game folder and a female character: Trask's first line (StrRef 10314) reads "Spadłaś", a male
 character's "Spadłeś".
+
+## 182. The Abilities step's "Points Remaining" in a translation's words (Windows 2026-12-08, issue 129)
+
+The points label of the Abilities step (character creation and level-up, `abchrgen.gui`) is a
+string of the executable, "Points Remaining", so it stays English in every translation;
+Allard's Russian executable translated those 16 bytes. On Windows one detour after the label's
+CExoString is built (`0x006F83AF`, `src/controller-native/K1TranslatedLabels.cpp`) reads the
+talk table's line 210, the same phrase ("Remaining Points" in English), and assigns it to the
+label when it is not empty and not the English line.
+
+**What the Mac needs:** the same at the Mac's own address: find where the Abilities panel's
+constructor takes the "Points Remaining" string, and after it give the label line 210 of the
+talk table through the Mac's GUI string fetch, under the same two conditions. **How to check:**
+Allard's or the Polish `dialog.tlk` in the game folder, then a new character's Abilities step:
+"Осталось очков" or "Pozostałe punkty"; with the English table, "Points Remaining" as before.
+
+## 183. No code page when none reads the text surely (Windows 2026-12-08, issue 129's audit)
+
+`K1CodePage.h` (shared as it is, item 155) and its reference `tools/kmrp_codepage.py` take a
+code page other than Windows-1252 only when its score is at least nine tenths of the letters
+(`kSureTenths`, `SURE_TENTHS`); below that the result is 0, as for a two-byte code page, and
+the game shows its own fonts. An Arabic fan translation's table of pre-shaped glyphs scored 73
+in a hundred and was read as Cyrillic; every translation measured scores more than 99.
+
+**What the Mac needs:** nothing beyond taking the header again, as it is included unchanged.
+The Mac's font choice must treat 0 as "the game's own fonts", which item 155 already asks.
+`testing/regression/Test-CodePage.py` has the case.
+
+## 184. dialogF.tlk Support, an option on by default (Windows 2026-12-08, issue 129)
+
+The maintainer asked for item 181 to be an option, on by default, in the installer's Advanced
+Settings. On Windows it is the patch option `female-talk-table` ("dialogF.tlk support" in
+`KMRP.kpatch`'s manifest): the eight talk table hooks carry `option = "female-talk-table"` in
+`kotor1-native-runtime.hooks.toml`, so they are `kmrp.hooks.female-talk-table.toml`, installed
+only with the option on. The tile "dialogF.tlk Support" (author KMRP) is the third row's first,
+Debug Logs moved to the second (`KmrpPatcher.cs`, the AppImage's `MainWindow.cs`); Restore
+Defaults turns it on; the setting is `femaleTalkTable` in `settings.json`, written only when
+off, and the option `female-talk-table=1` in `configs\kmrp.ini`.
+
+**What the Mac needs:** once item 181 is ported, the same toggle in the Mac installer's
+Advanced Settings (`macos/installer-app/main.m`, beside Debug Logs), on by default and in
+Restore Defaults, deciding whether those hooks are applied. If the Mac game turns out to have
+no `dialogf.tlk` (item 181's first check), neither the hooks nor the toggle. **How to check:**
+item 181's check with the toggle on; with it off, a female character's Trask line is the male
+one.
+
+On Windows the toggle changes nothing on the European build 514081 (item 185), which keeps the
+gender itself and gets none of these hooks; the Mac has no such executable.
+
+## 185. KMRP on the European build 514081 (Windows 2026-12-08, issue 129)
+
+Windows only, listed so the numbering stays whole. The Windows installer now installs on the
+`swkotor.exe` that Allard's Russian translation, KGMP and the Polish translation put in place of
+the game's: every 514077 address is translated through `src/engine/514081-map.json` and both
+modules are compiled a second time ([`build-514081.md`](build-514081.md)).
+
+**What the Mac needs:** nothing. The Mac game is its own executable, and none of these
+translations replace it. Shared C files are unchanged: the C helpers in `macos/tools` hold no game
+address, and the Windows build links them into both modules as they are. One thing to keep: a
+Windows address written into a shared header or a `macos/tools` file used by the Windows module
+must be in the map, or the Windows build stops (`tools/kmrp_514081.py`).
 
 ## Windows-only changes from 1.6.0 to 1.6.1 (nothing for the Mac)
 
@@ -818,6 +884,7 @@ character's "Spadłeś".
 | The applier waits for a thread returning into a run (F-02); cache sweep out of `DllMain` (F-01, partly); every replaced crash filter called once (F-13) | bb285a9 | the Windows module's Steam start, loader lock and exception filter |
 | PDBs and maps in `dist\symbols\<version>\` (F-06); `tools/find_vcvars.cmd`; the CI `windows-tests` job and `run_regression.py --group ci` (F-07, F-17); requirements installed in CI | bb285a9, 741f372 | Windows build and CI; the Mac builds with `macos/build.sh` |
 | The controller module's README and its hash history (F-09) | bb285a9 | documents |
+| The Windows installer's command line for unattended installs: `detect`, `install`, `verify`, `uninstall`, presets, a JSON config file, JSON output and exit codes (`CommandLine.cs`, `HeadlessOperations.cs`, [`headless-installer.md`](headless-installer.md)); Install's refusals gathered into `CheckInstall` and tagged by kind | not committed yet | the Windows installer. The Mac installer is a script of its own with no unattended mode; a Mac modpack interface would follow the same exit codes and JSON fields if one is ever wanted |
 | Docs and comments: KMRP ships no menu layout (Live Adaptive Layout makes them) | 7a0c0b7 | documents, and comments in `tools/` with no change in behaviour |
 | The GUI audit's baseline: the workbench description's scrollbar is not applicable | 1bf7a0f | test data |
 | README, features and press kit for the 1.6 release | 8ffe0e5, 2497b9d | documents |

@@ -118,37 +118,74 @@ namespace Kmrp
     /// Editable and GOG are also known with the 4 GB flag set, as KMRP's install leaves
     /// them: IMAGE_FILE_LARGE_ADDRESS_AWARE in the header's Characteristics, the one
     /// change PeCompatibility makes. Those two hashes were computed from the unmodified
-    /// files by setting the flag.</summary>
+    /// files by setting the flag.
+    ///
+    /// Two translations install the European build 514081 in place of the game's own
+    /// (issue 129, docs/translated-executables.md): another compile of the same game, of
+    /// 2004-03-05, with the same file length and the header's Characteristics at FILE 0x926.
+    ///
+    ///   European  F96AC62B..., which the Polish translation and the KotOR Global Mod Pack
+    ///             (KGMP 1.1) install, byte for byte (measured 2026-12-08)
+    ///   Russian   7B961A14..., Allard's Russian translation 1.72: the same file with 16
+    ///             bytes of one label translated
+    ///
+    /// KMRP installs on both with its own copy of KOTOR Patch Manager's runtime and the two
+    /// modules built for that build (Is514081; tools/kmrp_514081.py). KOTOR Patch Manager's
+    /// app does not know either file, so no .kpatch, no state file of KPM's and no other
+    /// patch goes in (KpmEditionOperations). Each is known with the 4 GB flag set too, the
+    /// hash computed from the unmodified file by setting the flag.</summary>
     internal sealed class GameExecutable
     {
         internal const int WatermarkOffset = 0x000AC0;
         internal static readonly byte[] Watermark = Encoding.ASCII.GetBytes("Hellspawn Reborn");
 
-        internal static readonly GameExecutable Editable = new GameExecutable("Editable",
-            GoldPatch.SourceHash, PeCompatibility.LargeAddressAwareSourceHash, GoldPatch.SourceLength);
-        internal static readonly GameExecutable Gog = new GameExecutable("GOG",
+        internal static readonly GameExecutable Editable = new GameExecutable("Editable", null,
+            GoldPatch.SourceHash, PeCompatibility.LargeAddressAwareSourceHash, GoldPatch.SourceLength, false);
+        internal static readonly GameExecutable Gog = new GameExecutable("GOG", null,
             "9C10E0450A6EECA417E036E3CDE7474FED1F0A92AAB018446D156944DEA91435",
-            "01B808251B3EE85F86F4C893FD4EE1A0448F94D9316FE9B09BD8B222C2B4132F", GoldPatch.SourceLength);
-        internal static readonly GameExecutable Steam = new GameExecutable("Steam",
-            GoldPatch.SteamHash, null, GoldPatch.SteamLength);
-        private static readonly GameExecutable[] All = { Editable, Gog, Steam };
+            "01B808251B3EE85F86F4C893FD4EE1A0448F94D9316FE9B09BD8B222C2B4132F", GoldPatch.SourceLength, false);
+        internal static readonly GameExecutable Steam = new GameExecutable("Steam", null,
+            GoldPatch.SteamHash, null, GoldPatch.SteamLength, false);
+        internal static readonly GameExecutable European = new GameExecutable("European",
+            "European executable (the Polish translation's and KGMP's)",
+            "F96AC62BEE256DAC66B3F7DA3ED62DA4005B4710868E33FD0DB51164015D8137",
+            "BEAB02769EBD83FAAE4BC8105D545FE736163808D937FAB7B45774080CF11ED3", GoldPatch.SourceLength, true);
+        internal static readonly GameExecutable Russian = new GameExecutable("Russian",
+            "Russian translation's executable (Allard's 1.72)",
+            "7B961A140667336D22B06686CBDCBE2DDDF8A0EA13C20A27B63BDC57A75D7628",
+            "ECF6FA433068E361674A26091C7AE1CD686AC6FEB15BCE2892C20E015AD13E76", GoldPatch.SourceLength, true);
+        private static readonly GameExecutable[] All = { Editable, Gog, Steam, European, Russian };
 
         internal readonly string Name;
         internal readonly string Hash;
         internal readonly string LargeAddressAwareHash;   // null: Steam never takes the flag
         internal readonly long Length;
+        // The European build 514081: KMRP's modules and hooks for it, and KMRP's patches alone.
+        internal readonly bool Is514081;
+        // What the installer's second step calls a 514081 file; null for the others.
+        internal readonly string Description;
 
-        private GameExecutable(string name, string hash, string largeAddressAwareHash, long length)
+        private GameExecutable(string name, string description, string hash, string largeAddressAwareHash, long length,
+                               bool is514081)
         {
             Name = name;
+            Description = description;
             Hash = hash;
             LargeAddressAwareHash = largeAddressAwareHash;
             Length = length;
+            Is514081 = is514081;
         }
 
         internal bool IsSteam
         {
             get { return this == Steam; }
+        }
+
+        /// <summary>The installer's second step's name for it: "the GOG version", "the
+        /// European executable (...)".</summary>
+        internal string VersionName
+        {
+            get { return this == Editable ? "editable 1.03 swkotor.exe" : Is514081 ? Description : Name + " version"; }
         }
 
         /// <summary>KOTOR Patch Manager's Distribution for kpm_install_state.json: GOG 0
@@ -183,126 +220,6 @@ namespace Kmrp
                 if (hash == exe.Hash || (exe.LargeAddressAwareHash != null && hash == exe.LargeAddressAwareHash))
                     return exe;
             return null;
-        }
-    }
-
-    /// <summary>The swkotor.exe two translations install in place of the game's own: the
-    /// European build 514081 their table was made for, which KMRP cannot patch (issue 129).
-    /// Both are recognised by SHA-256 alone, never accepted: a refusal names the
-    /// translation, keeps the file in KMRP\backups, and asks for the stock executable,
-    /// on which KMRP gives the translation its female talk table itself
-    /// (src/controller-native/K1TalkTableGender.cpp).
-    ///
-    ///   Polish    the Polish translation's, F96AC62B..., language 5 tables
-    ///   Russian   Allard's Russian translation's, 7B961A14...
-    ///
-    /// Both are 4,042,752 bytes, the length of the Editable and GOG files, with the header's
-    /// Characteristics at FILE 0x926 as theirs. Each is also known with the 4 GB flag set,
-    /// the hash computed from the unmodified file by setting the flag, as GameExecutable's.
-    /// docs/translated-executables.md has the differences from build 514077.</summary>
-    internal sealed class TranslatedExecutable
-    {
-        internal static readonly TranslatedExecutable Polish = new TranslatedExecutable("Polish",
-            "the Polish translation",
-            "F96AC62BEE256DAC66B3F7DA3ED62DA4005B4710868E33FD0DB51164015D8137",
-            "BEAB02769EBD83FAAE4BC8105D545FE736163808D937FAB7B45774080CF11ED3");
-        internal static readonly TranslatedExecutable Russian = new TranslatedExecutable("Russian",
-            "Allard's Russian translation",
-            "7B961A140667336D22B06686CBDCBE2DDDF8A0EA13C20A27B63BDC57A75D7628",
-            "ECF6FA433068E361674A26091C7AE1CD686AC6FEB15BCE2892C20E015AD13E76");
-        private static readonly TranslatedExecutable[] All = { Polish, Russian };
-
-        internal readonly string Name;
-        internal readonly string Description;
-        internal readonly string Hash;
-        internal readonly string LargeAddressAwareHash;
-
-        private TranslatedExecutable(string name, string description, string hash, string largeAddressAwareHash)
-        {
-            Name = name;
-            Description = description;
-            Hash = hash;
-            LargeAddressAwareHash = largeAddressAwareHash;
-        }
-
-        /// <summary>Which translation's executable this file is; null for any other file, a
-        /// missing one or one that cannot be read.</summary>
-        internal static TranslatedExecutable Identify(string path)
-        {
-            try
-            {
-                if (String.IsNullOrWhiteSpace(path) || !File.Exists(path) ||
-                    new FileInfo(path).Length != GoldPatch.SourceLength)
-                    return null;
-                return ForHash(GoldPatch.HashFile(path));
-            }
-            catch
-            {
-                return null;
-            }
-        }
-
-        internal static TranslatedExecutable ForHash(string hash)
-        {
-            foreach (TranslatedExecutable exe in All)
-                if (hash == exe.Hash || hash == exe.LargeAddressAwareHash)
-                    return exe;
-            return null;
-        }
-
-        /// <summary>Where a refusal keeps this file, relative to the game folder.</summary>
-        internal string BackupName
-        {
-            get { return @"KMRP\backups\swkotor-" + Name.ToLowerInvariant() + "-514081.exe"; }
-        }
-
-        /// <summary>The installer's second step, in one line.</summary>
-        internal string Subtitle
-        {
-            get
-            {
-                return "This swkotor.exe is " + Description + "'s own. Restore the game's original " +
-                    "swkotor.exe (Steam: Verify integrity; GOG: Repair), then install.";
-            }
-        }
-
-        /// <summary>The refusal, whole.</summary>
-        internal string Refusal(bool kept)
-        {
-            return "This swkotor.exe is " + Description + "'s own executable, the European build 514081, " +
-                "which KMRP cannot patch. On the game's original executable KMRP shows the translation's " +
-                "female lines (its dialogf.tlk) itself. Restore the original swkotor.exe " +
-                "(Steam: Properties, Installed Files, Verify integrity of game files; GOG Galaxy: Manage " +
-                "installation, Verify / Repair), keep the translation's other files, and install again. " +
-                (kept ? "A copy of this swkotor.exe is in " + BackupName + ". "
-                      : "This swkotor.exe could not be copied to " + BackupName + ". ") +
-                "Nothing else was changed.";
-        }
-
-        /// <summary>A copy of the file at BackupName, unless one with the same hash is there
-        /// already; true when the copy is there afterwards. Never writes over a different
-        /// file: a second translated executable gets the same name only if it is the same.</summary>
-        internal bool KeepCopy(string executablePath)
-        {
-            try
-            {
-                string backup = GamePath.Combine(KmrpFolder.GameFolder(executablePath), BackupName);
-                string hash = GoldPatch.HashFile(executablePath);
-                if (File.Exists(backup))
-                    return GoldPatch.HashFile(backup) == hash;
-                Directory.CreateDirectory(Path.GetDirectoryName(backup));
-                string partial = backup + ".partial";
-                File.Copy(executablePath, partial, true);
-                if (GoldPatch.HashFile(partial) != hash)
-                {
-                    File.Delete(partial);
-                    return false;
-                }
-                File.Move(partial, backup);
-                return true;
-            }
-            catch (IOException) { return false; }
-            catch (UnauthorizedAccessException) { return false; }
         }
     }
 
@@ -1660,11 +1577,11 @@ namespace Kmrp
                 // An installer that was killed: the manifest says what it left.
                 catch (System.Threading.AbandonedMutexException) { held = true; }
                 if (!held)
-                    throw new InvalidOperationException("Another KMRP installer is working on this game " +
-                        "folder. Wait for it to finish, then try again. No changes were made.");
+                    throw Failure.Tag(new InvalidOperationException("Another KMRP installer is working on this game " +
+                        "folder. Wait for it to finish, then try again. No changes were made."), FailureKind.Conflict);
                 if (InstallPlatform.GameRunning(executable))
-                    throw new InvalidOperationException("KOTOR is running from this folder. Close it, then " +
-                        "try again. No changes were made.");
+                    throw Failure.Tag(new InvalidOperationException("KOTOR is running from this folder. Close it, then " +
+                        "try again. No changes were made."), FailureKind.Conflict);
                 RequireWriteAccess(folder);
                 return new InstallGuard(mutex);
             }
@@ -1704,6 +1621,62 @@ namespace Kmrp
                 return;
             mutex.ReleaseMutex();
             mutex.Dispose();
+        }
+
+        /// <summary>Whether another installer holds this game folder, or the game runs from
+        /// it: InstallGuard.Take's refusals, asked without taking the folder and without
+        /// writing anything (the command line's dry run). Null when neither.</summary>
+        internal static string Busy(string executablePath)
+        {
+            if (!File.Exists(executablePath))
+                return null;
+            string executable = Path.GetFullPath(executablePath);
+            using (System.Threading.Mutex mutex = new System.Threading.Mutex(false, "Local\\KMRP-install-" +
+                HashName(Path.GetDirectoryName(executable).ToUpperInvariant())))
+            {
+                bool held = false;
+                try { held = mutex.WaitOne(0); }
+                catch (System.Threading.AbandonedMutexException) { held = true; }
+                if (!held)
+                    return "Another KMRP installer is working on this game folder.";
+                mutex.ReleaseMutex();
+            }
+            return InstallPlatform.GameRunning(executable) ? "KOTOR is running from this folder." : null;
+        }
+    }
+
+    /// <summary>What kind of refusal or failure an exception reports, for the command line's
+    /// exit codes (CommandLine.cs). The install, restore and settings code throws the same
+    /// exceptions with the same messages for the window and the command line; a refusal is
+    /// tagged where it is thrown, in the exception's Data, so neither its type nor its
+    /// message changes. An untagged exception is an error.</summary>
+    internal enum FailureKind
+    {
+        Error,
+        Unsupported,            // not an executable KMRP supports
+        Conflict,               // another installer, the game running, a newer build, a damaged record, KPM on 514081
+        MissingPrerequisite,    // swkotor.exe, swkotor.ini or binkw32.dll missing
+        RollbackIncomplete,     // an install failed and not all of it could be undone
+    }
+
+    internal static class Failure
+    {
+        private const string Key = "KMRP.FailureKind";
+
+        internal static T Tag<T>(T error, FailureKind kind) where T : Exception
+        {
+            error.Data[Key] = kind;
+            return error;
+        }
+
+        /// <summary>The kind of the first tagged exception, outermost first, through the
+        /// inner exceptions (an install's failure wraps what stopped it).</summary>
+        internal static FailureKind KindOf(Exception error)
+        {
+            for (Exception e = error; e != null; e = e.InnerException)
+                if (e.Data.Contains(Key))
+                    return (FailureKind)e.Data[Key];
+            return FailureKind.Error;
         }
     }
 
@@ -2360,6 +2333,10 @@ namespace Kmrp
         // The bundled HD item icons, an option since 2026-10-08 (always installed
         // until then): a player asked on Deadly Stream why they were mandatory.
         private const bool HdIconsDefault = true;
+        // dialogF.tlk support, the patch's female-talk-table option (issue 129): on by
+        // default at the maintainer's request (2026-12-08). Without a dialogf.tlk the game
+        // reads dialog.tlk either way, so it changes nothing in an English game.
+        private const bool FemaleTalkTableDefault = true;
         // ShaeMyName's Marked Empty Containers, a fourth patch since 2026-10-19 (issue
         // 43): on by default, at the maintainer's choice.
         private const bool MarkedEmptyContainersDefault = true;
@@ -2401,6 +2378,7 @@ namespace Kmrp
         private static bool driverCompatibility = DriverCompatibilityDefault;
         private static bool markerFixes = MarkerFixesDefault;
         private static bool hdIcons = HdIconsDefault;
+        private static bool femaleTalkTable = FemaleTalkTableDefault;
         private static bool markedEmptyContainers = MarkedEmptyContainersDefault;
         private static bool highFpsFix;
         private static bool highFpsFixChosen;   // the settings file holds the player's own choice
@@ -2459,6 +2437,23 @@ namespace Kmrp
                 if (hdIcons == value)
                     return;
                 hdIcons = value;
+                Save();
+            }
+        }
+
+        /// <summary>Keep the talk table at the player's sex, so a translation's dialogf.tlk
+        /// shows a female player her lines (the patch's female-talk-table option, issue 129).
+        /// On the European executable the game does this itself, and the option is not
+        /// needed there.</summary>
+        internal static bool FemaleTalkTable
+        {
+            get { Load(); return femaleTalkTable; }
+            set
+            {
+                Load();
+                if (femaleTalkTable == value)
+                    return;
+                femaleTalkTable = value;
                 Save();
             }
         }
@@ -2564,6 +2559,44 @@ namespace Kmrp
             }
         }
 
+        // The command line's choices (CommandLine.cs) hold for its run alone and are never
+        // saved, so a modpack's unattended install leaves the player's own Advanced Settings
+        // as they were. The window never sets this.
+        private static bool transient;
+
+        /// <summary>From here on, changes are this run's only, never saved: the command
+        /// line's "saved" preset, which starts from the player's settings.</summary>
+        internal static void ForThisRunOnly()
+        {
+            Load();
+            transient = true;
+        }
+
+        /// <summary>The shipped defaults, for this run only, whatever the settings file says:
+        /// the command line's "recommended" preset. High FPS Fix follows the display, as it
+        /// does where the player has not chosen.</summary>
+        internal static void UseDefaultsForThisRun()
+        {
+            loaded = true;
+            transient = true;
+            driverCompatibility = DriverCompatibilityDefault;
+            markerFixes = MarkerFixesDefault;
+            hdIcons = HdIconsDefault;
+            femaleTalkTable = FemaleTalkTableDefault;
+            markedEmptyContainers = MarkedEmptyContainersDefault;
+            highFpsFix = false;
+            highFpsFixChosen = false;
+            controllerSupport = ControllerSupportDefault;
+            debugLogs = DebugLogsDefault;
+        }
+
+        /// <summary>Whether High FPS Fix is the player's choice, rather than following the
+        /// display (HighFpsFixAuto).</summary>
+        internal static bool HighFpsFixChosen
+        {
+            get { Load(); return highFpsFixChosen; }
+        }
+
         private static void Load()
         {
             if (loaded)
@@ -2592,6 +2625,12 @@ namespace Kmrp
                     RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
                 if (icons.Success)
                     hdIcons = String.Equals(icons.Groups[1].Value, "true",
+                        StringComparison.OrdinalIgnoreCase);
+                Match female = Regex.Match(json,
+                    "\\\"femaleTalkTable\\\"\\s*:\\s*(true|false)",
+                    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+                if (female.Success)
+                    femaleTalkTable = String.Equals(female.Groups[1].Value, "true",
                         StringComparison.OrdinalIgnoreCase);
                 Match empty = Regex.Match(json,
                     "\\\"markedEmptyContainers\\\"\\s*:\\s*(true|false)",
@@ -2631,6 +2670,8 @@ namespace Kmrp
 
         private static void Save()
         {
+            if (transient)
+                return;
             try
             {
                 string path = SettingsPath;
@@ -2645,6 +2686,7 @@ namespace Kmrp
                     "  \"controllerSupport\": " +
                     (controllerSupport ? "true" : "false") +
                     (hdIcons ? "" : ",\r\n  \"hdIcons\": false") +
+                    (femaleTalkTable ? "" : ",\r\n  \"femaleTalkTable\": false") +
                     (markedEmptyContainers ? "" : ",\r\n  \"markedEmptyContainers\": false") +
                     (highFpsFixChosen ? ",\r\n  \"highFpsFix\": " + (highFpsFix ? "true" : "false") : "") +
                     (debugLogs ? ",\r\n  \"debugLogs\": true" : "") +

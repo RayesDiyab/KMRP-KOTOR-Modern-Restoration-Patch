@@ -76,6 +76,11 @@ SCRIPT = {1251: 'CYRILLIC', 1253: 'GREEK'}     # their words are their own lette
 # 2 a capital of them, 3 any other small letter, 4 any other capital.
 NONE, SMALL, CAPITAL, OTHER_SMALL, OTHER_CAPITAL = range(5)
 MIN_LETTERS = 50
+# A code page other than Windows-1252 is taken only when its score is at least nine tenths of
+# the letters (2026-12-08, issue 129's audit). Every translation read scores more than 99 in
+# a hundred; a table of pictures standing for letters, as an Arabic translation's pre-shaped
+# glyphs, scored 73 and was read as Cyrillic. Below the floor the game shows its own fonts.
+SURE_TENTHS = 9
 
 
 def character(page: int, byte: int) -> str | None:
@@ -154,7 +159,8 @@ def scores(text: bytes) -> tuple[dict[int, int], int]:
 
 def detect(tlk: bytes) -> int:
     """The code page of a dialog.tlk: 1250, 1251, 1252, 1253, 1254 or 1257; 0 for a
-    language KMRP has no font for (two-byte code pages)."""
+    language KMRP has no font for (two-byte code pages), or for text no code page reads
+    surely (SURE_TENTHS)."""
     if len(tlk) < 20 or tlk[:8] != b'TLK V3.0':
         return 1252
     language = int.from_bytes(tlk[8:12], 'little')
@@ -169,6 +175,8 @@ def detect(tlk: bytes) -> int:
     best = max(ORDER, key=lambda page: (found[page], -ORDER.index(page)))
     if letters < MIN_LETTERS or found[best] <= 0:
         return 1252
+    if best != 1252 and found[best] * 10 < letters * SURE_TENTHS:
+        return 0
     return best
 
 

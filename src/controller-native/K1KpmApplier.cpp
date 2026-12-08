@@ -66,7 +66,13 @@
 namespace {
 
 constexpr std::uint32_t kVanillaSections = 4;
+#if defined(KMRP_BUILD_514081)
+// The European build 514081 (Allard's Russian 1.72, KGMP, the Polish translation): its
+// image ends 0x428 bytes short of the block, which still starts at the next page.
+constexpr std::uint32_t kVanillaSizeOfImage = 0x46CBD8;
+#else
 constexpr std::uint32_t kVanillaSizeOfImage = 0x46D000;   // ends at the block
+#endif
 constexpr std::uint32_t kBlockVa = 0x0086D000;
 constexpr std::uint32_t kBlockSize = 0xB000;
 constexpr std::uint32_t kKindIn = 1, kKindOut = 2, kKindAbs = 3;
@@ -609,8 +615,13 @@ void Apply(std::uint32_t features, const std::vector<std::uint8_t>* embedded = n
         (features & kMapNotes) ? " + Map Notes" : "",
         chosen, runs.size(), bytes, static_cast<void*>(block),
         static_cast<long>(delta), relocCount);
+#if defined(KMRP_BUILD_514081)
+    const char* const build = "European build 514081";
+#else
+    const char* const build = g_steam ? "Steam" : "CD 1.03";
+#endif
     Info("  %s executable; %.0f ms after the game started, %s its window; %zu other "
-        "thread(s) paused while writing.", g_steam ? "Steam" : "CD 1.03", startedMs,
+        "thread(s) paused while writing.", build, startedMs,
         hadWindow ? "after" : "before", paused);
 }
 

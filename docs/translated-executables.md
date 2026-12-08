@@ -8,8 +8,15 @@ Two translations, the Polish one and Allard's Russian one, ship a second talk ta
 To use it they also replace `swkotor.exe` with a European build of the game. KMRP and
 KOTOR Patch Manager cannot patch that build. Since 1.6.1 KMRP gives the supported
 executables the European build's talk table rule itself, so a translation's tables work
-on the original `swkotor.exe`. The installer recognises the two translated executables,
-refuses them with a message that names the translation, and keeps a copy.
+on the original `swkotor.exe`. KMRP also installs on the European build itself, through a
+second build of its modules translated by an address map
+([build-514081.md](build-514081.md)), so a player who keeps the translation's or KGMP's
+`swkotor.exe` installs KMRP directly.
+
+The Polish translation's executable is not its own: the KotOR Global Mod Pack (KGMP 1.1,
+fanssciw, 2021), which carries Allard's Russian talk tables, installs the same file byte for
+byte (measured 2026-12-08 on a scratch GOG game). It is the European build 514081 as a no-CD
+release left it, so the installer calls it the European executable and names both.
 
 ## The builds
 
@@ -18,10 +25,10 @@ refuses them with a message that names the translation, and keeps a copy.
 | 514077, CD 1.03 (editable) | `build-inputs/swkotornopatch.exe` | `761F9466F456A83909036BAEBB5C43167D722387BE66E54617BA20A8C49E9886` | 4,042,752 | supported |
 | 514077, GOG | GOG's `swkotor.exe` | `9C10E0450A6EECA417E036E3CDE7474FED1F0A92AAB018446D156944DEA91435` | 4,042,752 | supported |
 | 514077, Steam | Steam's `swkotor.exe` | `34E6D971C034222A417995D8E1E8FDD9F8781795C9C289BD86C499A439F34C88` | 4,395,008 | supported |
-| 514081, Polish translation | its `swkotor.exe` | `F96AC62BEE256DAC66B3F7DA3ED62DA4005B4710868E33FD0DB51164015D8137` | 4,042,752 | recognised, refused |
-| the same, 4 GB flag set | | `BEAB02769EBD83FAAE4BC8105D545FE736163808D937FAB7B45774080CF11ED3` | 4,042,752 | recognised, refused |
-| 514081, Allard's Russian translation | its `swkotor.exe` | `7B961A140667336D22B06686CBDCBE2DDDF8A0EA13C20A27B63BDC57A75D7628` | 4,042,752 | recognised, refused |
-| the same, 4 GB flag set | | `ECF6FA433068E361674A26091C7AE1CD686AC6FEB15BCE2892C20E015AD13E76` | 4,042,752 | recognised, refused |
+| 514081, the European executable: the Polish translation's and KGMP 1.1's | their `swkotor.exe` | `F96AC62BEE256DAC66B3F7DA3ED62DA4005B4710868E33FD0DB51164015D8137` | 4,042,752 | supported, build 514081 |
+| the same, 4 GB flag set | | `BEAB02769EBD83FAAE4BC8105D545FE736163808D937FAB7B45774080CF11ED3` | 4,042,752 | supported, build 514081 |
+| 514081, Allard's Russian translation | its `swkotor.exe` | `7B961A140667336D22B06686CBDCBE2DDDF8A0EA13C20A27B63BDC57A75D7628` | 4,042,752 | supported, build 514081 |
+| the same, 4 GB flag set | | `ECF6FA433068E361674A26091C7AE1CD686AC6FEB15BCE2892C20E015AD13E76` | 4,042,752 | supported, build 514081 |
 
 The two 4 GB hashes were computed, not observed: the file with
 `IMAGE_FILE_LARGE_ADDRESS_AWARE` (0x0020) set in the header's Characteristics, at FILE
@@ -124,32 +131,62 @@ change writes `talk table: female lines (...)` to `KMRP\logs\kmrp-kpm.log`.
 The fallback restore also keeps a mod's new lines readable with a female player: a line
 added to `dialog.tlk` alone is past the end of `dialogf.tlk` and falls back to male.
 
+The eight hooks are the patch option `female-talk-table`, "dialogF.tlk Support" in the
+installer's Advanced Settings, on by default (the maintainer, 2026-12-08). Each carries
+`option = "female-talk-table"` in `kotor1-native-runtime.hooks.toml`, so the package puts them
+in `kmrp.hooks.female-talk-table.toml` with `when = "female-talk-table"`, and the installer
+writes them into `patch_config.toml` only with the option on. Off, the game is the original
+executable again: male lines for every player. KOTOR Patch Manager 0.7.1, which has no patch
+options, installs every hook, so the option is on there.
+
 ### Not changed, on purpose
 
 - **TLKTABLEGENDER.** 514081 writes the gender into the save and reads it before the
   player's creature loads. KMRP neither writes nor reads it: the player's stats load in the
   same save load and set the gender before any dialogue. Saves stay the same as 514077's.
-- **The translated executables.** They are recognised so the refusal can be precise,
-  never accepted: AGENTS.md, rule "do not weaken executable validation merely to accept
-  more inputs". Their hashes appear in `src/patcher/InstallCore.cs`
-  (TranslatedExecutable) and this document only, never in KOTOR Patch Manager's tables.
-- **Allard's "Points Remaining" label** stays the game's English one on the original
-  executable. A translation can carry it in its own talk table; issue 129's follow-up
-  decides.
+- **KOTOR Patch Manager's tables.** The translated executables are supported by KMRP's own
+  build for them ([build-514081.md](build-514081.md)), not by adding their hashes where KOTOR
+  Patch Manager looks: AGENTS.md, rule "do not weaken executable validation merely to accept
+  more inputs". Their hashes appear in `src/patcher/InstallCore.cs` (`GameExecutable.European`
+  and `.Russian`), the address map and the tool that makes it, and the documents only.
+- **The talk table hooks on build 514081.** Not installed there: it keeps the gender
+  itself, which is what the hooks give 514077. The "dialogF.tlk Support" tile changes nothing
+  on 514081.
+
+### The Abilities step's "Points Remaining"
+
+Allard's executable differs from the Polish one in 16 bytes: the string at `0x00759CD4`,
+"Points Remaining", which Allard translated to "Осталось очков". It is the points label of
+the Abilities step of character creation and level-up (`abchrgen.gui`; the panel's
+constructor `0x006F6FA0`), pushed once, at `0x006F83A1`, into a CExoString at `[esp+0x1C]`.
+The talk table has the same phrase, StrRef 210: "Remaining Points" in English, "Pozostałe
+punkty" in Polish, "Осталось очков" in Allard's Russian.
+
+`src/controller-native/K1TranslatedLabels.cpp`, one detour at `0x006F83AF` (replayed bytes
+`8D 44 24 1C 50`, parameter `esp+28`, the label's CExoString; the site is not a branch
+target), reads line 210 with the game's own `0x005EDEB0` and, when it is not empty and not
+the English one, assigns it to the label (`0x005E5C50`). With the English table the label
+keeps the executable's words. With debug logs on, it writes `ability points label:` to
+`KMRP\logs\kmrp-kpm.log`.
 
 ## The installer
 
-`TranslatedExecutable` (`src/patcher/InstallCore.cs`) knows the four hashes above. For a
-file with one of them:
+`GameExecutable.European` and `GameExecutable.Russian` (`src/patcher/InstallCore.cs`) know
+the four hashes above. For a file with one of them:
 
-- the second step reads "This swkotor.exe is the Polish translation's own. Restore the
-  game's original swkotor.exe (Steam: Verify integrity; GOG: Repair), then install." (both
-  the Windows and the Linux installer);
-- an install, from the window or from `--in-place`, copies the file to
-  `KMRP\backups\swkotor-polish-514081.exe` (or `-russian-`), unless the same file is there
-  already, then refuses with the full message: the build, that KMRP shows the
-  translation's female lines on the original executable, how to restore it on Steam and
-  GOG, and where the copy is. Nothing else in the game folder changes.
+- the second step reads "The European executable (the Polish translation's and KGMP's)
+  detected." (or "The Russian translation's executable (Allard's 1.72) detected."; both the
+  Windows and the Linux installer);
+- an install, from the window or from `--in-place`, installs KMRP's build for 514081, as
+  [build-514081.md](build-514081.md) describes: its own modules and hooks, without the
+  talk table hooks, and none of the patches made by others for 514077.
+- after the game version line, the install log names a `dialogf.tlk` that does not belong
+  with `dialog.tlk`: another language number, or more lines than it
+  (`KpmEditionOperations.TalkTableMismatch`, `src/patcher/KpmEdition.cs`). That is what a
+  verify leaves when the translation was not copied in again: its female table beside the
+  English `dialog.tlk`, so a female player would read the translation's lines and a male
+  one English. A `dialog.tlk` longer than `dialogf.tlk` is fine (a mod's added lines fall
+  back to male).
 
 ## Verified, and what is not
 
@@ -161,11 +198,10 @@ file with one of them:
   - loading a female save after a male one, and back;
   - a `dialogf.tlk` cut short before StrRef 32777: the male line shown, the byte still 1;
   - the GUI string cache emptied on each change; Polish letters drawn (Windows-1250).
-- **Installer refusal**: built from these sources and run with `--in-place` on copies of
-  the Polish file and of Allard's with the 4 GB flag: the message, the copy's hash equal to
-  the file's, `swkotor.exe` and `swkotor.ini` unchanged, a second run keeping the one copy.
-- **Not seen in play**: Allard's Russian tables (their fonts are issues 122 and 123), and
-  Steam's executable. Steam's is the same program behind SteamStub, so the same VAs and
+- **KMRP on build 514081**, installed, played and uninstalled on scratch games with
+  Allard's tables and with KGMP's: [build-514081.md](build-514081.md), *Verified*.
+- **Not seen in play**: the female lines with Allard's Russian tables on 514077 (their fonts
+  are issues 122 and 123), and Steam's executable. Steam's is the same program behind SteamStub, so the same VAs and
   bytes; KPM applies the hooks in memory there too.
 
 ## Verifying by hand
@@ -176,7 +212,8 @@ python testing/regression/Test-TalkTableGender.py
 
 checks the eight hooks against the header, the source and the parameter table, their
 original bytes in `build-inputs/swkotornopatch.exe` and GOG's file when present, and that
-the four translated hashes are listed here and nowhere but `InstallCore.cs`. With
+the four translated hashes are listed here, are the address map's, and appear in no source
+file but `InstallCore.cs`, the map and the tool that makes it. With
 `KMRP_TRANSLATED_EXES` set to copies of the two translated files (`;` between them), it
 also recomputes each file's pair of hashes.
 

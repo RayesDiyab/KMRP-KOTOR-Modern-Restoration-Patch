@@ -41,7 +41,8 @@ AUDIT_REPORT = ROOT / "build" / "test-results" / "gui-audit.md"
 # the file from each other, one failed putting it back, and it was left in its work folder
 # (2026-11-01, on going from 4 workers to 12). shared_settings() holds this list to the sources.
 ONE_AT_A_TIME = {"Test-AssetPack", "Test-AssetPrepare", "Test-GuiAudit", "Test-DpiCompatibility",
-                 "Test-LargeAddressAware", "Test-UpdateCheck", "Test-NvidiaPresentMethod", "Test-MovieResolution"}
+                 "Test-LargeAddressAware", "Test-UpdateCheck", "Test-NvidiaPresentMethod", "Test-MovieResolution",
+                 "Test-HeadlessInstaller"}
 
 
 def py(name, *args):
@@ -106,6 +107,8 @@ TESTS = {
     "Test-HrtfOpenAL": ("quick", py("Test-HrtfOpenAL"), [ROOT / "build/deps/kmrp-openal.dll"], ""),
     "Test-HudPress": ("quick", py("Test-HudPress"), [], ""),
     "Test-InstallerPatch": ("settings", ps("Test-InstallerPatch"), [], ""),
+    # The command line (docs/headless-installer.md) on throwaway games; sets HKCU high-DPI keys for them.
+    "Test-HeadlessInstaller": ("full", ps("Test-HeadlessInstaller"), [], ""),
     "Test-KmrpLayoutPatch": ("mac", None, [], "needs the Mac executable"),
     "Test-KpatchSource": ("quick", py("Test-KpatchSource"), [], ""),
     "Test-LargeAddressAware": ("full", ps("Test-LargeAddressAware"), [], ""),
@@ -155,6 +158,8 @@ TESTS = {
     "Test-RoomModel": ("quick", py("Test-RoomModel"), [], ""),
     "Test-SoundOptionsState": ("quick", py("Test-SoundOptionsState"), [], ""),
     "Test-TalkTableGender": ("quick", py("Test-TalkTableGender"), [], ""),
+    "Test-Build514081": ("quick", py("Test-Build514081"), [], ""),
+    "Test-TranslatedExecutable": ("quick", py("Test-TranslatedExecutable"), [CSC], ""),
     "Test-SwoopPrompt": ("quick", py("Test-SwoopPrompt"), [], ""),
     "Test-TextFitPolicy": ("quick", py("Test-TextFitPolicy"), [], ""),
     "Test-DisplayModePolicy": ("quick", py("Test-DisplayModePolicy"), [], ""),
@@ -177,13 +182,13 @@ TESTS = {
 # tools/find_vcvars.cmd finds: no build output, no game file. Each was run in a copy of the
 # repository with no build/ or dist/ (2026-12-05, audit F-07). `--group ci` runs these.
 SOURCE_ONLY = {
-    "Test-ActionSlotEvent", "Test-ApplierThreads", "Test-AssetPack", "Test-BadgeShape", "Test-ButtonRemap",
+    "Test-ActionSlotEvent", "Test-ApplierThreads", "Test-AssetPack", "Test-BadgeShape", "Test-Build514081", "Test-ButtonRemap",
     "Test-ClassModelTrace", "Test-CrashRecord", "Test-DisplayModePolicy", "Test-DoorwayBlend",
     "Test-DriverCompatImports",
     "Test-EngineAddresses", "Test-FontInfo", "Test-GuiModelPreload", "Test-HandPrototypes", "Test-HrtfPolicy", "Test-HudOptions",
     "Test-JobQueue", "Test-NativeTextLayout", "Test-OffscreenFrame", "Test-PadCarry", "Test-PictureKey", "Test-ResourceFolder", "Test-ReverbMap",
     "Test-ReverbRow", "Test-RoomModel", "Test-RumbleMixer", "Test-RuntimeRelayout", "Test-SoundOptionsState",
-    "Test-TalkTableGender", "Test-TextFitPolicy", "Test-TextLayoutRows", "Test-TextRows",
+    "Test-TalkTableGender", "Test-TextFitPolicy", "Test-TranslatedExecutable", "Test-TextLayoutRows", "Test-TextRows",
     "Test-WavImage", "Test-WindowsKeyboardNavigation",
 }
 
