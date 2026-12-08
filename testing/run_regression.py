@@ -161,6 +161,7 @@ TESTS = {
     "Test-TalkTableGender": ("quick", py("Test-TalkTableGender"), [], ""),
     "Test-Build514081": ("quick", py("Test-Build514081"), [], ""),
     "Test-TranslatedExecutable": ("quick", py("Test-TranslatedExecutable"), [CSC], ""),
+    "Test-StoreEdition": ("quick", py("Test-StoreEdition"), [CSC], ""),
     "Test-SwoopPrompt": ("quick", py("Test-SwoopPrompt"), [], ""),
     "Test-TextFitPolicy": ("quick", py("Test-TextFitPolicy"), [], ""),
     "Test-DisplayModePolicy": ("quick", py("Test-DisplayModePolicy"), [], ""),
@@ -188,7 +189,7 @@ SOURCE_ONLY = {
     "Test-DriverCompatImports",
     "Test-EngineAddresses", "Test-FontInfo", "Test-GuiModelPreload", "Test-HandPrototypes", "Test-HrtfPolicy", "Test-HudOptions",
     "Test-JobQueue", "Test-NativeTextLayout", "Test-OffscreenFrame", "Test-PadCarry", "Test-PictureKey", "Test-ResourceFolder", "Test-ReverbMap",
-    "Test-ReverbRow", "Test-RoomModel", "Test-RumbleMixer", "Test-RuntimeRelayout", "Test-SoundOptionsState",
+    "Test-ReverbRow", "Test-RoomModel", "Test-RumbleMixer", "Test-RuntimeRelayout", "Test-SoundOptionsState", "Test-StoreEdition",
     "Test-TalkTableGender", "Test-TextFitPolicy", "Test-TranslatedExecutable", "Test-TextLayoutRows", "Test-TextRows",
     "Test-WavImage", "Test-WindowsKeyboardNavigation",
 }

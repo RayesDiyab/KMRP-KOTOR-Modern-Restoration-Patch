@@ -132,6 +132,43 @@ update check in any case.
 
 ### Added
 
+- **The Microsoft Store (Xbox) edition is recognised and named (2026-12-08).** The Store's
+  KOTOR, installed by the Xbox app (package `Xbox360BackwardCompatibil.PrimaryStarWarsKotOR4C41`,
+  Title ID `058A0844`), is not the PC game: it is the original Xbox game in Microsoft's Xbox 360
+  emulator, with no `swkotor.exe`, its code translated into a DLL and its data in a signed
+  package, so none of KMRP's patches can apply to it. Until now the installers said only "No
+  swkotor.exe here". `StoreEdition` (`src/patcher/InstallCore.cs`, shared by both installers)
+  reads the package's own description, `MicrosoftGame.config` or `appxmanifest.xml`, in the
+  folder chosen, a folder up to four above it, or its `Content` folder, and reads nothing else
+  there:
+  - **Windows window.** Step 2 says it is the Store edition and that KMRP needs the Steam or GOG
+    game, and step 4 that KMRP cannot patch it. When no PC game is found at start, a Store
+    install in `XboxGames` on a fixed drive is shown in step 1, so the player sees why. Browse
+    now accepts a file it cannot open (`ValidateNames` off): the dialog refused the Store
+    edition's `Emu.exe`, which the Xbox app's protection keeps from being read whatever its ACL
+    says, before step 2 could name it (found by the maintainer, 2026-12-08).
+  - **Step 2 in two lines, "unsupported" in red and bold** (the maintainer, on seeing the
+    first build: the one-line message ran under the step's badge and was cut). Both windows'
+    step rows take a two-line subtitle, the title moving up to keep the three lines centred,
+    and a word drawn bold in the error colour (`UnsupportedText`, shared). An unsupported
+    `swkotor.exe` gets the same treatment, since its one line (125 characters) ran under the
+    badge too. A subtitle now stops before a control laid over the row's right (Browse, a
+    step's state) with an ellipsis, rather than running underneath it. On Windows the
+    emphasised line is drawn with GDI: GDI+ draws a long grid-fitted ClearType run wider
+    than it measures it, which closed or opened the space around the word. Checked by
+    rendering the rows at 100% and 75%; the Linux window's is not yet seen.
+  - **The footer's "Open Log" no longer cut to "Open L".** The link had a fixed 240 px,
+    too narrow once the version became `v1.6.1-beta.1`; it is now as wide as its text.
+  - **Command line.** `--game-dir` or `--exe` in it exits 3, `unsupported-executable`, with the
+    same reason, where it exited 5, "swkotor.exe was not found"
+    ([`docs/headless-installer.md`](docs/headless-installer.md) section 7).
+  - **Linux AppImage.** Step 2 and `inspect`, `install` and `restore` say the same, for a
+    Windows drive mounted on Linux.
+  - Tested by `testing/regression/Test-StoreEdition.py` (`quick` group and CI): descriptions in
+    the real one's shape, each of the three marks alone, another Store game, an oversized file
+    and an empty folder not taken for it, and the command line's exit codes. Also checked
+    read-only against a real Store install (version 2611.823.503.0). Not yet seen in either
+    window.
 - **The female talk table, `dialogf.tlk`, on the original executables (issue 129).** The Polish
   translation and Allard's Russian one have a second talk table for the lines that change with
   the player's sex, and replaced `swkotor.exe` with the European build 514081 to read it, which

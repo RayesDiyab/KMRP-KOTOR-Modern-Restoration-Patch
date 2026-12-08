@@ -1827,11 +1827,24 @@ namespace Kmrp
             Height = HeaderHeight;
         }
 
+        /// <summary>A word of the subtitle drawn bold in EmphasisInk, or null
+        /// (UnsupportedText.Emphasis, 2026-12-08).</summary>
+        internal string Emphasis;
+        internal Color EmphasisInk = UiTheme.Error;
+
         internal void SetSubtitle(string value)
         {
-            if (Subtitle == value)
+            SetSubtitle(value, null);
+        }
+
+        /// <summary>The line under the title. A '\n' makes it two lines, the most the
+        /// header holds, and moves the title up to keep the three centred.</summary>
+        internal void SetSubtitle(string value, string emphasis)
+        {
+            if (Subtitle == value && Emphasis == emphasis)
                 return;
             Subtitle = value;
+            Emphasis = emphasis;
             Invalidate();
         }
 
@@ -1869,14 +1882,93 @@ namespace Kmrp
             if (!UiTheme.DrawIconArt(g, Icon, circle, ink))
                 UiTheme.DrawGlyph(g, Icon, circle, ink);
 
+            // One subtitle line: the title 30 px above the header's centre line, the line 4 px
+            // below it. Two: the title 42 px above, the lines 32 and 56 px below the title,
+            // which leaves the same margin of ink above the title and below the second line.
+            string[] lines = (Subtitle ?? String.Empty).Split('\n');
+            bool twoLines = lines.Length > 1;
+            int titleTop = headerHeight / 2 - (int)Math.Round((twoLines ? 42 : 30) * scale);
+            int subtitleTop = twoLines ? titleTop + (int)Math.Round(32 * scale)
+                : headerHeight / 2 + (int)Math.Round(4 * scale);
+            int lineStep = (int)Math.Round(24 * scale);
+
             using (SolidBrush text = new SolidBrush(dimmed ? UiTheme.TextFaint : UiTheme.Text))
             using (Font f = UiTheme.DisplayFont(22F * scale, FontStyle.Bold))
-                g.DrawString(Title, f, text, contentLeft,
-                    headerHeight / 2 - (int)Math.Round(30 * scale));
-            using (SolidBrush text = new SolidBrush(dimmed ? UiTheme.TextFaint : UiTheme.TextMuted))
+                g.DrawString(Title, f, text, contentLeft, titleTop);
+            int width = SubtitleRight(contentLeft, horizontalInset, scale) - contentLeft;
+            Color subtitleInk = dimmed ? UiTheme.TextFaint : UiTheme.TextMuted;
+            using (SolidBrush text = new SolidBrush(subtitleInk))
             using (Font f = new Font("Segoe UI", Math.Max(6F, 16.5F * scale)))
-                g.DrawString(Subtitle, f, text, contentLeft,
-                    headerHeight / 2 + (int)Math.Round(4 * scale));
+                for (int i = 0; i < lines.Length && i < 2; i++)
+                {
+                    if (String.IsNullOrEmpty(Emphasis))
+                        DrawSubtitleLine(g, lines[i], f, text, contentLeft, subtitleTop + i * lineStep, width);
+                    else
+                        DrawEmphasisLine(g, lines[i], f, subtitleInk, contentLeft, subtitleTop + i * lineStep, width);
+                }
+        }
+
+        /// <summary>Where the subtitle must stop: before the first control on the row to its
+        /// right (step 1's Browse, a step's state), which is drawn over it. A longer line
+        /// ends in an ellipsis rather than running underneath.</summary>
+        private int SubtitleRight(int contentLeft, int horizontalInset, float scale)
+        {
+            int right = Width - horizontalInset;
+            int gap = Math.Max(1, (int)Math.Round(12 * scale));
+            foreach (Control child in Controls)
+                if (child.Visible && child.Left > contentLeft)
+                    right = Math.Min(right, child.Left - gap);
+            return right;
+        }
+
+        private void DrawSubtitleLine(Graphics g, string line, Font font, Brush ink, int x, int y, int width)
+        {
+            if (width <= 0 || String.IsNullOrEmpty(line))
+                return;
+            int height = (int)Math.Ceiling(font.GetHeight(g));
+            using (StringFormat format = new StringFormat(StringFormatFlags.NoWrap))
+            {
+                format.Trimming = StringTrimming.EllipsisCharacter;
+                g.DrawString(line, font, ink, new RectangleF(x, y, width, height), format);
+            }
+        }
+
+        /// <summary>A line of a subtitle with an emphasised word, in GDI (TextRenderer, as
+        /// StateLabel draws): the word bold in EmphasisInk, the text around it in ink. GDI+
+        /// was tried first and could not be made to join the three runs: grid-fitted
+        /// ClearType draws a long run wider than MeasureString or MeasureCharacterRanges
+        /// reports, which closed the space before the word at 100% and opened gaps at 75%.
+        /// GDI's advances are whole pixels and add up. Both lines of such a subtitle are drawn
+        /// this way, so they match.</summary>
+        private void DrawEmphasisLine(Graphics g, string line, Font font, Color ink, int x, int y, int width)
+        {
+            if (width <= 0 || String.IsNullOrEmpty(line))
+                return;
+            const TextFormatFlags flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix |
+                TextFormatFlags.SingleLine | TextFormatFlags.Left | TextFormatFlags.Top;
+            // DrawString starts a line a sixth of an em in from x; start where it would.
+            int left = x + (int)Math.Round(font.SizeInPoints * g.DpiX / 72F / 6F);
+            int right = x + width, height = (int)Math.Ceiling(font.GetHeight(g));
+            int at = line.IndexOf(Emphasis, StringComparison.Ordinal);
+            if (at < 0)
+            {
+                TextRenderer.DrawText(g, line, font, new Rectangle(left, y, Math.Max(1, right - left), height), ink,
+                    flags | TextFormatFlags.EndEllipsis);
+                return;
+            }
+            using (Font bold = new Font(font, FontStyle.Bold))
+            {
+                string[] runs = { line.Substring(0, at), Emphasis, line.Substring(at + Emphasis.Length) };
+                for (int i = 0; i < runs.Length && left < right; i++)
+                {
+                    if (runs[i].Length == 0)
+                        continue;
+                    Font runFont = i == 1 ? bold : font;
+                    TextRenderer.DrawText(g, runs[i], runFont, new Rectangle(left, y, right - left, height),
+                        i == 1 ? (dimmed ? UiTheme.TextFaint : EmphasisInk) : ink, flags | TextFormatFlags.EndEllipsis);
+                    left += TextRenderer.MeasureText(g, runs[i], runFont, new Size(Int32.MaxValue, height), flags).Width;
+                }
+            }
         }
     }
 
@@ -3716,7 +3808,10 @@ namespace Kmrp
             logLink.LinkBehavior = LinkBehavior.HoverUnderline;
             logLink.BackColor = UiTheme.Window;
             logLink.TextAlign = ContentAlignment.MiddleLeft;
-            logLink.SetBounds(card.Left + 8, card.Bottom + 14, 240, 34);
+            // As wide as its text: a fixed 240 px cut "Open Log" to "Open L" once the version
+            // grew a suffix (v1.6.1-beta.1, 2026-12-08).
+            int logWidth = Math.Max(240, TextRenderer.MeasureText(logLink.Text, logLink.Font).Width + 16);
+            logLink.SetBounds(card.Left + 8, card.Bottom + 14, logWidth, 34);
             logLink.Anchor = AnchorStyles.Top;
             logLink.LinkClicked += OpenLogClicked;
             Controls.Add(logLink);
@@ -4752,7 +4847,9 @@ namespace Kmrp
         /// folder, as always; otherwise Steam's KOTOR, then GOG's, found as GameFolders
         /// finds them (2026-09-30, at the maintainer's request: "can we auto detect steam
         /// version if its there? cus macos can do that"). When none has one, the path
-        /// beside the patcher, which step 2 reports as missing.</summary>
+        /// beside the patcher, which step 2 reports as missing; or, when only the Microsoft
+        /// Store edition is installed, a path in it, which step 2 says KMRP cannot patch
+        /// (StoreEdition, 2026-12-08).</summary>
         private static string FindDefaultExecutable()
         {
             string besidePatcher = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "swkotor.exe");
@@ -4767,6 +4864,8 @@ namespace Kmrp
                 if (File.Exists(found))
                     return found;
             }
+            foreach (string store in StoreEdition.Installed())
+                return Path.Combine(store, "swkotor.exe");
             return besidePatcher;
         }
 
@@ -4778,6 +4877,11 @@ namespace Kmrp
                 dialog.Filter = "KOTOR executable (swkotor.exe)|swkotor.exe|Executable files (*.exe)|*.exe|All files (*.*)|*.*";
                 if (File.Exists(pathBox.Text))
                     dialog.InitialDirectory = Path.GetDirectoryName(Path.GetFullPath(pathBox.Text));
+                // The dialog would test that the file can be opened, and the Microsoft Store
+                // edition's Emu.exe cannot be (the Xbox app's protection, not its ACL), so picking
+                // it was refused before step 2 could say what it is (2026-12-08). Step 2 reads
+                // the file itself and reports one it cannot read.
+                dialog.ValidateNames = false;
                 if (dialog.ShowDialog(owner) == DialogResult.OK)
                     pathBox.Text = dialog.FileName;
             }
@@ -4816,11 +4920,12 @@ namespace Kmrp
             // it is.
             SetState(verifyState, String.Empty, state == ExecutableState.Error ? UiTheme.Error : UiTheme.Warning);
             verifyState.Badge = StateLabel.StatusBadge.Missing;
-            if (state == ExecutableState.Missing)
+            if (StoreEdition.Recognize(target) != null)
+                stepVerify.SetSubtitle(UnsupportedText.StoreEdition, UnsupportedText.Emphasis);
+            else if (state == ExecutableState.Missing)
                 stepVerify.SetSubtitle("No swkotor.exe here. Choose your KOTOR folder in step 1.");
             else if (state == ExecutableState.Unsupported)
-                stepVerify.SetSubtitle("This swkotor.exe is not one KMRP supports: Steam's, GOG's, the editable " +
-                    "1.03 one, or the Polish, KGMP or Russian translation's.");
+                stepVerify.SetSubtitle(UnsupportedText.Executable, UnsupportedText.Emphasis);
             else
                 stepVerify.SetSubtitle("This swkotor.exe could not be read.");
         }
@@ -4979,7 +5084,10 @@ namespace Kmrp
             else
             {
                 SetState(applyState, "Not patched", UiTheme.TextMuted);
-                lastDetail = PatchOperations.Describe(target);
+                // Not Describe's "Unable to inspect file" with Windows's access-denied text, for
+                // the Store edition's protected Emu.exe: step 2 says what it is.
+                lastDetail = StoreEdition.Recognize(target) != null ? StoreEdition.ApplyDetail
+                    : PatchOperations.Describe(target);
             }
             stepApply.SetSubtitle(lastDetail);
 

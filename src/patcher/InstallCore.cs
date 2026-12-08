@@ -46,6 +46,146 @@ namespace Kmrp
         Error
     }
 
+    /// <summary>The Microsoft Store (Xbox app) edition of KOTOR, recognized so the installers can
+    /// say why they cannot patch it (2026-12-08). It is not the PC game: it is the original Xbox
+    /// game run by Microsoft's Xbox 360 emulator, with no swkotor.exe, the code translated into
+    /// a DLL and the data in a signed package. KMRP's patches are written against the PC
+    /// executable and cannot apply to it.
+    ///
+    /// It is told by the package's own description, MicrosoftGame.config (or appxmanifest.xml),
+    /// in the folder chosen or a folder above it, or in a Content folder below: its package name
+    /// Xbox360BackwardCompatibil.PrimaryStarWarsKotOR4C41, Title ID 058A0844 or Store ID
+    /// BS8LFD7729CL. Nothing is installed, changed or started there.</summary>
+    /// <summary>What step 2 says, in both windows, for a game KMRP cannot patch: two lines, with
+    /// the word Emphasis drawn bold in the error colour (the maintainer, 2026-12-08). Until then
+    /// each was one line, and the longer ran under the step's state badge.</summary>
+    internal static class UnsupportedText
+    {
+        internal const string Emphasis = "unsupported";
+        internal const string Executable = "This swkotor.exe is unsupported.\n" +
+            "KMRP needs Steam's, GOG's, the editable 1.03, or a Polish, KGMP or Russian one.";
+        internal const string StoreEdition = "The Microsoft Store (Xbox) edition of KOTOR is unsupported.\n" +
+            "It is the Xbox game in an emulator. KMRP needs the Steam or GOG game.";
+    }
+
+    internal static class StoreEdition
+    {
+        internal const string PackageName = "Xbox360BackwardCompatibil.PrimaryStarWarsKotOR4C41";
+        internal const string TitleId = "058A0844";
+        internal const string StoreId = "BS8LFD7729CL";
+
+        /// <summary>What step 2 and the command line say when the chosen folder is this
+        /// edition.</summary>
+        internal const string Message = "This is the Microsoft Store (Xbox) edition of KOTOR: the original " +
+            "Xbox game in Microsoft's emulator, with no swkotor.exe. KMRP needs the PC game, from Steam or GOG.";
+
+        /// <summary>What step 4 says for it, in place of the chosen file's state.</summary>
+        internal const string ApplyDetail = "KMRP cannot patch the Microsoft Store edition.";
+
+        // The folders above the chosen one that are looked in: a path inside the package is at
+        // most Content\Game\..., Content\EmuMenu\... or Content\strings\... deep.
+        private const int Ancestors = 4;
+        // The package description is a few kilobytes; anything far larger is not one.
+        private const long MaxDescriptionLength = 256 * 1024;
+        private static readonly string[] DescriptionNames = { "MicrosoftGame.config", "appxmanifest.xml" };
+
+        /// <summary>The Store edition's Content folder that path (a file or a folder) is in or
+        /// names, or null when it is not in one.</summary>
+        internal static string Recognize(string path)
+        {
+            if (String.IsNullOrWhiteSpace(path))
+                return null;
+            try
+            {
+                string full = Path.GetFullPath(path.Trim());
+                string folder = Directory.Exists(full) ? full : Path.GetDirectoryName(full);
+                for (int depth = 0; folder != null && depth <= Ancestors; depth++)
+                {
+                    if (Describes(folder))
+                        return folder;
+                    string content = Path.Combine(folder, "Content");
+                    if (depth == 0 && Describes(content))
+                        return content;
+                    folder = Path.GetDirectoryName(folder);
+                }
+            }
+            catch (Exception ex)
+            {
+                if (ex is OutOfMemoryException)
+                    throw;
+            }
+            return null;
+        }
+
+        /// <summary>True when folder holds this edition's package description.</summary>
+        internal static bool Describes(string folder)
+        {
+            if (!Directory.Exists(folder))
+                return false;
+            foreach (string name in DescriptionNames)
+            {
+                string file = Path.Combine(folder, name);
+                try
+                {
+                    FileInfo info = new FileInfo(file);
+                    if (!info.Exists || info.Length > MaxDescriptionLength)
+                        continue;
+                    if (Names(File.ReadAllText(file)))
+                        return true;
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+            return false;
+        }
+
+        /// <summary>True when a package description's text names this edition.</summary>
+        internal static bool Names(string description)
+        {
+            if (String.IsNullOrEmpty(description))
+                return false;
+            return description.IndexOf(PackageName, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                Regex.IsMatch(description, "<TitleId>\\s*" + TitleId + "\\s*</TitleId>", RegexOptions.IgnoreCase) ||
+                Regex.IsMatch(description, "<StoreId>\\s*" + StoreId + "\\s*</StoreId>", RegexOptions.IgnoreCase);
+        }
+
+        /// <summary>The Store edition's Content folders in the Xbox app's default place,
+        /// XboxGames at the top of each fixed drive, one level down. Used only when no PC game
+        /// was found, so step 2 can say why.</summary>
+        internal static List<string> Installed()
+        {
+            List<string> found = new List<string>();
+            DriveInfo[] drives;
+            try { drives = DriveInfo.GetDrives(); }
+            catch (Exception ex)
+            {
+                if (ex is OutOfMemoryException)
+                    throw;
+                return found;
+            }
+            foreach (DriveInfo drive in drives)
+            {
+                try
+                {
+                    if (drive.DriveType != DriveType.Fixed || !drive.IsReady)
+                        continue;
+                    string root = Path.Combine(drive.RootDirectory.FullName, "XboxGames");
+                    if (!Directory.Exists(root))
+                        continue;
+                    foreach (string game in Directory.GetDirectories(root))
+                    {
+                        string content = Path.Combine(game, "Content");
+                        if (Describes(content))
+                            found.Add(content);
+                    }
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+            return found;
+        }
+    }
+
     internal static class PeCompatibility
     {
         // IMAGE_FILE_HEADER.Characteristics in the supported PE32 executable.

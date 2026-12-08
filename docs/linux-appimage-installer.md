@@ -248,7 +248,7 @@ for WinForms, the registry, P/Invoke, NvAPI and process control
 | Group | Classes | Platform |
 | --- | --- | --- |
 | Install and restore core | `KpmEditionOperations` (`Install`, `Restore`, `Inspect`, `CanRestore`, `PatchConfigSection`), `PatchOperations`, `IniOperations`, `KmrpFolder`, `FileGuard`, `OverrideOperations`, `OverrideRecord`, `InstallClock`, `BuildStamp` | portable: files, TOML, JSON, INI |
-| Game facts | `GameExecutable`, `PeCompatibility`, `GoldPatch`, `ResolutionChoice`, `ResolutionCatalog`, `ResolutionPatch`, `ResolutionSelection`, `GuiBlend` | portable (PE reading and tables) |
+| Game facts | `GameExecutable`, `StoreEdition` (the Microsoft Store edition, named and refused, 2026-12-08), `PeCompatibility`, `GoldPatch`, `ResolutionChoice`, `ResolutionCatalog`, `ResolutionPatch`, `ResolutionSelection`, `GuiBlend` | portable (PE reading and tables) |
 | Art made at install | `GameArtGenerator`, `AbilityIconGenerator` | portable; `ControllerPromptGenerator` draws with GDI+ |
 | Art prebuilt by the module | `ArtPreparation` (loads `kmrp.dll` with `LoadLibraryEx` and runs `KmrpRuntimeAssetsPrepare` for every display size) | **Windows only**: an x86 Windows DLL. Linux runs the same export under Proton through `kmrp-prepare.exe` (`ProtonArt.cs`, 2026-11-03) |
 | Driver checks | `DriverCompatOperations` (asks Windows for the functions K1DC's module imports) | **Windows only**; under Proton the `.kpatch` is always the route (since 2026-10-31) |

@@ -561,12 +561,21 @@ namespace Kmrp
     internal sealed class StepView : Control
     {
         internal string Title = "", Subtitle = "", IconName = "folder";
+        /// <summary>A word of the subtitle drawn bold in the error colour, or null (StepRow.Emphasis).</summary>
+        internal string Emphasis;
+        /// <summary>Where the subtitle stops, before the state or button laid over the row's
+        /// right (StepRow.SubtitleRight); 0 for the row's own right inset.</summary>
+        internal double TextRight;
         internal bool Dimmed, Separator = true;
 
-        internal void Set(string title, string subtitle)
+        internal void Set(string title, string subtitle, string emphasis = null)
         {
             if (title != null) Title = title;
-            if (subtitle != null) Subtitle = subtitle;
+            if (subtitle != null)
+            {
+                Subtitle = subtitle;
+                Emphasis = emphasis;
+            }
             InvalidateVisual();
         }
 
@@ -580,12 +589,29 @@ namespace Kmrp
             double side = Math.Round(64 * 0.563);
             Ui.Icon(dc, this, IconName, new Rect(circle.X + Math.Floor((64 - side) / 2), circle.Y + Math.Floor((64 - side) / 2), side, side),
                 Dimmed ? Ui.TextFaint : Ui.GlyphInk, false);
-            dc.DrawText(Ui.Text_(Title, Ui.Display, FontWeight.Bold, 22, Dimmed ? Ui.TextFaint : Ui.Text), new Point(120, 48 - 30));
-            FormattedText sub = Ui.Text_(Subtitle, Ui.Body, FontWeight.Normal, 16.5, Dimmed ? Ui.TextFaint : Ui.TextMuted);
-            sub.MaxTextWidth = Math.Max(1, w - 120 - 24);
-            sub.MaxLineCount = 1;
-            sub.Trimming = TextTrimming.CharacterEllipsis;
-            dc.DrawText(sub, new Point(120, 48 + 4));
+            // StepRow's two layouts: one line 4 px under the centre line, the title 30 px above
+            // it; two lines 32 and 56 px under the title, which moves to 42 px above.
+            string[] lines = (Subtitle ?? "").Split('\n');
+            bool twoLines = lines.Length > 1;
+            double titleTop = 48 - (twoLines ? 42 : 30);
+            double subtitleTop = twoLines ? titleTop + 32 : 48 + 4;
+            dc.DrawText(Ui.Text_(Title, Ui.Display, FontWeight.Bold, 22, Dimmed ? Ui.TextFaint : Ui.Text), new Point(120, titleTop));
+            double right = TextRight > 0 ? TextRight : w - 24;
+            for (int i = 0; i < lines.Length && i < 2; i++)
+            {
+                FormattedText sub = Ui.Text_(lines[i], Ui.Body, FontWeight.Normal, 16.5, Dimmed ? Ui.TextFaint : Ui.TextMuted);
+                sub.MaxTextWidth = Math.Max(1, right - 120);
+                sub.MaxLineCount = 1;
+                sub.Trimming = TextTrimming.CharacterEllipsis;
+                int at = String.IsNullOrEmpty(Emphasis) ? -1 : lines[i].IndexOf(Emphasis, StringComparison.Ordinal);
+                if (at >= 0)
+                {
+                    sub.SetFontWeight(FontWeight.Bold, at, Emphasis.Length);
+                    if (!Dimmed)
+                        sub.SetForegroundBrush(Ui.Brush(Ui.Error), at, Emphasis.Length);
+                }
+                dc.DrawText(sub, new Point(120, subtitleTop + i * 24));
+            }
         }
     }
 
@@ -878,6 +904,7 @@ namespace Kmrp
             browse.Click += async delegate { await Browse(); };
             Place(mainView, browse, CardWidth - 168, 24, 132, 48);
             stepVerify = Step(1, "shield", "2. Detect Game Version", "Looking for swkotor.exe.");
+            stepVerify.TextRight = CardWidth - 340 - 12;
             Place(mainView, verifyState, CardWidth - 340, 96 + 20, 300, 56);
             stepResolution = Step(2, "monitor", "3. Resolutions", Summary());
             Place(mainView, resolutionState, CardWidth - 340, 2 * 96 + 20, 300, 56);
@@ -1150,7 +1177,9 @@ namespace Kmrp
             else
             {
                 applyState.Set("Not patched", Ui.TextMuted, 0);
-                lastDetail = target.Length > 0 ? PatchOperations.Describe(target) : "No game folder chosen.";
+                lastDetail = target.Length == 0 ? "No game folder chosen."
+                    : StoreEdition.Recognize(target) != null ? StoreEdition.ApplyDetail
+                    : PatchOperations.Describe(target);
             }
             stepApply.Set(null, lastDetail);
         }
@@ -1175,11 +1204,12 @@ namespace Kmrp
                 return;
             }
             verifyState.Set("", state == ExecutableState.Error ? Ui.Error : Ui.Warning, 2);
-            if (state == ExecutableState.Missing)
+            if (StoreEdition.Recognize(target) != null)
+                stepVerify.Set(null, UnsupportedText.StoreEdition, UnsupportedText.Emphasis);
+            else if (state == ExecutableState.Missing)
                 stepVerify.Set(null, "No swkotor.exe here. Choose your KOTOR folder in step 1.");
             else if (state == ExecutableState.Unsupported)
-                stepVerify.Set(null, "This swkotor.exe is not one KMRP supports: Steam's, GOG's, the editable " +
-                    "1.03 one, or the Polish, KGMP or Russian translation's.");
+                stepVerify.Set(null, UnsupportedText.Executable, UnsupportedText.Emphasis);
             else
                 stepVerify.Set(null, "This swkotor.exe could not be read.");
         }

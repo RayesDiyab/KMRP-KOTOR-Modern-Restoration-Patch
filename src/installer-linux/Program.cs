@@ -65,6 +65,10 @@ namespace Kmrp
         private static string Executable(string folder)
         {
             string exe = Path.Combine(Path.GetFullPath(folder), "swkotor.exe");
+            // The Microsoft Store (Xbox) edition, on a mounted Windows drive: say why
+            // (StoreEdition, 2026-12-08).
+            if (StoreEdition.Recognize(folder) != null)
+                throw new NotSupportedException(StoreEdition.Message);
             if (!File.Exists(exe))
                 throw new FileNotFoundException("no swkotor.exe in " + folder);
             InstallPlatform.GameFolder = Path.GetDirectoryName(exe);

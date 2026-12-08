@@ -335,6 +335,7 @@ namespace Kmrp
                     throw new UsageError("--game-dir names a file; give the folder that holds swkotor.exe, or use --exe.");
                 if (!Directory.Exists(full))
                     throw new UsageError("The game folder was not found: " + full);
+                RefuseStoreEdition(full);
                 string found = null;
                 foreach (string path in Directory.GetFiles(full, "*.exe"))
                     if (String.Equals(Path.GetFileName(path), "swkotor.exe", StringComparison.OrdinalIgnoreCase))
@@ -348,9 +349,18 @@ namespace Kmrp
                 throw new UsageError("--exe must name the game's .exe file.");
             if (Directory.Exists(full))
                 throw new UsageError("--exe names a folder; use --game-dir.");
+            RefuseStoreEdition(full);
             if (!File.Exists(full))
                 throw Failure.Tag(new FileNotFoundException("The executable was not found.", full), FailureKind.MissingPrerequisite);
             return full;
+        }
+
+        /// <summary>A path in the Microsoft Store (Xbox) edition: exit 3, unsupported-executable,
+        /// with the reason, rather than "swkotor.exe was not found" (StoreEdition, 2026-12-08).</summary>
+        private static void RefuseStoreEdition(string path)
+        {
+            if (StoreEdition.Recognize(path) != null)
+                throw Failure.Tag(new NotSupportedException(StoreEdition.Message), FailureKind.Unsupported);
         }
 
         // ------------------------------------------------------------ choices
@@ -675,7 +685,8 @@ namespace Kmrp
                 case "detect":
                     text.AppendLine("Usage: " + name + " detect (--game-dir DIR | --exe FILE) [--json] [--quiet]");
                     text.AppendLine("Reports the executable, what is installed, the route and the features. Changes nothing.");
-                    text.AppendLine("Exit codes: 0 supported, 3 unsupported executable, 5 swkotor.exe not found, 2 bad arguments.");
+                    text.AppendLine("Exit codes: 0 supported, 3 unsupported executable (or the Microsoft Store edition),");
+                    text.AppendLine("5 swkotor.exe not found, 2 bad arguments.");
                     return text.ToString().TrimEnd();
                 case "install":
                     text.AppendLine("Usage: " + name + " install (--game-dir DIR | --exe FILE) [--preset recommended|saved|installed]");

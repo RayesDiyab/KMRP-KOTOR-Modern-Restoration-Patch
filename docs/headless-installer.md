@@ -228,7 +228,7 @@ script needs it.
 | 0 | | Success | Installed, settings applied, already installed (`unchanged`), uninstalled, nothing to uninstall, a dry run that would succeed, `detect` on a supported game, `verify` whole |
 | 1 | `installation-error` | The install or restore failed after it began; what it changed was undone | A file in use, a full disk, no permission |
 | 2 | `invalid-arguments` | The command line or the config file is wrong, or asks for something this game cannot have | An unknown option, a bad config, `--high-fps on` on build 514081, `--preset installed` with nothing installed |
-| 3 | `unsupported-executable` | Not an executable KMRP installs on; nothing was changed | A modified or unknown `swkotor.exe` |
+| 3 | `unsupported-executable` | Not an executable KMRP installs on; nothing was changed | A modified or unknown `swkotor.exe`; since 2026-12-08, a folder or file in the Microsoft Store (Xbox) edition, which has no `swkotor.exe` and is told by its `MicrosoftGame.config` |
 | 4 | `conflict` | Something in the game folder or on the PC stops it; nothing was changed | Another KMRP installer on this folder, the game running from it, a newer KMRP build installed, a damaged install record, KOTOR Patch Manager managing a build 514081 game |
 | 5 | `missing-prerequisite` | A file the game needs is missing; nothing was changed | `swkotor.exe`, `swkotor.ini` (start the game once), `binkw32.dll` |
 | 6 | `verification-failed` | `verify` found the install not whole or not there, or an install did not verify afterwards | A deleted module, the game's `binkw32.dll` put back by Steam |
@@ -427,6 +427,7 @@ is not there.
 | PowerShell prints nothing and `$LASTEXITCODE` is empty | It was not piped: section 2. Add `\| Out-Host`. |
 | PowerShell: "The term 'KMRP-Windows-1.6.1.exe' is not recognized" | PowerShell does not run a program from the current folder by its name alone: write `.\KMRP-Windows-1.6.1.exe`, or the full path. |
 | Exit 3 | `swkotor.exe` is not one of the executables in section 14, often a cracked or otherwise patched one. Put the original back. |
+| Exit 3, "Microsoft Store (Xbox) edition" | The folder is the Store's KOTOR: the original Xbox game in Microsoft's emulator, which KMRP cannot patch. Install the PC game from Steam or GOG and point the installer at that. |
 | Exit 4, "Another KMRP installer" or "KOTOR is running" | Close the other installer or the game. |
 | Exit 4, "newer build" | A newer KMRP is installed; use its installer, or `uninstall` with it first. |
 | Exit 4, "damaged" | `KMRP\kpm.manifest` cannot be trusted; restore the game's files (Steam: Verify integrity), delete it, install again. |
