@@ -620,6 +620,22 @@ update check in any case.
 
 ### Fixed
 
+- **Bastila's blade is yellow in her party selection picture (issue 134).** Reported on Nexus
+  Mods: the party selection preview showed her with a green double blade. The preview is not
+  a model of her: the engine shows a fixed picture named after her portrait plus `3`
+  (`po_pbastila3`, or `po_pbastila3e` when her alignment is below 50 and that file exists), so
+  it shows the same blade whatever she carries. The original game's picture draws no blade;
+  KMRP's 1024x768 replacement drew it green, with green light on her sleeve, her boot and
+  the floor. All of it is yellow now, her blade's colour in the game. The green light was
+  taken out and put back as yellow light, so the glow still shows the wall behind it and
+  fades into it as the green did (an earlier try that turned each pixel's hue made it a
+  solid band). The white core keeps the green's brightness and width; the yellow glow is a
+  little brighter than the green's was, as the maintainer asked. Nothing else in the picture
+  changed (26,936 pixels, alpha untouched; the cyan ring behind her and the lamps kept). Made
+  by `tools/recolor_bastila_saber.py` from the green original;
+  `assets/override-3440x1440/po_pbastila3.tga` is now `E154E21C...` (was `36394E51...`). Seen
+  in the game at 3440x1440 on the party selection screen. The dark
+  side picture, `po_pbastila3e`, is still the game's own (red, no blade).
 - **Letters stand on one line, evenly spaced, and lines no longer run past their row, in
   HD Font and Original Font.** Seen by the maintainer on 2026-12-08 in 800x600 captures of
   the reply list: letters a pixel higher or lower than their neighbours, uneven gaps, and

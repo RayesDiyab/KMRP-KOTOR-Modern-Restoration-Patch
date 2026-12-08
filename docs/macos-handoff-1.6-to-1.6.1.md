@@ -99,6 +99,7 @@ Mac's own code needs the change.
 | 185 | KMRP on the Windows European build 514081 (Allard's Russian 1.72, KGMP, the Polish translation): an address map and a second build of both modules (issue 129) | 00748fa | Windows only |
 | 186 | Every controller glyph at 80% of its button or of one text line (the dialogue A 100%), HUD cues as they were (issue 131) | 0588f67 | Port |
 | 187 | Every HD Font and Original Font glyph on whole pixels: each atlas cell made again at its drawn size (`K1AtlasAtSize.h`, replaces item 155's packing) | 0588f67 | Port |
+| 188 | Bastila's blade yellow in her party selection picture, `po_pbastila3.tga` (issue 134) | not yet committed | Shared: rebuild |
 
 **Not fixed on Windows**, so nothing for the Mac yet (2026-12-07): issue 120 (mouse and pad;
 the README now points at Steam Input's layout, no code change), and the gameplay reports
@@ -936,6 +937,18 @@ sets). **How to check:**
 must write the same files as on Windows. In play: a reply long enough to wrap wraps inside
 its row, no letter cut at the right edge, and the letters of a line stand on one pixel row
 (at 800x600 the difference is plainest), in HD Font and in Original Font.
+
+## 188. Bastila's blade yellow in her party selection picture (Windows 2026-12-08, issue 134)
+
+The party selection preview is a fixed picture, not a model: the engine fills `LBL_3D` with
+the companion's portrait name plus `3` (`3e` below 50 alignment, if the file exists), so its
+blade never follows what she carries. KMRP's `assets/override-3440x1440/po_pbastila3.tga`
+showed her blade, and its light, green; `tools/recolor_bastila_saber.py` made them yellow,
+as yellow light over what is behind it, the core at the green's brightness (`E154E21C...`, was `36394E51...`).
+
+**What the Mac needs:** nothing but a rebuild. `macos/build.sh` reads the same
+`assets/override-3440x1440` folder. **How to check:** the party selection screen with
+Bastila's portrait focused shows her blade yellow.
 
 ## Windows-only changes from 1.6.0 to 1.6.1 (nothing for the Mac)
 
