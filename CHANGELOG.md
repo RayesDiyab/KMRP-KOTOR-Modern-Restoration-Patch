@@ -536,7 +536,11 @@ update check in any case.
     and the blend table while their inputs are unchanged. A build with nothing changed takes
     10 s. The resource tools no longer read a whole font atlas for its width or write the
     glyph bank twice; all 2,888 resource files compared are the same bytes.
-  - **Not seen in the game:** the module's changes were checked by the quick test group only.
+  - **Seen in the game** (2026-12-08, a test copy at 3440 x 1440): badges against their
+    captions on the menus, the Options page, the galaxy map and Pazaak; the Abilities icons;
+    the swoop race's gear meter showing the pad's A; the installer window's refresh. The art
+    the install made again matched the art made before, file by file. Not reached: leaving a
+    swoop race.
 
 - **Every controller glyph sized by one rule (issue 131).** A glyph is 80% as tall as the
   element it belongs to, 10% clear above and below, its width from its own proportions. The
@@ -651,6 +655,19 @@ update check in any case.
   found no memory and still returned the table. Now it returns none, and `kmrp-gameart.c` and
   the run-time merge already answer that (the merge uses the mod's table as it is). Follows
   from the code; no such failure was seen.
+- **The modules are the same bytes from build to build again (since `bb285a9`, 2026-12-06).**
+  With symbols on, the link updated the last build's PDB instead of writing a new one, and each
+  update raised its age, which is part of the module's debug identity: `kmrp.dll` and
+  `kmrp-controller.dll` built twice from the same sources differed in their stamps and debug
+  record, so a rebuilt module looked new to every hash that tracks it. Both module builds now
+  delete the old PDB first, and the C helpers are compiled with `/Brepro` too. Two builds in a
+  row: both modules, their maps and both `.kpatch` files the same bytes; `Test-BuildCache` 25 of
+  25.
+- **The link check failed on one PC over notes git does not carry.** `check_links.py` read
+  every Markdown file on disk, git-ignored ones too, and a local report's table text (a call
+  through a vtable slot, written as an index and then an argument in brackets, which reads as
+  a link) failed the quick group there and never on CI. It now checks the files git
+  tracks and new ones not ignored; a new page with a broken link is still caught.
 
 - **HD Font and Original Font no longer draw garbage over a translation's fonts (issue 133).**
   The Czech translation puts 14 of the game's 18 font names in `Override` as `.tpc` files. The

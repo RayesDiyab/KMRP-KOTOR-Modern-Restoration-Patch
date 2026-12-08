@@ -16,10 +16,12 @@ pushd "%~dp0..\.."
 pwsh -NoProfile -ExecutionPolicy Bypass -File tools\prepare_sdl3.ps1
 if errorlevel 1 goto :failed
 if not exist build\controller-standalone mkdir build\controller-standalone
-cl /nologo /Z7 /O2 /fp:strict /MT /TC /DKMRP_EMBEDDED /D_CRT_SECURE_NO_WARNINGS /c ^
+rem /Brepro on these too (2026-12-08), as on the module's own sources: without it each object
+rem holds the time it was compiled. What made the module differ was the PDB's age (:module).
+cl /nologo /Z7 /Brepro /O2 /fp:strict /MT /TC /DKMRP_EMBEDDED /D_CRT_SECURE_NO_WARNINGS /c ^
   macos\tools\kmrp-guiadapt.c /Fobuild\controller-standalone\kmrp-preload-gui.obj
 if errorlevel 1 goto :failed
-cl /nologo /Z7 /O2 /fp:strict /MT /TC /DKMRP_EMBEDDED /D_CRT_SECURE_NO_WARNINGS /c ^
+cl /nologo /Z7 /Brepro /O2 /fp:strict /MT /TC /DKMRP_EMBEDDED /D_CRT_SECURE_NO_WARNINGS /c ^
   macos\tools\kmrp-gameart.c /Fobuild\controller-standalone\kmrp-preload-texture.obj
 if errorlevel 1 goto :failed
 rem build_kmrp.ps1 names its Python in KMRP_PYTHON; vcvars may put another first on PATH.
@@ -65,8 +67,12 @@ rem the same bytes on any machine. The PDB and the map are what a crash record's
 rem minidump is read with (docs/crash-record.md).
 rem /MP compiles the sources on every core at once (2026-10-27); each source compiles
 rem the same as alone and /Brepro keeps the output byte for byte the same.
+rem The old PDB is deleted first (2026-12-08): the link updates a PDB it finds instead of
+rem writing a new one, raising its age every build, and the age is part of the module's
+rem debug identity, so no two builds were the same bytes. A new PDB has age 1 every time.
 :module
 if not exist %2 mkdir %2
+if exist %~2\kmrp-controller.pdb del %~2\kmrp-controller.pdb
 set FILES=
 for %%f in (%SOURCES%) do call set "FILES=%%FILES%% %~1\%%f"
 cl /nologo /Z7 /MP /Brepro /std:c++17 /O2 /fp:strict /EHsc /MT /LD /DKMRP_CONTROLLER_STANDALONE %3 ^

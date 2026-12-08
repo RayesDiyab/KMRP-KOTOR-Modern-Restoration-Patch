@@ -28,32 +28,36 @@ if not exist build\native-runtime\kmrp-assets.pack python tools\build_native_ass
 if errorlevel 1 goto :failed
 python tools\build_native_kpatch.py --write-def build\native-runtime\native-exports.def
 if errorlevel 1 goto :failed
+rem The C helpers below are compiled with /Brepro too, as the module's own sources are (since
+rem 2026-12-08): without it each object holds the time it was compiled. That alone did not
+rem make the module differ (two builds still differed with it; the PDB's age did that, see
+rem :module), but every object of the module is now the same bytes from build to build.
 rem The LZMA SDK's decoder (third_party\lzma-sdk, public domain), for the art pack.
-cl /nologo /Z7 /O2 /fp:strict /MT /TC /c ^
+cl /nologo /Z7 /Brepro /O2 /fp:strict /MT /TC /c ^
   third_party\lzma-sdk\LzmaDec.c /Fobuild\native-runtime\LzmaDec.obj
 if errorlevel 1 goto :failed
-cl /nologo /Z7 /O2 /fp:strict /MT /TC /DKMRP_GUI_EMBEDDED /c ^
+cl /nologo /Z7 /Brepro /O2 /fp:strict /MT /TC /DKMRP_GUI_EMBEDDED /c ^
   macos\tools\kmrp-guiblend.c /Fobuild\native-runtime\kmrp-guiblend.obj
 if errorlevel 1 goto :failed
-cl /nologo /Z7 /O2 /fp:strict /MT /TC /DKMRP_EMBEDDED /D_CRT_SECURE_NO_WARNINGS /c ^
+cl /nologo /Z7 /Brepro /O2 /fp:strict /MT /TC /DKMRP_EMBEDDED /D_CRT_SECURE_NO_WARNINGS /c ^
   macos\tools\kmrp-abilityicons.c /Fobuild\native-runtime\kmrp-abilityicons.obj
 if errorlevel 1 goto :failed
-cl /nologo /Z7 /O2 /fp:strict /MT /TC /DKMRP_EMBEDDED /D_CRT_SECURE_NO_WARNINGS /c ^
+cl /nologo /Z7 /Brepro /O2 /fp:strict /MT /TC /DKMRP_EMBEDDED /D_CRT_SECURE_NO_WARNINGS /c ^
   macos\tools\kmrp-gameart.c /Fobuild\native-runtime\kmrp-gameart.obj
 if errorlevel 1 goto :failed
-cl /nologo /Z7 /O2 /fp:strict /MT /TC /DKMRP_EMBEDDED /D_CRT_SECURE_NO_WARNINGS /c ^
+cl /nologo /Z7 /Brepro /O2 /fp:strict /MT /TC /DKMRP_EMBEDDED /D_CRT_SECURE_NO_WARNINGS /c ^
   macos\tools\kmrp-swoophud.c /Fobuild\native-runtime\kmrp-swoophud.obj
 if errorlevel 1 goto :failed
-cl /nologo /Z7 /O2 /fp:strict /MT /TC /DKMRP_EMBEDDED /D_CRT_SECURE_NO_WARNINGS /c ^
+cl /nologo /Z7 /Brepro /O2 /fp:strict /MT /TC /DKMRP_EMBEDDED /D_CRT_SECURE_NO_WARNINGS /c ^
   macos\tools\kmrp-guiadapt.c /Fobuild\native-runtime\kmrp-guiadapt.obj
 if errorlevel 1 goto :failed
 rem A mod's copy of any 2DA KMRP changes, merged three ways (kmrp-merge.c, kmrp-2da.h).
-cl /nologo /Z7 /O2 /fp:strict /MT /TC /DKMRP_EMBEDDED /D_CRT_SECURE_NO_WARNINGS /c ^
+cl /nologo /Z7 /Brepro /O2 /fp:strict /MT /TC /DKMRP_EMBEDDED /D_CRT_SECURE_NO_WARNINGS /c ^
   macos\tools\kmrp-merge.c /Fobuild\native-runtime\kmrp-merge.obj
 if errorlevel 1 goto :failed
 rem KMRP Reverb's map and measures of a room and of a model (kmrp-roomreverb.c with its
 rem generated kmrp-reverb-map.h, K1RoomReverb.cpp).
-cl /nologo /Z7 /O2 /fp:strict /MT /TC /DKMRP_EMBEDDED /D_CRT_SECURE_NO_WARNINGS /c ^
+cl /nologo /Z7 /Brepro /O2 /fp:strict /MT /TC /DKMRP_EMBEDDED /D_CRT_SECURE_NO_WARNINGS /c ^
   macos\tools\kmrp-roomreverb.c /Fobuild\native-runtime\kmrp-roomreverb.obj
 if errorlevel 1 goto :failed
 rem The C helpers above hold no game address, so both builds of the module link the same
@@ -102,8 +106,12 @@ rem the same bytes on any machine. The PDB and the map are what a crash record's
 rem minidump is read with (docs/crash-record.md).
 rem /MP compiles the sources on every core at once (2026-10-27); each source compiles
 rem the same as alone and /Brepro keeps the output byte for byte the same.
+rem The old PDB is deleted first (2026-12-08): the link updates a PDB it finds instead of
+rem writing a new one, raising its age every build, and the age is part of the module's
+rem debug identity, so no two builds were the same bytes. A new PDB has age 1 every time.
 :module
 if not exist %2 mkdir %2
+if exist %~2\kmrp-native.pdb del %~2\kmrp-native.pdb
 set FILES=
 for %%f in (%SOURCES%) do call set "FILES=%%FILES%% %~1\%%f"
 cl /nologo /Z7 /MP /Brepro /std:c++17 /O2 /fp:strict /EHsc /MT /LD /DKMRP_NATIVE_RUNTIME %~3 ^

@@ -125,6 +125,16 @@ the KPM runtime (`src/kpm-runtime/build.cmd`) is a third party's code built by i
 left. To check after the build: the PDBs exist, two builds give the same DLL, and the crash
 harness's minidump opens with names.
 
+**Corrected 2026-12-08: two builds did not give the same DLL.** `Test-BuildCache` failed three
+checks on it (first run on 2026-12-08, [windows-handoff-2026-12-08.md](windows-handoff-2026-12-08.md),
+item 199). The link finds the last build's PDB beside the DLL and updates it rather than writing
+a new one, raising its age each time; the age is in the DLL's CodeView record, and with it the
+GUID, the debug directory's stamps and the PE header's stamp, which `/Brepro` derives from the
+whole image. Both `:module` steps now delete the old PDB before the link, and the C helpers are
+compiled with `/Brepro` too. Two builds since: both `kmrp-native.dll` (514077 and 514081),
+`kmrp-controller.dll`, their maps and both `.kpatch` files the same bytes; `Test-BuildCache` 25
+of 25.
+
 ## F-02: the Steam path checks where paused threads are, not where they return
 
 | | |

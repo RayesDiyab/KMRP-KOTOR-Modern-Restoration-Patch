@@ -27,9 +27,14 @@ build (2,888 files, every resource and the glyph bank the same bytes), the quick
 (57 passed; `check_links` fails on the git-ignored audit report, as it did before), the art
 helpers against the C# and against their `1ddbe8b` selves byte for byte, `Test-BuildCache`
 (22 of 25: its three failures are one older fault, the modules not built the same twice, under
-199), the Linux installer built, and the installer's refresh timed before and after. **Nothing was
-seen in the game:** 192 and 193 change the module, and no play test was made. Nothing is
-committed.
+199), the Linux installer built, and the installer's refresh timed before and after. All of that
+was committed and pushed as `2341383`.
+
+**Then, the same evening:** the older fault was found and fixed (under 199: the link's PDB grew
+an age every build), `Test-BuildCache` passed 25 of 25, and the installer built from it was
+played in a test copy of the game: 192, 193, 196 and 197 seen working (**In the game** below).
+The link check, which failed on a git-ignored report on this PC only, now reads what git
+carries.
 
 Each item is one of:
 
@@ -43,13 +48,13 @@ Each item is one of:
 | # | Change | For Windows | Where | Windows, 2026-12-08 |
 | --- | --- | --- | --- | --- |
 | 192 | One `VirtualQuery` per letter in the caption ink | **port** | `K1CaptionInk.h` | done, in four loops, not two |
-| 193 | Early returns: HUD page preload, controller GUI preload, swoop prompt (amended guard) | **port**, small | `K1HudOptions.cpp`, `K1ControllerPreload.cpp`, `K1NativeJoystick.cpp` | done as amended; not seen in play |
+| 193 | Early returns: HUD page preload, controller GUI preload, swoop prompt (amended guard) | **port**, small | `K1HudOptions.cpp`, `K1ControllerPreload.cpp`, `K1NativeJoystick.cpp` | done as amended; seen in a race |
 | 194 | `kmrp-glyphs.bin` written twice | **shared** | `tools/build_controller_assets.py` | done; same bytes |
 | 195 | Font atlas read whole; a GUI fix that must still write the first pass | **shared** | `tools/hd_font_sizes.py`, `tools/scale_listbox_padding.py` | done as amended; same bytes |
 | 196 | One installer refresh hashes `swkotor.exe` 7 to 9 times | **port** (Windows and Linux installers) | `KmrpPatcher.cs`, `MainWindow.cs` | done; *measured* 127 to 28 ms; no debounce (wrong premise) |
 | 197 | The art helpers read the whole 111 MB texture pack | **shared** | `macos/tools/kmrp-abilityicons.c`, `kmrp-gameart.c` | done, with `KmrpReadPreloadTexture` too; same bytes, 1.7x faster |
 | 198 | `kmrp-2da.h` growth and column lookups | **shared**, optional | `macos/tools/kmrp-2da.h` | done, and a silent byte loss fixed; dedupe left |
-| 199 | Build: SDL3 and OpenAL extracted every build; `kmrp-reference.exe` rebuilt every build | **port** | `tools/prepare_sdl3.ps1`, `tools/prepare_openal.ps1`, `build_kmrp.ps1` | done, with step 4a; the module cache was broken: 10 s builds again |
+| 199 | Build: SDL3 and OpenAL extracted every build; `kmrp-reference.exe` rebuilt every build | **port** | `tools/prepare_sdl3.ps1`, `tools/prepare_openal.ps1`, `build_kmrp.ps1` | done, with step 4a; the module cache was broken: 10 s builds again; modules the same bytes twice again |
 | 200 | The main interface swept every frame; 16-letter keys | **profile first** | `K1XboxControls.cpp`, `K1PictureKey.h` | left |
 | 201 | Text draw: two lookups, two hashes, temporary resref strings | **profile first** | `K1TextLayout.cpp` | left |
 | 202 | MSAA resolves the whole frame for every read | **profile first** | `K1OffscreenFrame.cpp` | left |
@@ -70,8 +75,8 @@ search for the same pattern found two more of the same kind: `controlTextWidth`
 (`K1GuiControls.h`, 256 letters) and `K1CaptionSignature` (`K1XboxControls.cpp`, 96 letters, every
 frame for every badge). All four use it. Every other `IsReadableK1` inside a loop checks one
 object a pass (a row, a panel, a node), not letters, and was left. Covered by the quick group
-(`Test-FontInfo`, `Test-TextOptions` and the harnesses that compile these headers); not timed,
-not seen in play.
+(`Test-FontInfo`, `Test-TextOptions` and the harnesses that compile these headers); not timed.
+Seen in play the same evening: every badge beside its caption (**In the game** below).
 
 ## 193. Early returns (port, small)
 
@@ -101,7 +106,8 @@ when the material holds a texture that is neither `original`, a glyph nor an `ab
 else owns the picture, so there is nothing of ours to put back), and is set from the texture
 actually there after the known check (`current != original`), not only when a glyph is assigned,
 so that it follows the material rather than only KMRP's own assignments. `Test-SwoopPrompt`
-passes; not seen in a race.
+passes. Seen in a race the same evening: the gear meter's A shows the pad's glyph (**In the
+game** below).
 
 ## 194. `kmrp-glyphs.bin` written twice (shared)
 
@@ -301,17 +307,33 @@ Correction to the line above, too: `tutorial.2da` is not the only table written 
   failed ("KMRP compilation failed"); that case passed when run alone and in the second run, and
   its log was not kept, so the cause is not known (a guess: the new installer file locked for a
   moment, as this PC's antivirus has done before).
-- **Found, not caused here, not fixed: the modules are not the same bytes twice.** The three
-  failures are one fault. `kmrp-native.dll` and `kmrp-controller.dll` built twice from the same
+- **Found, not caused here, fixed the same evening: the modules were not the same bytes twice.**
+  The three failures are one fault. `kmrp-native.dll` and `kmrp-controller.dll` built twice from the same
   sources differ (so do the two `.kpatch` files that hold them). Two builds compared: in each
   module 73 bytes in 8 runs differ, all link identity, no code or data. They are the PE header's
   time stamp, the debug directory's time stamps, the CodeView GUID and age, and a 32-byte hash
   after it. `build_native_runtime.cmd` has linked with `/DEBUG` and a PDB since `bb285a9`
   (2026-12-06, audit F-06), and its comment says `/Brepro` "still gives the same bytes": **that
   is not so on this PC.** That commit was checked by the build and the quick group, not by
-  `Test-BuildCache`. This change touches no compile or link flag. Until it is fixed, a module
-  made again is a new file to anything that hashes it (the binary inventory, the manifests).
-  Open: find which input of the PDB varies from link to link.
+  `Test-BuildCache`. Until it was fixed, a module made again was a new file to anything that
+  hashes it (the binary inventory, the manifests).
+- **The cause: the PDB's age.** The link finds the last build's `kmrp-native.pdb` beside the DLL
+  and updates it instead of writing a new one, and each update raises the PDB's age by one.
+  The age is in the DLL's CodeView record, and `/Brepro` derives the GUID, the debug directory's
+  stamps and the PE header's stamp from the whole image, so all of them moved with it. Seen in
+  the PDBs of two builds in a row: age 4 and then 5, and with it a new GUID. Not the
+  objects: the C helpers had no `/Brepro` (each object holds its compile time), and compiling
+  one helper twice gave different objects without it and the same with it, but with every
+  helper on `/Brepro` the two modules still differed.
+- **The fix,** in both `build_native_runtime.cmd` and `build_controller_standalone.cmd`: their
+  `:module` step deletes the old PDB before the link, so each build writes a new one with age 1,
+  and every C helper is compiled with `/Brepro`. Only these two links write a PDB (searched: no
+  other `/DEBUG` in the build scripts). The PDB files themselves still differ between builds
+  (they are not shipped; `dist\symbols` keeps each build's). **Checked:** two builds in a row
+  gave the same bytes for `kmrp-native.dll` of 514077 and 514081, `kmrp-controller.dll`, their
+  maps and both `.kpatch` files; then `Test-BuildCache` again: **25 of 25**, among them the clean
+  build's 12 files the same as the cached build's and the cached installer carrying the clean
+  `KMRP.kpatch` and controller `.kpatch`.
 
 ## 200. The main interface sweep (profile first)
 
@@ -358,7 +380,38 @@ costs microseconds, and it would make one patch depend on the other.
 in this pass: nothing in them was changed, and nothing says they cost a frame. They stay open
 for a measurement (for 202, the level-2 log's "reads resolved" count against swaps first).
 
+## In the game, 2026-12-08
+
+The installer built after the reproducibility fix (`KMRP-Windows-1.6.1-beta.1.exe`, SHA-256
+`7701FD63...`) was installed with `--in-place` at 3440 x 1440 into the test copy of the Steam
+game (`build/party-roster-kpm-check/game`, which carries the Russian talk table of the issue 129
+tests), with its own `LOCALAPPDATA`. Its `patches\kmrp.dll` and `kmrp-controller.dll` are the
+bytes just built. Driven with the virtual pad, frames by `ddagrab`:
+
+- **197.** The install made the art cache again (6,502 files). Against a copy of the cache made
+  before the change, file by file: every resolution set's icons and pictures the same bytes. 17
+  files differ, none from this change: 16 font atlases and `po_pbastila3.tga`, all made before
+  that day's issue 131 and 134 commits (the portrait is `022bade`'s parent's file). In play the
+  Abilities screen's three views, skills, Force powers and feats, show every icon in its frame.
+- **192.** Every badge sits against its caption: the main menu's A, the Options page's A, B, LT
+  and RT, the galaxy map's A and B, and in Pazaak (a heartbeat fixture in a save copy) the wager
+  popup's A and B and the side deck's Y, A and the two bumper glyphs, which `CaptionWidth` places.
+- **193.** The swoop track (`tat_m17mg`, reached the same way): the gear meter's A slot shows the
+  pad's green A, flashing with the race's own timing, over six seconds recorded. Not reached:
+  leaving the race, where `swapped` makes the walk put the race's picture back; the race was not
+  finished. The two preloads' early returns were seen only as the HUD and menus drawing as before.
+- **196.** The installer window, opened with its settings folders redirected, found the Steam
+  game, its version and resolution, and reached "Ready to patch"; closed without patching.
+- No crash record and no error in the module's logs. Every save was copied aside first and
+  matched its copy byte for byte afterwards; the fixtures were removed.
+
 ## For the Mac
+
+**Reproducibility.** The PDB fault is Windows' alone: nothing under `macos/` links with `/DEBUG`.
+`.github/scripts/check_links.py`, which CI and the quick group run, now checks the Markdown files git
+carries (tracked, and new ones not ignored) instead of every file on disk; a Mac with git-ignored
+notes holding text that reads as a link (a vtable call written as an index, then an argument in
+brackets) stops failing it.
 
 Everything in 194, 195, 197, 198 and 199's shared parts is in files both builds use:
 `tools/build_controller_assets.py`, `tools/hd_font_sizes.py`, `tools/scale_listbox_padding.py`,

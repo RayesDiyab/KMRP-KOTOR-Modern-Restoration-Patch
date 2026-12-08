@@ -63,7 +63,7 @@ Minidump: kmrp-crash-20261115-144821.dmp
 | at | where it happened, named | see "Reading an address" below |
 | Thread | the crashing thread's id and where it started | `NtQueryInformationThread`, class 9 (the Win32 start address) |
 | Its windows | the classes of that thread's top-level windows, such as `SWMovieWindow` for the movie window | `EnumThreadWindows` |
-| KMRP's module | the module's file and link stamp. KMRP builds with `/Brepro`, so the stamp is a hash of the build, the same for the same build | the PE header |
+| KMRP's module | the module's file and link stamp. KMRP builds with `/Brepro`, so the stamp is a hash of the build, the same for the same build (from `bb285a9` to 2026-12-08 it was not: the PDB's age changed it, see audit F-06) | the PE header |
 | KMRP's engine block | where the block landed in this run | `KmrpCrashRecordBlock`, from `InitializeEngineAt` |
 | Another module set a crash handler | only when one did (see section 2) | `KmrpKeepCrashRecord` |
 | Registers, code bytes | the crashing thread's registers, and 24 bytes around `EIP`, the faulting one in brackets | the exception's context |
