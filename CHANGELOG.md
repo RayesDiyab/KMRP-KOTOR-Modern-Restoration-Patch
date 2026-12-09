@@ -125,8 +125,15 @@ proxy, and it applies the executable changes above as well.
 ## [1.6.1] -- 2026-12-09
 
 **The released files.** Two installers, for the `v1.6.1` release, Windows and Linux;
-`PatchVersion` is `1.6.1`. Their sizes and hashes are recorded here once they are built from
-the commit that sets this version.
+`PatchVersion` is `1.6.1`. Both were built on 2026-12-09 from `9db7548`, the commit that sets
+this version, and report 1.6.1 (`--version`; the AppImage's `--help`).
+
+| File | Size | SHA-256 |
+| --- | --- | --- |
+| `KMRP-Windows-1.6.1.exe` | 68,083,200 bytes | `A5F26E6A13FD9C54C61D69FD3A5BEDFCCBD3883006AE5326F3801AAC8B3BD185` |
+| `KMRP-Linux-1.6.1-x86_64.AppImage` | 74,836,472 bytes | `B1250F705CE13E3340FDC37179A10E28E1DE351C4DECD7BF35233890A6643F93` |
+| `KMRP.kpatch`, inside the Windows installer | 659,438 bytes | `3A232B73E53C1DC37B9428881A96FA261A766FFE0851ED51627F8C1E73EFBE6D` |
+| `KOTOR 1 Native Controller Mod + Xbox HUD.kpatch`, inside it | 2,569,396 bytes | `7FEE0CF4E122D32A26DCFDABF57C49062343FA8C60E1CC9736AD7537C4720092` |
 
 **Before it, 1.6.1-beta.1, a Linux-only beta for issue 102.** `PatchVersion` was `1.6.1-beta.1`
 (`AssemblyVersion` and `AssemblyFileVersion` 1.6.1.0). Only the AppImage was released, as a
