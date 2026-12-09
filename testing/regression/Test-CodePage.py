@@ -73,6 +73,10 @@ SAMPLES = {
                          "nepadosies. Ģērbonis un ķēniņš. Ļoti labi. Šodien iesim uz pilsētu. Ēdiens ir gatavs. Ņem to!"),
     'Korean': (0, 128, "안녕하세요"),
 }
+# Turkish as translations made for the game's own fonts write it: ı as í, İ as Í
+# (kmrp_codepage._TR_STAND_INS, 2026-12-09). Every one of its letters is a Baltic letter in
+# Windows-1257; read as that until that day.
+SAMPLES['Turkish, dotless i written as i acute'] = (1254, 0, SAMPLES['Turkish'][2].replace('ı', 'í').replace('İ', 'Í'))
 # The game's own translations under language 0 too, as a fan's edit of one could be: read
 # from their letters, not their number.
 for _name in ('French', 'German', 'Italian', 'Spanish'):
@@ -123,6 +127,17 @@ def main() -> int:
             failures.append(what)
 
     check(reference.header_current(), "K1CodePage.h's letter table is the one kmrp_codepage.py writes")
+    # HD Font's Windows-1254 TXIs draw ı and İ where such Turkish writes í and Í
+    # (build_hd_original_atlases.STAND_INS): each place the same cell as ı's and İ's own.
+    fonts = sorted((ROOT / 'assets/hd-original-fonts/cp1254').glob('*.txi'))
+    check(len(fonts) == 17, f'17 Windows-1254 TXIs (found {len(fonts)})')
+    for txi in fonts:
+        lines = txi.read_text(encoding='latin-1').splitlines()
+        up = next(i for i, l in enumerate(lines) if l.startswith('upperleftcoords'))
+        low = next(i for i, l in enumerate(lines) if l.startswith('lowerrightcoords'))
+        cell = lambda byte: (lines[up + 1 + byte], lines[low + 1 + byte])
+        check(cell(0xED) == cell(0xFD) and cell(0xCD) == cell(0xDD),
+              f'{txi.name} in Windows-1254 draws the dotless i at 0xED and the dotted capital I at 0xCD')
     out = ROOT / 'build/code-page-check'
     out.mkdir(parents=True, exist_ok=True)
     files = {}

@@ -88,11 +88,22 @@ SLOT_ENCODING = "cp1252"
 CODE_PAGES = ("cp1250", "cp1251", "cp1253", "cp1254", "cp1257")
 CODE_PAGE_DIR = ATLASES
 
+# Places a code page's TXI draws another letter in than the code page has there (2026-12-09).
+# Turkish translations made for the game's own fonts, which have no dotless i, write ı as í
+# (0xED) and İ as Í (0xCD), and ship fonts that draw ı and İ there: the one a player sent on
+# Deadly Stream does, 113,893 of its 276,540 letters from 0x80 up being 0xED and none 0xFD.
+# Turkish has no í, so Windows-1254's TXI draws ı and İ in both pairs of places
+# (tools/kmrp_codepage.py reads í and Í as Turkish letters to match).
+STAND_INS = {"cp1254": {0xED: "ı", 0xCD: "İ"}}
+
 
 def slot_character(index: int, encoding: str = SLOT_ENCODING) -> str | None:
     """The character slot `index` holds, or None for a control code or a byte the
     code page leaves undefined (0x81, 0x8D, 0x8F, 0x90, 0x9D in Windows-1252): blank cells.
-    The soft hyphen (0xAD) is a character here: the stock atlases draw it as a hyphen."""
+    The soft hyphen (0xAD) is a character here: the stock atlases draw it as a hyphen.
+    A STAND_INS place holds the letter it stands in for."""
+    if index in STAND_INS.get(encoding, {}):
+        return STAND_INS[encoding][index]
     try:
         character = bytes([index]).decode(encoding) if index < 256 else None
     except UnicodeDecodeError:

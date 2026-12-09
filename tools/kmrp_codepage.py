@@ -20,6 +20,12 @@ the text says it:
   while every byte from 0xC0 up is one of their letters, so a Latin word's accented letter
   reads as one of them in the middle of an ASCII word. The highest score wins; ties go in
   the order of ORDER. Too few letters, or no score above 0, is Windows-1252.
+* Turkish written with í for ı (EXPECTED, _TR_STAND_INS) ties with Windows-1257: its
+  ç ğ ı ö ş ü and their capitals are Baltic letters there (ē š ķ ö ž ü), every one. Turkish
+  comes first in ORDER, and only text of those letters alone ties: each Baltic language
+  writes letters Turkish reads as no letter of its own, often (Lithuanian ą č ę ė į ų,
+  Latvian č ģ ļ ņ, Estonian ä õ), and Turkish with ı in its own place (0xFD) is ż in
+  Windows-1257, no Baltic letter.
 
 This file is the reference. The module's copy is src/controller-native/K1CodePage.h, whose
 letter table this file writes (--write) and testing/regression/Test-CodePage.py holds to
@@ -62,9 +68,16 @@ def _both(letters: str) -> set[str]:
     return set(letters) | {c.upper() for c in letters if len(c.upper()) == 1}
 
 
+# Turkish translations made for the game's own fonts, which have no dotless i, write ı as í
+# and İ as Í, and ship fonts that draw them there (2026-12-09: the one a player sent on Deadly
+# Stream, read until that day as Windows-1257, its ç ğ ı ş being ē š ķ ž there). Turkish has
+# no í of its own, so í and Í are Turkish letters here, and HD Font's Windows-1254 TXI draws ı
+# and İ in their places (tools/build_hd_original_atlases.py, STAND_INS).
+_TR_STAND_INS = 'íÍ'
+
 EXPECTED = {
     1252: _both(_FR + _DE + _IT + _ES) - {'ẞ'},
-    1254: _both(_TR) | {'İ'},
+    1254: _both(_TR) | {'İ'} | set(_TR_STAND_INS),
     1250: _both(_PL + _CZ + _SK + _HU + _HR + _RO),
     1257: _both(_LT + _LV + _ET),
     1251: None,     # every Cyrillic letter

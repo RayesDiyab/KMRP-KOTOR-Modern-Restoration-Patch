@@ -200,6 +200,7 @@ Mac's own code needs the change.
 | 202 | Status summary twice; MSAA resolves the whole frame | optimization list, checked 2026-12-08 | Nothing |
 | 203 | The `.kpatch` description names the KPM patches it cannot go with; README KPM tables | uncommitted on 2026-12-09 | **To do**: check the README's Mac table, give `KMRP-macOS.kpatch`'s description the list |
 | 204 | SDL 3.4.22 for the controller (3.4.16 before); `macos/build.sh` pinned on Windows | faa0f52; built on the Mac 2026-12-09 | Built: the image's hash accepted, `SDL3 3.4.22 loaded` in `controller.log`, the scripted pad played. **To do**: a real pad (PlayStation, Nintendo, Steam) |
+| 205 | HD Font in Turkish translations that write ı as í: the code page reader and the `cp1254` TXIs | uncommitted on 2026-12-09 | **Shared**: build again; check `Test-MacAssets` and the translation's main menu |
 
 ## Starting on the Mac
 
@@ -209,7 +210,7 @@ Every item above, by what it asks. Within a group, the order is the suggested or
 | --- | --- |
 | **First:** `macos/build.sh` stops without it | 150 (done 2026-12-08, on the Mac) |
 | Build, then test in play: made in `macos/` on Windows, never compiled there | 145, 146, 149, 156, 176, 178 |
-| Comes with the build (shared files): check in play | 148, 151, 157, 177, 179, 180, 183, 188 |
+| Comes with the build (shared files): check in play | 148, 151, 157, 177, 179, 180, 183, 188, 205 |
 | Port, fonts, in this order (each builds on the one before) | 155, 187, 189 |
 | Port, controller and HUD | 152, then 163; 153, 154, 161, 162, 165, 166, 167, 169, 170, 172, 173, 186 |
 | Port, engine list sites | 168 |
@@ -1565,6 +1566,21 @@ Steam). **Not checked on Windows either:** a real non-Xbox pad in game. The Wind
 test `testing/controller/Test-SdlBackend.cmd` no longer links (the backend calls
 `ControllerLogK1`, which it does not define), and with that stubbed it stops at its family
 check on 3.4.16 and 3.4.22 alike, so it says nothing about the update.
+
+## 205. HD Font in Turkish translations that write ı as í (Windows 2026-12-09, after 1.6.1)
+
+**What Windows did.** A Turkish translation made for the game's own fonts writes ı as í
+(0xED) and İ as Í (0xCD). KMRP read its `dialog.tlk` as Windows-1257 and HD Font drew Baltic
+letters (CHANGELOG, Unreleased, "HD Font in Turkish translations that write ı as í"). Now
+`tools/kmrp_codepage.py` counts í and Í as Turkish letters, its table in
+`src/controller-native/K1CodePage.h` written again, and the 17 TXIs in
+`assets/hd-original-fonts/cp1254` draw ı and İ at those places. `ASSETS_VERSION` is 13.
+
+**For the Mac.** Nothing to write: `macos/patches/kmrp-assets/fonts.cpp` includes
+`K1CodePage.h`, and `macos/tools/make_kmrp_assets.py` packs the `cp1254` TXIs as `kmrf54NN.txi`.
+Build again and check: `testing/regression/Test-MacAssets.py` passes, and a game whose
+`dialog.tlk` is such a translation prints `[KMRP] the game's text is in Windows-1254` (`fonts.cpp`,
+to stderr) and draws "Çıkış" on the main menu with HD Font. The translation is not in the repository; the maintainer has it.
 
 ## Windows-only changes from 1.6.0 to 1.6.1 (nothing for the Mac)
 

@@ -122,6 +122,65 @@ proxy, and it applies the executable changes above as well.
 
 ## [Unreleased]
 
+### HD Font in Turkish translations that write ı as í
+
+Reported on Deadly Stream on 2026-12-09 (colakson): with HD Font, a Turkish translation's
+ç, ı, ğ and ş were other letters ("ÊKKKŽ" for "Çıkış" on the main menu, whose font
+draws small letters as capitals). The maintainer
+downloaded the translation (`Kotor_TR_Yama`: `dialog.tlk`, its own fonts in `Override`); it
+was read, never run.
+
+**Why.** The translation was made for the game's own fonts, which have no dotless i, so it
+writes ı as í (0xED) and İ as Í (0xCD), and its fonts draw ı and İ there. Its other letters
+are Windows-1254's. Of its 276,540 letters from 0x80 up, 113,893 are 0xED and none is 0xFD,
+Windows-1254's ı. KMRP's code page reader (`tools/kmrp_codepage.py`, `K1CodePage.h`)
+counted í as no Turkish letter, and every letter of that text is a Baltic one in
+Windows-1257 (ç ğ ı ş read as ē š ķ ž), so it chose Windows-1257: 272,890 points against
+Turkish's 30,322. HD Font then drew the Baltic letters.
+
+**The fix.**
+
+| Where | Before | Now |
+| --- | --- | --- |
+| `tools/kmrp_codepage.py` `EXPECTED[1254]`, and the table it writes into `src/controller-native/K1CodePage.h` | í and Í no Turkish letters | Turkish letters (`_TR_STAND_INS`). The translation scores 272,890 for Turkish and for Baltic alike, and Turkish comes first in `ORDER` |
+| `tools/build_hd_original_atlases.py` `STAND_INS`, and the 17 TXIs in `assets/hd-original-fonts/cp1254` | places 0xED and 0xCD drew í and Í | they draw ı and İ, the cells of 0xFD and 0xDD; nothing else in any TXI or atlas changed |
+| `tools/build_native_assets.py` `ASSETS_VERSION`, `build_native_runtime.cmd` | 12 | 13, so a build makes the art pack again |
+
+Turkish has no í of its own, so a Turkish text in the standard code page draws as before.
+Why a tie with Windows-1257 can only be Turkish: each Baltic language writes letters that
+Windows-1254 reads as no Turkish letter, often (Lithuanian ą č ę ė į ų, Latvian č ģ ļ ņ,
+Estonian ä õ), so a Baltic text scores below Windows-1257; and Turkish with ı in its own
+place reads as ż in Windows-1257, no Baltic letter.
+
+**Tested** (2026-12-09):
+
+- `Test-CodePage.py`: a new sample, its Turkish sentences with ı as í and İ as Í, is read
+  as Windows-1254 by the reference and by the module's copy; every other sample as before;
+  each Windows-1254 TXI's places 0xED and 0xCD are those of 0xFD and 0xDD. With `--game`
+  on the translation's folder, the module's copy reads its `dialog.tlk` as 1254.
+- The translation's own lines, its bytes drawn cell by cell from the new TXIs of
+  `dialogfont16x16` and `fnt_d16x16b`: "Seçenekler", "Çıkış", "Şartlandırma", "Güç İtmesi",
+  "Işın Kılıcı", "Bağışıklık", each letter right.
+- `build_hd_original_atlases.py` run on the unchanged tool first wrote every file as
+  committed, so the 68 changed lines (four in each TXI) are the fix alone.
+- In the game: a scratch copy of the Steam game with KMRP 1.6.1, the translation's
+  `dialog.tlk` and its fonts in `Override`, and this build's module (`kmrp-native.dll`
+  SHA-256 `2D747E18...`) and art pack (`423C5254...`) in `patches`, at 3440x1440. With
+  HD Font the log says "the game's text is in Windows-1254" and the main menu reads
+  "Seçenekler" and "Çıkış". With Modded Font, which the module chose by itself on the
+  first start because `Override` had fonts it had not seen, the translation's own fonts
+  drew them right too. With HD Font, Carth's conversation on the Ebon Hawk (a save copy,
+  A pressed with him targeted): "Evet? Aklına ne geldi?", "Bu yer hakkında bir şeyler
+  biliyor musun?" and "Neyse, boş ver.", each letter right. No other screen was seen.
+- `Test-NativeAssetsBank.py` and `Test-AtlasAtSize.py` pass, and the CI group (37 tests).
+
+**Found and left as it was:** an Estonian sample in Windows-1257 is read as Windows-1250,
+whose Hungarian, Croatian and Romanian letters hold all of Estonian's (ä ö õ ü š ž as ä ö ő
+ü đ ţ). No Estonian translation of the game is known; not added to the test.
+
+**The Mac** shares the reader and the TXIs: item 205 of the
+[Mac handoff](docs/macos-handoff-1.6-to-1.6.1.md).
+
 ### Controller patch (`kmrp-controller`): glyphs on their text, the Controller Layout at 800x600 and with Scaled Kotor, Key Mapping's tabs
 
 Found by playing the standalone controller patch (`KOTOR 1 Native Controller Mod + Xbox

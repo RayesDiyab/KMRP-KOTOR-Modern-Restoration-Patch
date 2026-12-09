@@ -73,7 +73,9 @@ ROOT = Path(__file__).resolve().parents[1]
 # The art pack (tools/kmrp_pack.py), which the installer writes beside the module.
 PACK = 'kmrp-assets.pack'
 # build_native_runtime.cmd makes the pack again when this differs from the
-# font-style-assets.version it wrote: 12 HD Original's atlases with every letter of
+# font-style-assets.version it wrote: 13 Windows-1254's TXI files drawing ı and İ at 0xED
+# and 0xCD too, where Turkish translations made for the game's own fonts write them
+# (build_hd_original_atlases.STAND_INS, 2026-12-09), 12 HD Original's atlases with every letter of
 # Windows-1250, 1251, 1253, 1254 and 1257 and those code pages' TXI files, kmrf50xx.txi and so on
 # (issue 122, 2026-12-06), 11 the old HD font's TXI files left out too,
 # every style's size reference now a table (hd_font_sizes.py, 2026-12-06), 10 the seven HUD files the game never loads left
@@ -82,7 +84,7 @@ PACK = 'kmrp-assets.pack'
 # (2026-10-30), 7 HD Original's atlases drawn from the KMRP Original HD
 # fonts (fonts/otf, 2026-10-22), 6 the round o in HD Original's body and light fonts
 # (2026-10-21), 5 the pack (2026-10-19), 4 the last bank.
-ASSETS_VERSION = 12
+ASSETS_VERSION = 13
 # What the bank, KNAST002, used until 2026-10-19 (still the controller patch's,
 # tools/build_controller_assets.py): the Windows Compression API's XPRESS with Huffman.
 MAGIC = b'KNAST002'

@@ -60,6 +60,10 @@ reference is `tools/kmrp_codepage.py`, whose notes give the rules). Where KMRP h
 of the chosen style for it, the game's own fonts are shown: Original Font holds the English
 game's letters, so in any other code page the translation's own fonts are the original
 ones; a two-byte code page (Korean, Chinese, Japanese) has no 256-place font at all.
+Windows-1254's TXIs draw ı and İ at 0xED and 0xCD as well as at 0xFD and 0xDD (2026-12-09,
+`STAND_INS` in the atlas tool): Turkish translations made for the game's own fonts, which
+have no dotless i, write ı as í and İ as Í, and the reader counts í and Í as Turkish letters
+to match. Turkish has no í of its own.
 Bank Gothic Medium and Helvetica are no longer needed by any build. What follows is how
 the atlases were first made, and still the record of every decision their shapes came
 from; `build_hd_original_fonts.py` is no longer run, and was deleted on 2026-12-06 with
