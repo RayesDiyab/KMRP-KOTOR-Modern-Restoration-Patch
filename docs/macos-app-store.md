@@ -6,11 +6,10 @@
 > site tabulated, rejected alternatives and corrections kept visible, and
 > anything untested labelled as untested.
 
-> **Work in progress (2026-10-13).** Support for the App Store's game is not finished and is
-> not released: the macOS installer on the release is still 1.5.0, for Steam's game. Section
-> 7.8 describes a repair that is written and **not yet built or tested**; until it is, the
-> game with a save loaded runs at a few frames a second with KMRP. Sections 7.6 to 7.8 are
-> the state of the work, not of a release.
+> **Released.** Support for the App Store's game shipped with KMRP for macOS 1.6.0
+> (2026-11-13) and is in 1.6.1. Sections 7.6 to 7.8 are kept as the record of the work of
+> 2026-10-12 and 13, when it was not yet released; what happened to 7.8's repair is at the end
+> of that section.
 
 **Kind: investigation and what was built from it, 2026-10-12.** The maintainer asked for
 "detection and support for the appstore version of the game". Sections 1 to 6 are the
@@ -437,7 +436,7 @@ moves very fast", and a two-finger swipe does not turn the camera. That is secti
 audit did not find it, because it compared sources and hooks' addresses and not the constants
 inside the hooks' replacement bytes.
 
-### 7.8 Addresses loaded as 64-bit constants in the hook list (work in progress)
+### 7.8 Addresses loaded as 64-bit constants in the hook list
 
 **Measured** (2026-10-12 and 13, Game 22 loaded, V-Sync on, the devkit's frame times, five
 seconds each):
@@ -463,6 +462,11 @@ Steam's. Three hooks have one:
 **The repair, written and not yet built or tested:** `make_runtime.py` (`rebase`) translates a
 64-bit immediate that is an address of Steam's image and stops the build on one it cannot.
 A build with it was started on 2026-10-13 and stopped before it finished.
+
+*Later:* the repair is in every build since (1.6.0 and 1.6.1 among them). The game was played
+through KMRP's launcher with a save loaded in the 1.6 port (`macos/PORT-1.6.md`, item 51) and
+by the maintainer in 1.6.1 (section 7.9). The five-second frame counts in the table above were
+not measured again.
 
 **Corrected on the way.** A first conclusion blamed KMRP's surface check in the GUI's frame
 (`KeepSurface`): runs with it left out were fast. In those runs the scripted click on Load

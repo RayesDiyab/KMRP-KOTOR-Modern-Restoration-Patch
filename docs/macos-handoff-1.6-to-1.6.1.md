@@ -98,7 +98,24 @@ four commits below were missing):
 | `macos/tools/kmrp-embedded.h` (declarations of KMRP Reverb's functions only), `kmrp-roomreverb.c`, `kmrp-reverb-map.h`, `kmrp-doorway-blend.h` (new; only the Windows module builds them) | 0b829cd, 80ae467, c1ce181 | Windows-only table; **built into the Mac's module too since 2026-12-09** (`make_kmrp_patch.py`, KMRP Reverb on the Mac, [macos-reverb.md](macos-reverb.md)) |
 
 **Version.** Windows' `PatchVersion` is `1.6.1-beta.1`, set for the Linux-only beta of issue
-102 (CHANGELOG, Unreleased). No 1.6.1 release version is set on any platform yet.
+102 (CHANGELOG, Unreleased). The Mac's `macos/VERSION` and its three patch manifests say 1.6.1
+since 2026-12-09, for the Mac's 1.6.1 package (`KMRP-macOS-1.6.1.dmg`).
+
+**For the 1.6.1 release (one release for all three platforms, the maintainer, 2026-12-09).**
+The Mac's row for the CHANGELOG's table of released files, which the Windows side writes when
+it turns `[Unreleased]` into `[1.6.1]` (with `PatchVersion` 1.6.1, `README.md` and
+`docs/features.md` naming `KMRP-macOS-1.6.1.dmg`):
+
+| File | Bytes | SHA-256 | Built from |
+| --- | --- | --- | --- |
+| `KMRP-macOS-1.6.1.dmg` | 59,881,709 | `DF64343078ADFDA8196E5A278AF4EE60D79A2465BA52E64AA51EF2F58FFF357A` | the commit that set `macos/VERSION` to 1.6.1 (parent `0eb1717`); resources from a full `macos/build.sh` of 2026-12-09, the package rebuilt with them after `reverb.cpp`'s load-time fix |
+
+The disk image holds `KMRP Installer.app` 1.6.1 (macOS 10.13 or later, ad-hoc signed); its 41
+files listed in `SHA256SUMS` all match, and `hdiutil verify` passes. Tests on it: `Test-MacAssets`,
+`Test-MacInstaller`, `Test-MacAppStore`, `Test-MacKpmOwnership`, `Test-MacFullscreen`,
+`Test-KmrpLayoutPatch`, `Test-MacMemorySafety` and `Test-MacTextHeight` pass;
+`Test-MacGuiNavigation` (an in-game run) was not run for this build. Hooks: 191 for Steam's
+game (159 with `--no-controller`, 217 with High FPS Fix), 163 for the App Store's.
 
 ## What changed, and the Mac's state
 

@@ -15,7 +15,7 @@ for your display's resolution, the same HD fonts, art and icons, and the same en
 ## Install
 
 1. Quit KOTOR.
-2. Open **KMRP-macOS-1.6.0.dmg** and drag **KMRP Installer** onto **Applications**, then
+2. Open **KMRP-macOS-1.6.1.dmg** and drag **KMRP Installer** onto **Applications**, then
    open it from Applications. (From the `.zip`, if that is the download you have: open
    **KMRP Installer** from the unzipped folder.)
    - KMRP is not signed by an Apple developer account, so the first time macOS asks you to
