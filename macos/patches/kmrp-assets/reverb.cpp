@@ -146,18 +146,22 @@ template <typename T> T At(const void* base, std::ptrdiff_t offset)
     std::memcpy(&value, static_cast<const char*>(base) + offset, sizeof value);
     return value;
 }
-template <typename F> F Fn(std::uintptr_t address) { return reinterpret_cast<F>(address); }
+// A function of the game's at ADDRESS. An empty object, so it needs nothing made at load (a pointer
+// from reinterpret_cast would be: Test-MacAssets.py, section 4).
+template <typename F, std::uintptr_t Address> struct Fn {
+    template <typename... Args> auto operator()(Args... args) const { return reinterpret_cast<F>(Address)(args...); }
+};
 
 void** const kExoSound = reinterpret_cast<void**>(0x100677cd0UL);
 void** const kAppManager = reinterpret_cast<void**>(0x100677cf0UL);
-const auto SetDesiredAmbientScale = Fn<void (*)(void*, float)>(0x100178ac0UL);
-const auto GetModule = Fn<void* (*)(void*)>(0x10043bb1aUL);
-const auto ModuleArea = Fn<void* (*)(void*)>(0x100461d2aUL);
-const auto GetGameObject = Fn<void* (*)(void*, std::uint64_t)>(0x10043bc3eUL);
-const auto GetInGameGui = Fn<void* (*)(void*)>(0x10028bd68UL);
-const auto BarkString = Fn<void (*)(void*, std::uint64_t, void*, void*, int)>(0x10028c21eUL);
-const auto StringCtor = Fn<void (*)(void*, const char*)>(0x10034cca8UL);
-const auto StringDtor = Fn<void (*)(void*)>(0x10034cdf2UL);
+constexpr Fn<void (*)(void*, float), 0x100178ac0UL> SetDesiredAmbientScale{};
+constexpr Fn<void* (*)(void*), 0x10043bb1aUL> GetModule{};
+constexpr Fn<void* (*)(void*), 0x100461d2aUL> ModuleArea{};
+constexpr Fn<void* (*)(void*, std::uint64_t), 0x10043bc3eUL> GetGameObject{};
+constexpr Fn<void* (*)(void*), 0x10028bd68UL> GetInGameGui{};
+constexpr Fn<void (*)(void*, std::uint64_t, void*, void*, int), 0x10028c21eUL> BarkString{};
+constexpr Fn<void (*)(void*, const char*), 0x10034cca8UL> StringCtor{};
+constexpr Fn<void (*)(void*), 0x10034cdf2UL> StringDtor{};
 
 constexpr std::size_t kRecordSize = 0x58, kRecordAt = 0x08, kRecordName = 0x24, kRecordType = 0x34,
                       kRecordAmbience = 0x38;
@@ -417,8 +421,14 @@ State& TheState()
 
 // ---- the room (Windows' K1RoomReverb.cpp, with the Mac's offsets) ------------------------------
 
-std::mutex g_lock;   // the measurements, which the worker and the game's thread share
-kmrp_reverb::JobQueue g_queue;
+// The measurements' globals are each made on first use and never destroyed (here and below): made at
+// load they would be load-time initialisers run in an order nothing sets (Test-MacAssets.py, section
+// 4), and destroyed when the game quits they would go while the measuring thread, detached and never
+// ended (K1JobQueue.h), may still wait on the queue or hold the lock. *Changed 2026-12-09:* they
+// were plain globals from 2026-12-08, which that test found.
+// The lock on the measurements, which the worker and the game's thread share.
+std::mutex& g_lock() { static auto* kept = new std::mutex; return *kept; }
+kmrp_reverb::JobQueue& g_queue() { static auto* kept = new kmrp_reverb::JobQueue; return *kept; }
 
 struct Paths { std::string game, key; };
 const Paths& GamePaths()
@@ -444,15 +454,15 @@ bool InOverride(const std::string& resref, const char* extension)
 }
 
 struct Measured { bool read = false, mapped = false, said = false; KmrpRoomShape shape{}; };
-std::map<std::string, Measured> g_rooms;
+std::map<std::string, Measured>& g_rooms() { static auto* kept = new std::map<std::string, Measured>; return *kept; }
 
 bool g_rowsRead = false;
-std::vector<KmrpPlaceableRow> g_rows;
-std::vector<float> g_rowAbsorption;
-std::map<std::string, float> g_modelAbsorption;
+std::vector<KmrpPlaceableRow>& g_rows() { static auto* kept = new std::vector<KmrpPlaceableRow>; return *kept; }
+std::vector<float>& g_rowAbsorption() { static auto* kept = new std::vector<float>; return *kept; }
+std::map<std::string, float>& g_modelAbsorption() { static auto* kept = new std::map<std::string, float>; return *kept; }
 
 struct Room { char name[17] = {}; float at[3] = {}; int type = -1; };
-Room g_room;
+Room& g_room() { static auto* kept = new Room; return *kept; }
 bool g_roomChanged = false;
 
 std::string Key(const Room& r)
@@ -514,8 +524,8 @@ void TakeRows(std::vector<KmrpPlaceableRow> rows)
 {
     if (g_rowsRead) return;
     g_rowsRead = true;
-    g_rows = std::move(rows);
-    g_rowAbsorption.assign(g_rows.size(), -1.0f);
+    g_rows() = std::move(rows);
+    g_rowAbsorption().assign(g_rows().size(), -1.0f);
 }
 
 std::string Lower(std::string text)
@@ -542,50 +552,50 @@ void ReadAhead()
 {
     std::vector<KmrpPlaceableRow> rows = ReadRows();
     {
-        std::lock_guard<std::mutex> lock(g_lock);
+        std::lock_guard<std::mutex> lock(g_lock());
         TakeRows(std::move(rows));
-        rows = g_rows;
+        rows = g_rows();
     }
     for (const KmrpPlaceableRow& row : rows) {
         const std::string model = Lower(row.model);
         if (model.empty() || MappedModel(model) >= 0) continue;
         {
-            std::lock_guard<std::mutex> lock(g_lock);
-            if (g_modelAbsorption.count(model)) continue;
+            std::lock_guard<std::mutex> lock(g_lock());
+            if (g_modelAbsorption().count(model)) continue;
         }
         const float a = MeasureModel(model, row.label);
-        std::lock_guard<std::mutex> lock(g_lock);
-        g_modelAbsorption.emplace(model, a);
+        std::lock_guard<std::mutex> lock(g_lock());
+        g_modelAbsorption().emplace(model, a);
     }
 }
 
 float RowAbsorption(int row)
 {
     if (!g_rowsRead) TakeRows(ReadRows());
-    if (row < 0 || row >= static_cast<int>(g_rows.size())) return 0;
-    if (g_rowAbsorption[row] >= 0) return g_rowAbsorption[row];
-    const std::string model = Lower(g_rows[row].model);
+    if (row < 0 || row >= static_cast<int>(g_rows().size())) return 0;
+    if (g_rowAbsorption()[row] >= 0) return g_rowAbsorption()[row];
+    const std::string model = Lower(g_rows()[row].model);
     float a = 0;
     if (!model.empty()) {
         const double mapped = MappedModel(model);
         if (mapped >= 0) {
             a = static_cast<float>(mapped);
         } else {
-            auto found = g_modelAbsorption.find(model);
-            if (found == g_modelAbsorption.end())
-                found = g_modelAbsorption.emplace(model, MeasureModel(model, g_rows[row].label)).first;
+            auto found = g_modelAbsorption().find(model);
+            if (found == g_modelAbsorption().end())
+                found = g_modelAbsorption().emplace(model, MeasureModel(model, g_rows()[row].label)).first;
             a = found->second < 0 ? 0 : found->second;
         }
     }
-    g_rowAbsorption[row] = a;
+    g_rowAbsorption()[row] = a;
     return a;
 }
 
 struct Placed { float x, y, z; int row; };
 void* g_listedArea = nullptr;
-std::vector<Placed> g_placeables;
+std::vector<Placed>& g_placeables() { static auto* kept = new std::vector<Placed>; return *kept; }
 struct Still { double absorption = 0; int count = 0; };
-std::map<std::string, Still> g_still;
+std::map<std::string, Still>& g_still() { static auto* kept = new std::map<std::string, Still>; return *kept; }
 
 bool Inside(const KmrpRoomShape& s, float x, float y, float z)
 {
@@ -605,8 +615,8 @@ double Creatures(const KmrpRoomShape& s, int& count)
     const bool listing = area != g_listedArea;
     if (listing) {
         g_listedArea = area;
-        g_placeables.clear();
-        g_still.clear();
+        g_placeables().clear();
+        g_still().clear();
     }
     double total = 0;
     std::size_t seen = 0;
@@ -617,7 +627,7 @@ double Creatures(const KmrpRoomShape& s, int& count)
         const float x = At<float>(object, 0xd8), y = At<float>(object, 0xdc), z = At<float>(object, 0xe0);
         if (type == 9) {
             ++seen;
-            if (listing) g_placeables.push_back(Placed{x, y, z, At<unsigned char>(object, 0x300)});
+            if (listing) g_placeables().push_back(Placed{x, y, z, At<unsigned char>(object, 0x300)});
             continue;
         }
         if (type != 5 || !Inside(s, x, y, z)) continue;
@@ -628,36 +638,36 @@ double Creatures(const KmrpRoomShape& s, int& count)
         total += 0.5 * (r / 0.25) * (r / 0.25);
         ++count;
     }
-    if (listing) Log("a new area: %d placeables listed once", static_cast<int>(g_placeables.size()));
-    if (!listing && seen != g_placeables.size()) g_listedArea = nullptr;
+    if (listing) Log("a new area: %d placeables listed once", static_cast<int>(g_placeables().size()));
+    if (!listing && seen != g_placeables().size()) g_listedArea = nullptr;
     return total;
 }
 
 double Placeables(const KmrpRoomShape& s, const std::string& key, int& count)
 {
-    const auto found = g_still.find(key);
-    if (found != g_still.end()) {
+    const auto found = g_still().find(key);
+    if (found != g_still().end()) {
         count = found->second.count;
         return found->second.absorption;
     }
     Still sum;
-    for (const Placed& p : g_placeables)
+    for (const Placed& p : g_placeables())
         if (Inside(s, p.x, p.y, p.z)) {
             sum.absorption += RowAbsorption(p.row);
             ++sum.count;
         }
-    g_still[key] = sum;
+    g_still()[key] = sum;
     count = sum.count;
     return sum.absorption;
 }
 
-std::map<std::string, std::vector<KmrpDoorway>> g_doors;
+std::map<std::string, std::vector<KmrpDoorway>>& g_doors() { static auto* kept = new std::map<std::string, std::vector<KmrpDoorway>>; return *kept; }
 const std::vector<KmrpDoorway>* DoorwaysOf(const Room& room, const std::string& key)
 {
     static const std::vector<KmrpDoorway> none;
     if (!room.name[0]) return &none;   // a record of an area still loading
-    auto found = g_doors.find(key);
-    if (found == g_doors.end()) {
+    auto found = g_doors().find(key);
+    if (found == g_doors().end()) {
         std::vector<KmrpDoorway> list;
         const KmrpDoorway* mapped = nullptr;
         const int n = InOverride(room.name, "wok") ? -1 : KmrpReverbMapDoorways(room.name, room.at, &mapped);
@@ -670,20 +680,20 @@ const std::vector<KmrpDoorway>* DoorwaysOf(const Room& room, const std::string& 
             if (got > 0) list.assign(measured, measured + got);
             Log("%s (measured): %d doorways", room.name, got);
         }
-        found = g_doors.emplace(key, std::move(list)).first;
+        found = g_doors().emplace(key, std::move(list)).first;
     }
     return &found->second;
 }
 
-std::map<std::string, std::vector<KmrpDoorway>> g_withBack;
+std::map<std::string, std::vector<KmrpDoorway>>& g_withBack() { static auto* kept = new std::map<std::string, std::vector<KmrpDoorway>>; return *kept; }
 const std::vector<KmrpDoorway>* DoorwaysBothWays(const unsigned char* first, int count, int self,
                                                  const std::vector<KmrpDoorway>& own, const std::string& key)
 {
     char where[24];
     std::snprintf(where, sizeof where, "#%d/%d", self, count);
     const std::string full = key + where;
-    const auto found = g_withBack.find(full);
-    if (found != g_withBack.end()) return &found->second;
+    const auto found = g_withBack().find(full);
+    if (found != g_withBack().end()) return &found->second;
     std::vector<KmrpDoorway> all(own);
     for (int j = 0; j < count; ++j) {
         if (j == self) continue;
@@ -699,13 +709,13 @@ const std::vector<KmrpDoorway>* DoorwaysBothWays(const unsigned char* first, int
                 all.push_back(back);
             }
     }
-    return &g_withBack.emplace(full, std::move(all)).first->second;
+    return &g_withBack().emplace(full, std::move(all)).first->second;
 }
 
 Measured& ShapeOf(const Room& room, const std::string& key)
 {
-    auto found = g_rooms.find(key);
-    if (found != g_rooms.end()) return found->second;
+    auto found = g_rooms().find(key);
+    if (found != g_rooms().end()) return found->second;
     Measured m;
     if (!InOverride(room.name, "wok") && !InOverride(room.name, "mdl") &&
         KmrpReverbMapRoom(room.name, room.at, &m.shape) == 0) {
@@ -714,7 +724,7 @@ Measured& ShapeOf(const Room& room, const std::string& key)
         const Paths& p = GamePaths();
         m.read = KmrpMeasureRoom(p.game.c_str(), p.key.c_str(), room.name, room.at, &m.shape) == 0;
     }
-    return g_rooms.emplace(key, m).first->second;
+    return g_rooms().emplace(key, m).first->second;
 }
 
 void ShapeLine(const char* name, const char* from, const KmrpRoomShape& s)
@@ -737,7 +747,7 @@ Reverb Work(const Room& room, const std::string& key, bool own, bool changed)
     KmrpRoomShape shape{};
     bool read = false;
     {
-        std::lock_guard<std::mutex> lock(g_lock);
+        std::lock_guard<std::mutex> lock(g_lock());
         Measured& m = ShapeOf(room, key);
         read = m.read;
         shape = m.shape;
@@ -753,7 +763,7 @@ Reverb Work(const Room& room, const std::string& key, bool own, bool changed)
     int creatures = 0, placeables = 0;
     double moving, still;
     {
-        std::lock_guard<std::mutex> lock(g_lock);
+        std::lock_guard<std::mutex> lock(g_lock());
         moving = Creatures(shape, creatures);
         still = Placeables(shape, key, placeables);
     }
@@ -784,7 +794,7 @@ void Prepare()
     const std::string which = Key(RoomOf(first)) + area;
     if (which == prepared) return;
     prepared = which;
-    std::lock_guard<std::mutex> lock(g_lock);
+    std::lock_guard<std::mutex> lock(g_lock());
     for (int j = 0; j < count; ++j) {
         const Room room = RoomOf(first + static_cast<std::size_t>(j) * kRecordSize);
         const std::string key = Key(room);
@@ -1278,7 +1288,7 @@ void RoomFrame()
     const int env = Environment();
     const bool changedChoice = state.choiceSeen != choices.version;
     state.choiceSeen = choices.version;
-    if (!choices.kmrp || !g_room.name[0] || GamePaths().key.empty()) {
+    if (!choices.kmrp || !g_room().name[0] || GamePaths().key.empty()) {
         // Standard Reverb: the game's row as Windows measures it, switched at once.
         g_roomChanged = false;
         const kmrp_asa::Target t = Standard(env);
@@ -1293,7 +1303,7 @@ void RoomFrame()
     static bool readAhead = false;
     if (!readAhead) {
         readAhead = true;
-        g_queue.Queue(ReadAhead);
+        g_queue().Queue(ReadAhead);
     }
     Prepare();
     static double last = 0;
@@ -1315,8 +1325,8 @@ void RoomFrame()
     };
     // The room the player is in takes the game's row as the game sends it (env), as Windows' Adjust
     // works on the row sent; its own reverb is the room's.
-    const int ownType = env >= 0 ? env : g_room.type;
-    const kmrp_asa::Target own = Kmrp(ownType, reverbOf(g_room, true));
+    const int ownType = env >= 0 ? env : g_room().type;
+    const kmrp_asa::Target own = Kmrp(ownType, reverbOf(g_room(), true));
     kmrp_asa::Target targets[kPullsMost + 1] = {own};
     float weights[kPullsMost + 1] = {1.0f};
     int n = 1;
@@ -1393,8 +1403,8 @@ int AmbientScale(void* record)
     // The room the game is in (Windows' KmrpReverbRoomK1, at the environment's call just before).
     {
         const Room r = RoomOf(record);
-        if (std::strncmp(g_room.name, r.name, 16) || g_room.type != r.type || std::memcmp(g_room.at, r.at, sizeof r.at)) {
-            g_room = r;
+        if (std::strncmp(g_room().name, r.name, 16) || g_room().type != r.type || std::memcmp(g_room().at, r.at, sizeof r.at)) {
+            g_room() = r;
             g_roomChanged = true;
             Log("room %s, preset type %d (the game's row %d)", r.name, r.type, Environment());
         }
@@ -1416,7 +1426,7 @@ int AmbientScale(void* record)
             KmrpDoorwayPull pulls[kPullsMost];
             int n = 0;
             {
-                std::lock_guard<std::mutex> lock(g_lock);
+                std::lock_guard<std::mutex> lock(g_lock());
                 const std::string key = Key(room);
                 const std::vector<KmrpDoorway>* doors = DoorwaysOf(room, key);
                 doors = DoorwaysBothWays(first, count, self, *doors, key);

@@ -17,9 +17,11 @@ the bank linked in as the module links it, runs it without a game, and checks:
    folder has is left out of both folders the game is given, KMRP's own files as well as the
    bundled art; a texture counts as a .tga or a .tpc and takes KMRP's .txi with it; the cache
    keeps the set whole.
-4. The part's load-time initialisers are exactly its two constructors (UseKmrpIni in
-   layouts_ini.cpp, WatchFrames in layout.cpp): a C++ global needing construction would be
-   another, run in an order nothing can rely on.
+4. The part's load-time initialisers are exactly its three constructors (UseKmrpIni in
+   layouts_ini.cpp, WatchFrames in layout.cpp, ReadChoices in reverb.cpp, which reads the
+   sound options from swkotor.ini before the game does, 2026-12-08): a C++ global needing
+   construction would be another, run in an order nothing can rely on. *Corrected 2026-12-09:*
+   reverb.cpp's measurement globals and game-function pointers were a fourth until then.
 
     python testing/regression/Test-MacAssets.py ASSETS_SOURCE_DIR BANK SWPC_TEX_GUI_ERF
 
@@ -349,7 +351,7 @@ def main() -> int:
                 print(f"     override's tutorial.2da merged, {merged.stat().st_size} bytes")
             mod.unlink()
 
-        # 4. Two load-time initialisers, the part's own constructors.
+        # 4. Three load-time initialisers, the part's own constructors.
         check = tmp / "part.dylib"
         run("clang++", "-arch", "x86_64", "-std=c++17", "-O2", "-w", "-dynamiclib", "-undefined", "dynamic_lookup",
             "-I", str(PART), '-DKMRP_ASSET_BUILD="0"', *(str(p) for p in sorted(PART.glob("*.cpp"))), "-o", str(check))
@@ -359,8 +361,8 @@ def main() -> int:
             if "sectname __mod_init_func" in block or "sectname __init_offsets" in block:
                 size_hex = block.split("size ")[1].split()[0]
                 count += int(size_hex, 16) // (8 if "__mod_init_func" in block else 4)
-        if count != 2:
-            failures.append(f"the part has {count} load-time initialisers, not its two constructors")
+        if count != 3:
+            failures.append(f"the part has {count} load-time initialisers, not its three constructors")
 
     for failure in failures:
         print(f"  {failure}")

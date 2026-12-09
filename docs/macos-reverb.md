@@ -108,6 +108,16 @@ Every frame (`kmrp::reverb::Frame`, from the module's frame hook) reads the room
 `CExoSound::SetEnvironment` (`0x100178aae`) was given, 0 to 23 (**read** in the disassembly;
 **correction:** until 2026-12-08 the module read the byte at `+0x10`, always 0, so every room got row 0).
 
+**Made on first use, never destroyed** (2026-12-09). The measurements' tables, their lock and the
+measuring thread's queue are each made the first time they are used and kept until the process
+ends, and the game's functions the module calls are empty constant objects (`Fn<type, address>`),
+so `reverb.cpp` has no load-time initialiser but `ReadChoices`, which reads the options from
+`swkotor.ini` before the game does. Until then they were C++ globals: made at load in an order
+nothing sets, and destroyed at quit while the detached measuring thread (`K1JobQueue.h`) could
+still wait on the queue. `Test-MacAssets.py` (section 4) found it; it counts three constructors now.
+After the change the Enclave's two rooms measured the same (0.83 s and 1.88 s heard) and the game
+quit cleanly.
+
 ### 3.2 From a target to Apple's controls
 
 A **target** is what Windows measures on a click 4 m away (`tools/reverb_room_stats.py`): the
