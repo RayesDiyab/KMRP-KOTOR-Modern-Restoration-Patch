@@ -3,8 +3,9 @@
 // and 2026-12-08). A glyph is 80% as tall as the element it belongs to, 10% of that height
 // clear above it and 10% below, on the element's middle line; its width comes from its own
 // proportions and never changes apart from its height. The element is what the glyph belongs
-// to as it is laid out now: a button's fill area, or ONE line of text (a reply that wraps to
-// three lines gives its glyph one line's height, its last). Never the screen's resolution, a
+// to as it is laid out now: a button's whole rectangle (not the fill inside its border; the
+// maintainer, 2026-12-08), or ONE line of text (a reply that wraps to three lines gives its
+// glyph one line's height, its last). Never the screen's resolution, a
 // pixel size or a table per resolution. The audit that found about fifty rules before this
 // one: docs/controller-glyph-sizing-audit.md; the rule as built:
 // docs/controller-glyph-sizing.md.

@@ -1,6 +1,7 @@
 # Controller glyph sizing: the one rule and where it applies (issue 131)
 
-> **Reference**, 2026-12-08. What the Windows run-time patch does now to size the
+> **Reference**, 2026-12-08; a button's element made its whole rectangle on 2026-12-09.
+> What the Windows run-time patch does now to size the
 > controller glyphs (the pad's button pictures: A, B, X, Y, LB, the sticks and so on).
 > What the code did before, site by site, is the lab record
 > [`controller-glyph-sizing-audit.md`](controller-glyph-sizing-audit.md). Held to
@@ -18,10 +19,13 @@ under "The build this describes". Only Windows is covered. The Mac is a handoff 
 | `patches\kmrp-controller.dll` | `3E734EAA85C3350A312C1263E1A1337C0AAC5C2C1A8048CC19E69512C67D11EF` | `36424d9` plus the issue 131 changes, the dialogue A at 100% included |
 | `patches\kmrp.dll` | `95A0AFF0D1FD70D9172C160F098F54A5EF9BC51E47C4BF6FEC31DA1DC55BDBEB` | the same, with the whole-pixel fonts ([`ingame-text-options.md`](ingame-text-options.md) section 5) |
 
+| `patches\kmrp-assets.pack` | `D9D697F70DBD1BF4A1AA8E009C00D5735FA98565E0D67BB5C950AB3127CD5B2F` | unchanged by issue 131 |
+
 The 80% measurements in section 3 were taken on the modules before these two
 (`kmrp-controller.dll` `0AE6DE70...`, `kmrp.dll` `7021DD1D...`); the dialogue A at 100% on
-these.
-| `patches\kmrp-assets.pack` | `D9D697F70DBD1BF4A1AA8E009C00D5735FA98565E0D67BB5C950AB3127CD5B2F` | unchanged by issue 131 |
+these. The rows dated 2026-12-09, a button's glyph from its whole rectangle, on
+`kmrp-controller.dll` `97088C90...` and `kmrp.dll` `4B61E800...`, built from `9b5a2ff` with
+that change, against `368CB8DB...` and `54BF249D...` (`ab0c0fc`) for the fill area.
 
 No byte of `swkotor.exe` is involved. The sizes are computed in the modules at run time.
 
@@ -88,14 +92,14 @@ Paths are under `src/controller-native/`. The W numbers are the audit's.
 
 | Audit | Where | What | Element |
 | --- | --- | --- | --- |
-| W1 to W3, W8 | `K1XboxControls.cpp` `ShowK1BadgeOverlay` | every caption badge on a game button | the button's fill area; one caption line when the caption wraps |
+| W1 to W3, W8 | `K1XboxControls.cpp` `ShowK1BadgeOverlay` | every caption badge on a game button | the button's whole rectangle (until 2026-12-09 its fill area); one caption line when the caption wraps |
 | W4 | same, through `ShowK1BackedBadge` | Level Up, Auto Level Up | the button's own height; one line when its caption wraps |
 | W9 | `K1ControllerLayout.cpp` `updateConfirmBadges` (`fitA`) | confirmation boxes' A | the button |
 | W10 | same, `updateDialogBadges` | dialogue reply A | **the reply's last line**, placed after its last letter; **100%** of it, the one exception |
 | W11 | same, `updateSummaryBadge` | Journal pop-up A | OK |
 | W12 | same, `layoutTable` (`fitPicture`) | remapping table pictures | the row |
 | W14 | same, `layoutRemap` (`fitPicture`) | remapping footer, listen prompt, unsaved box | the button |
-| W15, W16 | `K1OptionsPad.h` `Update` | Text and HUD pages: Save, Default, Close, tabs | the button's fill area |
+| W15, W16 | `K1OptionsPad.h` `Update` | Text and HUD pages: Save, Default, Close, tabs | the button's whole rectangle (until 2026-12-09 its fill area) |
 | W17 | `K1NativeJoystick.cpp` Pazaak side deck | LT and RT beside the title | the title's line |
 | W24 | `K1XboxHud.cpp` `CombatMessage` | "(B) to disengage" | one line, square picture (`SquarePictureSide`) |
 | W25 | `K1XboxHud.cpp` `PauseNotice` | pause notice LB | one line, square picture |
@@ -110,6 +114,22 @@ Paths are under `src/controller-native/`. The W numbers are the audit's.
 | Dialogue reply A at 100%, 3440x1440, test conversation | 28 px (22 px at 80%) | a line of about 28 px | 1.27 times the 80% A; centre 1260.5, letters' ink centre 1262 in both | green rows including the soft rim, the same method for both frames |
 | Dialogue reply A at 100%, 800x600 window, two-line reply | 14 px (11 px at 80%) | after the last line | centre 540.5, the 80% A's 540 | the same |
 | XP pop-up's A beside OK, 3440x1440 | about 32.5 px | OK's frame 43 px outside to outside | 0.76 of the drawn frame | 8x zoom of the frame grab; the frame is drawn about a pixel outside the button's rectangle |
+| HUD Size page's Y and B, 1920x1080 window | 38 px (28 px from the fill area) | frame 50 px | 0.76 (0.56) of the drawn frame | the glyph's coloured pixels, rim included, against the frame's blue rows (scratch `glyphmeasure.py`), 2026-12-09 |
+| Graphics Options footer's Y and B, 1920x1080 window | 48 px (39 px) | frame 63 px | 0.76 (0.62) | the same |
+| HUD Size page's Y and B, 3440x1440 | 51 px (41 px) | frame 66 px | 0.77 (0.62) | the same |
+| Graphics Options footer's Y and B, 3440x1440 | 63 px (54 px) | frame 84 px | 0.75 (0.64) | the same |
+| Options list's A (Graphics row), 3440x1440 | 84 px of green, the dark rim outside it (74 px) | frame about 120 px | 0.70 (0.62) of the green alone | the green pixels only |
+
+The last five rows (2026-12-09) compare the glyph sized from the button's whole rectangle
+with the same glyph sized from the fill area, in brackets. Every share is against
+the drawn frame, which stands a pixel or two outside the button's rectangle, so 0.75 to 0.77
+of the frame is about 0.80 of the rectangle: going from each fill-area size back through
+0.80, the HUD Size page's buttons are about 48 px at 1920x1080 and 64 px at 3440x1440. The
+Mac measured the HUD Size page at 1512x982 with the same change (handoff item 186): 26 px
+from the fill, 36 px from the rectangle, on 45 px buttons. 1512x982 is not a mode this
+Windows test PC's display offers, so KMRP falls back to the desktop's size there; 1920x1080
+is the nearest, and its buttons are the Mac's scaled by the screens' heights (45 to 50, 26
+to 28).
 
 Frames were grabbed with ffmpeg `ddagrab`. The A/B sheets the maintainer chose from are
 kept outside the repository (`build/issue131-ab/`, ignored).
@@ -153,9 +173,12 @@ after the choice) and shown to the maintainer in the game on 2026-12-08:
 
 ## 7. The Mac
 
-The Mac draws no glyph at run time. It shows the textures made at build time, and its
-placing code mirrors the old Windows rules (audit, M1 to M9). Bringing it to this rule
-is item 186 of [`macos-handoff-1.6-to-1.6.1.md`](macos-handoff-1.6-to-1.6.1.md).
+Until 2026-12-08 the Mac drew no glyph at run time: it showed the textures made at build
+time, placed by code that mirrored the old Windows rules (audit, M1 to M9). Since then it
+draws them at run time by this header (`kmrp-controller/pictures.cpp`, item 186 of
+[`macos-handoff-1.6-to-1.6.1.md`](macos-handoff-1.6-to-1.6.1.md)). The Mac sized the caption
+badges and the Text and HUD pages' glyphs from the button's whole rectangle first, after the
+maintainer saw them at 80% of the fill there; Windows followed on 2026-12-09 (section 3).
 
 ## 8. Verifying by hand
 

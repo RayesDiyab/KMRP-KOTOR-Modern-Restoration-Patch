@@ -78,6 +78,17 @@ glyph sizing above: `ShowK1BadgeOverlay` and `K1OptionsPad.h` `Update` size from
 where the maintainer wants the button's whole rectangle; the site table in
 `controller-glyph-sizing.md` (W1 to W3, W8, W15, W16) says the fill too.
 
+**Windows' answer (2026-12-09):** the glyph sizing is done as the Mac did it. Both sites size
+from the button's whole rectangle, no wider than the fill, placed as before
+(`K1XboxControls.cpp` `ShowK1BadgeOverlay`, `K1OptionsPad.h` `Update`); the header's comment
+and the site table say so. *Measured* in the test game, glyph against the drawn frame, fill
+area in brackets: the HUD Size page 38 px on 50 (28) at 1920x1080 and 51 on 66 (41) at
+3440x1440; Graphics Options' footer 48 on 63 (39) and 63 on 84 (54). 1512x982 is not a mode
+of the Windows test display, so the Mac's 26 and 36 px were compared at 1920x1080, whose
+buttons are the Mac's scaled by height ([`controller-glyph-sizing.md`](controller-glyph-sizing.md)
+section 3). Nothing for the Mac to do. The `K1FontInfoReload.h` and `UNLOADED_HUD` notes are
+not done yet.
+
 **Until 2026-12-08 this said: "Nothing here was built or run on a Mac."** Findings about the Mac were read in `macos/`. These
 Mac files were changed on Windows since 1.6.0, each with the Windows change it follows, and
 none has been compiled by the Mac's build (until 2026-12-07 this said five files; the last

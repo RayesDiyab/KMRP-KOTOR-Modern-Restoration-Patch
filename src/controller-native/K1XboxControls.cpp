@@ -3077,13 +3077,15 @@ bool ShowK1BadgeOverlay(void* control, const char resref[16], int tall = 0, bool
         entry = free;
     }
     K1BadgeRect wanted;
-    // The element the glyph belongs to: the button's fill area, or, for a badge that
-    // stands on its button's own box (ShowK1BackedBadge), that box, whose border's
-    // inset is not ours. `height` stays the height the distances below are shares of:
-    // the fill area's, or the one the backed badge asked for.
-    int element = height;
+    // The element the glyph belongs to: the button's whole rectangle, not the fill inside
+    // its border (the maintainer, 2026-12-08: a glyph is 80% of the button itself; at 80%
+    // of the fill it measured 0.56 to 0.64 of the button, 28 px on the HUD Size page's
+    // 50 px buttons at 1920x1080). For a badge that stands on its button's own box
+    // (ShowK1BackedBadge) that box is the rectangle too. `height` stays the height the
+    // distances below are shares of: the fill area's, or the one the backed badge asked
+    // for, so the glyph is placed as before.
+    int element = at.height;
     if (tall > 0) {
-        element = at.height;
         height = tall < at.height ? tall : at.height;
     }
     // A caption the engine has broken into lines gives its glyph the height of one line,
@@ -3102,6 +3104,7 @@ bool ShowK1BadgeOverlay(void* control, const char resref[16], int tall = 0, bool
     }
     // The glyph's size: the one rule (K1GlyphSize.h, issue 131), 80% of the element's
     // height, as wide as the glyph's own proportions make it and no wider than the fill.
+    // Until 2026-12-09 the element was the fill area, not the button.
     // The label is the glyph's own box. Until 2026-12-08 the label was the whole badge
     // texture fitted to the fill and raised to three quarters of its height
     // (K1UniformBadge), and the glyph a share of it the build had baked in, 0.80 to 0.96

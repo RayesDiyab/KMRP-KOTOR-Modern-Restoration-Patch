@@ -137,10 +137,11 @@ struct Glyph {
 // Beside the caption's left, placed as the controller patch places Graphics Options' own
 // badges (ShowK1BadgeOverlay), so the page's Y, X and B are that screen's, pixel for pixel
 // (the maintainer, 2026-10-28: "the buttons are like a pixel or two off make it the same"):
-// sized by the one rule from the button's fill area (KmrpGlyphFitK1, K1GlyphSize.h; issue
-// 131), a quarter of that area's height from the caption, at least an eighth inside the
-// fill, on the middle of the caption's letters. Until 2026-12-08 a square picture 0.9375 of
-// the fill over 0.86, or a copy of the controller's old badge fitting for Default and Close.
+// sized by the one rule from the button's whole rectangle (KmrpGlyphFitK1, K1GlyphSize.h;
+// issue 131), a quarter of the fill area's height from the caption, at least an eighth inside
+// the fill, on the middle of the caption's letters. From 2026-12-08 to 2026-12-09 sized from
+// the fill area; before that a square picture 0.9375 of the fill over 0.86, or a copy of the
+// controller's old badge fitting for Default and Close.
 // Only what changed is written; without the controller patch nothing is shown.
 inline void Update(Glyph& g, bool pad, char family, Resolve resolve) {
     if (!g.label || !g.button) return;
@@ -160,7 +161,11 @@ inline void Update(Glyph& g, bool pad, char family, Resolve resolve) {
             const char name[2] = {static_cast<char>(g.code - 'a' + 'A'), '\0'};
             int glyph[4] = {};
             char drawn[17] = {};
-            if (element[2] > 0 && element[3] > 0 && api.fitGlyph(name, element, element[2], glyph, drawn)) {
+            // Sized from the button's whole rectangle, not the fill inside its border: the
+            // maintainer's rule is 80% of the button itself (2026-12-08); no wider than the
+            // fill, and placed from the fill as before.
+            const int sized[4] = {element[0], button.top, element[2], button.height};
+            if (element[2] > 0 && element[3] > 0 && sized[3] > 0 && api.fitGlyph(name, sized, element[2], glyph, drawn)) {
                 const Box text = At<Box>(static_cast<char*>(g.button) + kButtonText, 4);
                 const int middle = text.width > 0 ? text.left + text.width / 2 : button.left + button.width / 2;
                 const int fromFont = string ? K1CaptionInk::CaptionWidth(string) : 0;

@@ -650,6 +650,13 @@ update check in any case.
   - **Measured:** the reply A is 14 px after one, two and three lines in an 800x600 window
     (15 px before issue 131, hanging below the line; 11 px at 80%); 28 px at 3440x1440
     (22 px at 80%).
+  - **A button's glyph is 80% of the whole button** (2026-12-09), not of the fill inside its
+    border: the caption badges on the game's buttons and the Text and HUD pages' Y, X and B
+    (`ShowK1BadgeOverlay`, `K1OptionsPad.h`), as on the Mac since 2026-12-08. Measured
+    against the drawn frame: the HUD Size page's Y and B 28 to 38 px on 50 px buttons at
+    1920x1080, 41 to 51 px on 66 px at 3440x1440; Graphics Options' footer 39 to 48 px and
+    54 to 63 px. Where a button has no corner art its fill is its rectangle, so its glyph
+    keeps its size: the main menu's A, 33 and 34 px on two rows at 1920x1080.
   - **Kept as they were, by choice:** the HUD cues (tab arrows, swap cue, R3, combat cues,
     the queue Y). The maintainer compared them at 80% in the game and kept them.
   - **Removed:** `K1UniformBadge` (the three-quarter floor), `K1DrawnBadge` and the export
