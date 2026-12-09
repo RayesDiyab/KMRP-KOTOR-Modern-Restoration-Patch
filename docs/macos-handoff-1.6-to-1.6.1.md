@@ -119,14 +119,18 @@ it turns `[Unreleased]` into `[1.6.1]` (with `PatchVersion` 1.6.1, `README.md` a
 
 | File | Bytes | SHA-256 | Built from |
 | --- | --- | --- | --- |
-| `KMRP-macOS-1.6.1.dmg` | 59,881,709 | `DF64343078ADFDA8196E5A278AF4EE60D79A2465BA52E64AA51EF2F58FFF357A` | the commit that set `macos/VERSION` to 1.6.1 (parent `0eb1717`); resources from a full `macos/build.sh` of 2026-12-09, the package rebuilt with them after `reverb.cpp`'s load-time fix |
+| `KMRP-macOS-1.6.1.dmg` | 59,919,668 | `2411C5BE17D788583DC934DF4F59E998F5C6CCA41511FD2D66D839267B524182` | `d8f4e99`, with SDL 3.4.22 (item 204), made 2026-12-09 14:50; `macos/build.sh --reuse-resources`, the resources of the full build of 2026-12-09 |
 
 The disk image holds `KMRP Installer.app` 1.6.1 (macOS 10.13 or later, ad-hoc signed); its 41
-files listed in `SHA256SUMS` all match, and `hdiutil verify` passes. Tests on it: `Test-MacAssets`,
+files listed in `SHA256SUMS` all match, and `hdiutil verify` passes. It replaces the first 1.6.1
+image (59,881,709 bytes, `DF643430…357A`, SDL 3.4.16), which was not released; the only Mac
+change between the two is SDL. Tests on the first image: `Test-MacAssets`,
 `Test-MacInstaller`, `Test-MacAppStore`, `Test-MacKpmOwnership`, `Test-MacFullscreen`,
 `Test-KmrpLayoutPatch`, `Test-MacMemorySafety` and `Test-MacTextHeight` pass;
-`Test-MacGuiNavigation` (an in-game run) was not run for this build. Hooks: 191 for Steam's
-game (159 with `--no-controller`, 217 with High FPS Fix), 163 for the App Store's.
+`Test-MacGuiNavigation` (an in-game run) was not run for it. On the second: installed in
+Steam's game and played with the scripted pad (item 204); the regression tests were not run
+again. Hooks: 191 for Steam's game (159 with `--no-controller`, 217 with High FPS Fix), 163 for
+the App Store's.
 
 ## What changed, and the Mac's state
 
@@ -195,7 +199,7 @@ Mac's own code needs the change.
 | 201 | Text draw: one lookup, one hash; resrefs compared in place | optimization list, checked 2026-12-08 | **Done on the Mac 2026-12-08**: one lookup, the hash passed, resrefs compared in place |
 | 202 | Status summary twice; MSAA resolves the whole frame | optimization list, checked 2026-12-08 | Nothing |
 | 203 | The `.kpatch` description names the KPM patches it cannot go with; README KPM tables | uncommitted on 2026-12-09 | **To do**: check the README's Mac table, give `KMRP-macOS.kpatch`'s description the list |
-| 204 | SDL 3.4.22 for the controller (3.4.16 before); `macos/build.sh` pinned on Windows | uncommitted on 2026-12-09 | **To do**: build on the Mac, check the image's hash and the log's version, play a pad |
+| 204 | SDL 3.4.22 for the controller (3.4.16 before); `macos/build.sh` pinned on Windows | faa0f52; built on the Mac 2026-12-09 | Built: the image's hash accepted, `SDL3 3.4.22 loaded` in `controller.log`, the scripted pad played. **To do**: a real pad (PlayStation, Nintendo, Steam) |
 
 ## Starting on the Mac
 
@@ -1545,6 +1549,14 @@ The `.dmg` hash is GitHub's published digest; the image was not downloaded on Wi
 | Switch controllers' stick and IMU calibration fall back to defaults; Joy-Con charging grips no longer seen as Switch 2 Joy-Cons | 3.4.20, 3.4.22 | Family 2 pads; nothing to change |
 | HIDAPI reads and rumble writes no longer share a per-device lock; the new Steam Controller's rumble on SDL's rumble thread | 3.4.20, 3.4.22 | Rumble path; nothing to change |
 | No hint KMRP sets renamed or changed (only `SDL_HINT_PS2_GS_COLOR_DEPTH` added); no function KMRP loads removed | | Nothing to change |
+
+**Built on the Mac (2026-12-09, from `d8f4e99`).** `build.sh` downloaded `SDL3-3.4.22.dmg`
+and accepted its hash, `9f5e89a9…5231`, the digest written on Windows; the framework inside
+says 3.4.22. The package (`KMRP-macOS-1.6.1.dmg`, 59,919,668 bytes, `2411C5BE…4182`) was
+installed in Steam's game with Debug Logs on and played with the scripted pad
+(`KMRP_PAD_SCRIPT`): `controller.log` says `SDL3 3.4.22 loaded from ...`; Game 22 loaded from
+the main menu, Start opened the in-game menu, RT changed its tab and B closed it. A real pad was
+not connected, so no PlayStation, Nintendo or Steam pad was seen on 3.4.22.
 
 **How to check on the Mac:** `macos/build.sh` downloads the image and accepts its hash
 (a mismatch stops the build: "SDL3 image hash mismatch"); with Debug Logs on, `controller.log`

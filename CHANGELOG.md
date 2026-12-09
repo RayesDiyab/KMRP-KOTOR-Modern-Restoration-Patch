@@ -124,19 +124,22 @@ proxy, and it applies the executable changes above as well.
 
 ## [1.6.1] -- 2026-12-09
 
-**The released files.** Two installers, for the `v1.6.1` release, Windows and Linux;
-`PatchVersion` is `1.6.1`. Both were built on 2026-12-09 from `faa0f52`, which adds the right
-stick's description scroll (issue 136) and SDL 3.4.22 to `9db7548`, the commit that sets this
-version, and report 1.6.1 (`--version`; the AppImage's `--help`). The first builds, from
-`9db7548` (Windows `A5F26E6A...D185`, AppImage `B1250F70...3F93`), were not released. The
-Linux zip holds the AppImage alone. The macOS 1.6.1 package was not rebuilt: issue 136 never
-affected the Mac, and it keeps SDL 3.4.16 until its next build (handoff item 204).
+**The released files.** Three installers, for the `v1.6.1` release, Windows, Linux and macOS;
+`PatchVersion` is `1.6.1`. Windows' and Linux's were built on 2026-12-09 from `faa0f52`, which
+adds the right stick's description scroll (issue 136) and SDL 3.4.22 to `9db7548`, the commit
+that sets this version, and report 1.6.1 (`--version`; the AppImage's `--help`). The first
+builds, from `9db7548` (Windows `A5F26E6A...D185`, AppImage `B1250F70...3F93`), were not
+released. The Linux zip holds the AppImage alone. The macOS disk image was built on 2026-12-09
+from `d8f4e99` with SDL 3.4.22 (macOS handoff item 204; issue 136 never affected the Mac); its
+first build, with SDL 3.4.16 (`DF643430...357A`), was not released. It holds `KMRP
+Installer.app` 1.6.1, whose 41 files listed in `SHA256SUMS` all match.
 
 | File | Size | SHA-256 |
 | --- | --- | --- |
 | `KMRP-Windows-1.6.1.exe` | 68,107,264 bytes | `EE11F28B3C7328FF818A30C8DB5F7CE4D2DAA57925F608944C6DD36C630ABE26` |
 | `KMRP-Linux-1.6.1-x86_64.AppImage` | 74,852,856 bytes | `60EB3A6E483FE93CEEE3B9742839031B75F27A120C45DB6635D80D2A54E0363C` |
 | `KMRP-Linux-1.6.1-x86_64.zip` | 74,369,602 bytes | `44AE2A4A0959D080664D72A940666D9BD7D86751E13C723AAC6EBE5D2FC5EE55` |
+| `KMRP-macOS-1.6.1.dmg` | 59,919,668 bytes | `2411C5BE17D788583DC934DF4F59E998F5C6CCA41511FD2D66D839267B524182` |
 | `KMRP.kpatch`, inside the Windows installer | 659,462 bytes | `6D20341F396AF3E0B1E9C8F4DAD5830E9428C623C21A8F364D2FC624287AEFA4` |
 | `KOTOR 1 Native Controller Mod + Xbox HUD.kpatch`, inside it | 2,577,615 bytes | `501F2070E514B06C4231B20242604325863FFB2D3216B628D5DFB3385D85CC5B` |
 
