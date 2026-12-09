@@ -187,7 +187,10 @@ update check in any case.
   Up and Down, Left and Right stepping every row (the controller patch hands Left and Right to a
   value button that has its own, as Windows does), and X dropping the changes. In the App Store
   game: the page, a pad's Left on a row, and the reverb starting. Not seen: Auto with headphones
-  plugged in; any of it heard by the maintainer.
+  plugged in. *Corrected the same day:* only the resume of a paused sound was hooked, so
+  footsteps and nearly every other sound had no send and KMRP and Standard sounded alike; the
+  sound's start (`SampleOpenAL::Play`) is hooked now, and the maintainer heard it working in the
+  Dantooine Enclave.
 - **(macOS) 1.6.1's changes on the Mac** (2026-12-08; every item with its state in
   [`docs/macos-handoff-1.6-to-1.6.1.md`](docs/macos-handoff-1.6-to-1.6.1.md), items 145 to 202).
   Ported, built and run through `Test-MacAssets` and the Mac suite, all passing, and checked in

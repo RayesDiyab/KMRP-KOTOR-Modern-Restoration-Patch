@@ -489,4 +489,6 @@ at 3024x1964:
 | Advanced Sound Options | the three rows and their descriptions; Left on the Reverb row stepped KMRP to Standard; X closed without keeping |
 
 The reverb writes its preset files to the sandboxed game's own `TMPDIR`, in the container.
-**Not seen in this game:** play in a room (no save), F8, any of it heard.
+The maintainer played the Dantooine Enclave in this game from the saves copied in, with the build
+before the Play hook ([`macos-reverb.md`](macos-reverb.md), section 3.1): KMRP and Standard
+sounded the same, the fault that hook mended. **Not heard in this game:** the build with it.

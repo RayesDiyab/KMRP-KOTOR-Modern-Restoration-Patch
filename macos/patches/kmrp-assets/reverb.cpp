@@ -1035,8 +1035,13 @@ float Distance(al::ALuint source, float& reference)
 // A 3D source's send: kSend; nearer than its minimum distance (at most 2 m) less under KMRP Reverb,
 // 20 log10(d / start) dB, at most 18; beyond it under Standard Reverb as much more as its direct
 // sound has fallen (the game's rows keep the reverb whole with distance), at most kMostSend.
+// A 2D sound (listener-relative: the sample's position never set, +0x50 clear) has none, as the
+// game's 2D samples have no room effect on Windows.
 float SendFor(al::ALuint source, bool kmrp)
 {
+    al::ALint relative = 0;
+    al::GetSourcei(source, al::SOURCE_RELATIVE, &relative);
+    if (relative) return 0.0f;
     float reference = 1;
     const float d = Distance(source, reference);
     float send = kmrp_asa::kSend;
@@ -1088,7 +1093,7 @@ void UpdateSends()
             continue;
         }
         const float send = SendFor(it->first, kmrp);
-        if (std::fabs(send - it->second) > 0.02f * it->second) {
+        if (std::fabs(send - it->second) > 0.02f * it->second || (send == 0.0f) != (it->second == 0.0f)) {
             SetSend(it->first, send);
             it->second = send;
         }
@@ -1348,15 +1353,30 @@ void Frame()
 
 // ---- the hooks ----------------------------------------------------------------------------------
 
-// SampleOpenAL::Pause(bool) at its entry: a 3D sound about to play gets its send (and the rendering
-// quality Headphones 3D asks for) before it starts. The game's own code runs after.
-extern "C" __attribute__((visibility("default"))) void KmrpSoundPlay(void* sample, int pause)
+// SampleOpenAL::Play (its vtable's slot at 0x10058f060; how a sound starts) and Pause(bool) with
+// false (a paused one going on, slot 0x10058f070) at their entries: the sound about to play is
+// tracked, with its send (and the rendering quality Headphones 3D asks for) set before it starts.
+// Every sound: the game places a 3D one (SetPosition, 0x1000529a8, sets +0x50 and makes the source
+// world-placed) also after it starts, and UpdateSends gives it its send then. *Corrected
+// 2026-12-09:* until then only Pause(false) was hooked and only a sample with +0x50 already set
+// tracked, so the sounds that start through Play, nearly all of them, footsteps too, had no send:
+// no reverb, and KMRP and Standard Reverb sounded the same (the maintainer, in the Enclave).
+static void StartSample(void* sample)
 {
-    if (pause || !Readable(sample, 0x58) || !TheState().ready) return;
-    if (!At<unsigned char>(sample, 0x50)) return;
+    if (!Readable(sample, 0x58) || !TheState().ready) return;
     const al::ALuint source = At<al::ALuint>(sample, 0x18);
     if (!source || !al::IsSource(source)) return;
     Track(source);
+}
+
+extern "C" __attribute__((visibility("default"))) void KmrpSoundStart(void* sample)
+{
+    StartSample(sample);
+}
+
+extern "C" __attribute__((visibility("default"))) void KmrpSoundPlay(void* sample, int pause)
+{
+    if (!pause) StartSample(sample);
 }
 
 // CClientExoAppInternal::UpdateRoom, before GetRoomIndex: the position it was given.

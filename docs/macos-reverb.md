@@ -50,8 +50,11 @@ its description, the page, Left on the Reverb row stepping KMRP to Standard, X d
 `reverb.log` read "ASA reverb found; EAX on, KMRP Reverb, Headphones 3D Auto". The preset files
 go to the sandboxed game's own `TMPDIR`.
 
+**Heard by the maintainer (2026-12-09, Steam, the Enclave):** KMRP and Standard Reverb told apart
+on footsteps after the Play hook (section 3.1), "works perfectly now".
+
 **Not seen:** Auto with real headphones plugged in (with the speakers it read "off (Auto)"); a
-real pad; any of it heard by the maintainer since the brightness change of 2026-12-09.
+real pad.
 
 ## 2. Why Apple's OpenAL
 
@@ -80,9 +83,25 @@ sound, not just KMRP's reverb (**inferred**).
 
 | VA | Bytes stolen | Handler | Purpose | Windows |
 | --- | --- | --- | --- | --- |
-| `0x1000527a4` | `55 48 89 E5 41 56 53` | `KmrpSoundPlay` (rdi, esi) | `SampleOpenAL::Pause(bool)`, esi 0 plays: a 3D sample's AL source gets its send and its HRTF quality before it starts | `K1Miles3D.cpp` |
+| `0x10005271c` | `55 48 89 E5 41 56 53` | `KmrpSoundStart` (rdi) | `SampleOpenAL::Play` (the vtable's slot at `0x10058f060`), how every sound starts: its AL source is tracked, with its send and its HRTF quality set before it starts | `K1Miles3D.cpp` |
+| `0x1000527a4` | `55 48 89 E5 41 56 53` | `KmrpSoundPlay` (rdi, esi) | `SampleOpenAL::Pause(bool)` (slot `0x10058f070`), esi 0 goes on: the same, for a paused sound | `K1Miles3D.cpp` |
 | `0x100269b7a` | `31 D2 48 89 DF 4C 89 F6` | `KmrpRoomPosition` (r14) | `CClientExoAppInternal::UpdateRoom`, before `GetRoomIndex`: the player's position, for the doorway blend | `0x005EE860` |
 | `0x100269bc3` | `49 8B 3E F3 0F 10 43 38` | `KmrpRoomAmbience` (rbx), consumed, exit `0x100269b6f` | the same routine's tail call of `CExoSound::SetDesiredAmbientScale` (`0x100178ac0`): the handler makes it, with KMRP Reverb's doorway blend | `0x005EE8D8` |
+
+A sound is 3D while its source is not listener-relative: the sample's reset (`0x100052658`) makes
+it relative, and SetPosition (`0x1000529a8`) with a position other than 0 sets `+0x50` and makes
+it world-placed, also after it starts. Every frame `UpdateSends` gives a tracked source the send
+for where it is now, and none while it is relative (a 2D sound, as the game's 2D samples have no
+room effect on Windows).
+
+*Corrected 2026-12-09:* until then only `Pause(bool)` was hooked, and only a sample with `+0x50`
+already set was tracked. The only two places the game starts a source are these two
+(`alSourcePlay` in `0x10005271c` and `0x1000527a4`), and sounds start through Play: footsteps and
+nearly every other sound had no send, so no reverb, and KMRP and Standard Reverb sounded the same
+(the maintainer, in the Dantooine Enclave). Found by walking with a scripted pad and logging each
+source's start: after the change the player's footsteps start 1.8 m away, one every 0.39 s, with a
+send of 0.0163 under KMRP Reverb (the nearer-drier rule from 2 m). Heard by the maintainer after
+the change: "works perfectly now".
 
 Every frame (`kmrp::reverb::Frame`, from the module's frame hook) reads the room the game set:
 `CExoSound` at `0x100677cd0`, its internal's int `+0x20` is the environment row

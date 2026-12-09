@@ -276,6 +276,18 @@ type = "pointer"
 source = "rsi"
 type = "int"
 
+# SampleOpenAL::Play at its entry (0x10005271c, the vtable's slot at 0x10058f060), how a sound
+# starts: its source is tracked for its send (KmrpSoundStart). The same prologue as Pause's.
+#   0x10005271c  push rbp; mov rbp, rsp; push r14; push rbx
+[[hooks]]
+address = 0x10005271c
+type = "detour"
+function = "KmrpSoundStart"
+original_bytes = [0x55, 0x48, 0x89, 0xe5, 0x41, 0x56, 0x53]
+[[hooks.parameters]]
+source = "rdi"
+type = "pointer"
+
 # CClientExoAppInternal::UpdateRoom (0x100269b34; Windows 0x005EE860), before its call to
 # CSWCArea::GetRoomIndex, which takes r14 (the position it was given) for the room's index:
 # the position, for the doorway blend at the ambience's call below. Nothing relative in them.
