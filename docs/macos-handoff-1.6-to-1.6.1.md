@@ -194,6 +194,7 @@ Mac's own code needs the change.
 | 200 | The main interface's 12,737-word sweep | optimization list, checked 2026-12-08 | **Done on the Mac 2026-12-08** with 191C: the in-game interface swept by `xbox_hud.cpp`'s table, not word-scanned |
 | 201 | Text draw: one lookup, one hash; resrefs compared in place | optimization list, checked 2026-12-08 | **Done on the Mac 2026-12-08**: one lookup, the hash passed, resrefs compared in place |
 | 202 | Status summary twice; MSAA resolves the whole frame | optimization list, checked 2026-12-08 | Nothing |
+| 203 | The `.kpatch` description names the KPM patches it cannot go with; README KPM tables | uncommitted on 2026-12-09 | **To do**: check the README's Mac table, give `KMRP-macOS.kpatch`'s description the list |
 
 ## Starting on the Mac
 
@@ -1494,6 +1495,25 @@ read while MSAA is on; audit F-05 already defers it to a measurement.
 | 8 | Gate `kmrp-reference.exe` on `-Test` | Other tools use it; a fingerprint instead |
 | 10 | Check the previous backing label first | Breaks the nearest-label rule (item 201) |
 | 11 | `kmrp.dll` skips the status summary | Microseconds, against each patch working alone (item 202) |
+
+## 203. The `.kpatch` description names the KPM patches it cannot go with (Windows 2026-12-09)
+
+**What Windows did.** KMRP's and the controller patch's descriptions, which KPM's app shows,
+end with a short "Not with:" list (`tools/build_native_kpatch.py`, `tools/build_controller_kpatch.py`),
+and every patch in it is in the manifest's `conflicts`. The README's new **KPM Integration**
+section has two tables of KPM's catalog at `760e923`: Windows and Linux, and the Mac's 10
+KOTOR 1 patches.
+
+**For the Mac.** The README's Mac table was written on Windows from KPM's manifests and from
+`macos/README.md`; check each row on the Mac, chiefly two that were read, not measured:
+K1 Marked Empty Containers (KMRP for macOS has the fix, option `marked-empty`) and Post-Combat
+Movement Fix beside the Mac's High FPS Fix (`macos/patches/high-fps-fixes`, which makes
+movement after combat time-based). Semi-Transparent Letterbox and the two Stores patches are
+marked "Not checked". Then give `KMRP-macOS.kpatch`'s description in
+`macos/tools/make_kmrp_patch.py` the same kind of list, for example "Not with: Widescreen
+Patch, Stray Bug Fixes (already in KMRP); with Marked Empty Containers on, K1 Marked Empty
+Containers; with High FPS Fix on, Post-Combat Movement Fix", with the first two already in
+its `conflicts`. Not done on Windows: the Mac's build makes that file.
 
 ## Windows-only changes from 1.6.0 to 1.6.1 (nothing for the Mac)
 

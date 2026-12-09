@@ -99,7 +99,9 @@ PATCH = {
         'matching button prompts, rumble, a Controller Layout screen in Options and an '
         "optional HUD laid out like the original Xbox version's. "
         'Needs no other patch and writes nothing to Override. KMRP installs it as its '
-        'controller support; it works the same on the game without KMRP.'),
+        'controller support; it works the same on the game without KMRP. '
+        # The KPM patch it cannot go with (README, KPM Integration); in 'conflicts' too.
+        'Not with: Expanded Keyboard Control.'),
     'requires': [],
     'conflicts': KMRP_PATCHES + OTHERS,
 }

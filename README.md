@@ -13,7 +13,7 @@ that in the engine itself rather than by swapping artwork: the menus are laid ou
 for the size as the game runs, at the 66 resolutions built in, from 800×600 to
 15360×8640, and at any other size from 4:3 to 32:9. The resolution is chosen in the game, with no reinstall.
 
-[Features](#features) · [Install](#install) · [What it fixes](#what-it-fixes) · [How it works](#how-it-works) · [Build from source](#build-from-source) · [Documentation](#documentation) · [Media coverage](#community-and-media-coverage) · [Licence](#licence-and-attribution)
+[Features](#features) · [Install](#install) · [What it fixes](#what-it-fixes) · [How it works](#how-it-works) · [Build from source](#build-from-source) · [Headless Mode](#headless-mode) · [KPM Integration](#kpm-integration) · [Documentation](#documentation) · [Media coverage](#community-and-media-coverage) · [Licence](#licence-and-attribution)
 
 </div>
 
@@ -326,10 +326,12 @@ Proton: **SteamOS is tested and working** (the maintainer, on a desktop PC with 
 11, with 1.5.1 and with the 1.6 Linux installer); Ubuntu was tested with a development
 build of 1.5. Windows 7 and the Steam Deck: not tested.
 
-### Coming in 1.6.1
+### New in 1.6.1
 
-Not released yet: on `master`, for Windows unless said. Each item, with what was and was
-not tested, is under [Unreleased] in the [changelog](CHANGELOG.md).
+Released on 2026-12-09 for Windows and Linux
+([v1.6.1](https://github.com/RayesDiyab/KMRP-KOTOR-Modern-Restoration-Patch/releases/tag/v1.6.1)),
+for Windows unless said. Each item, with what was and was not tested, is under [1.6.1] in
+the [changelog](CHANGELOG.md).
 
 - **Translations' female lines** (issue 129): the Polish translation and Allard's Russian one
   have a second talk table, `dialogf.tlk`, for the lines that change with the player's sex.
@@ -344,8 +346,8 @@ not tested, is under [Unreleased] in the [changelog](CHANGELOG.md).
   app does not support it ([details](docs/build-514081.md),
   [translations](docs/translated-executables.md)). Played with KGMP, the Polish translation
   and Allard's 1.72.
-- **Unattended installs from the command line**, for modpacks and scripts
-  ([below](#unattended-installs-modpacks-and-scripts-coming-in-161)).
+- **Headless Mode**: install from the command line, for modpacks and scripts
+  ([below](#headless-mode)).
 - **Display Mode:** Fullscreen, Borderless Window or Windowed, in Advanced Graphics (issue 95).
 - **Sound** (issue 117): EAX room reverb through OpenAL Soft, with no DSOAL, on by default;
   KMRP Reverb, each room's reverb from its shape; Headphones 3D.
@@ -371,11 +373,11 @@ not tested, is under [Unreleased] in the [changelog](CHANGELOG.md).
 | | |
 | --- | --- |
 | Game | *Star Wars: Knights of the Old Republic* (2003 PC release) |
-| `swkotor.exe` | One of three builds, and KMRP refuses every other: **Steam's** (`34E6D971…A439F34C88`), **GOG's** (`9C10E045…DEA91435`), or the **4,042,752-byte editable 1.03 build** (`761F9466…C49E9886`). GOG's and the editable build are also accepted with only the standard Large Address Aware bit already set. Coming in 1.6.1: the European build 514081 that the Polish translation and KGMP 1.1 install (`F96AC62B…015D8137`), and Allard's Russian 1.72 (`7B961A14…A75D7628`), each also with the Large Address Aware bit set ([details](docs/build-514081.md)). |
+| `swkotor.exe` | One of three builds, and KMRP refuses every other: **Steam's** (`34E6D971…A439F34C88`), **GOG's** (`9C10E045…DEA91435`), or the **4,042,752-byte editable 1.03 build** (`761F9466…C49E9886`). GOG's and the editable build are also accepted with only the standard Large Address Aware bit already set. Since 1.6.1: the European build 514081 that the Polish translation and KGMP 1.1 install (`F96AC62B…015D8137`), and Allard's Russian 1.72 (`7B961A14…A75D7628`), each also with the Large Address Aware bit set ([details](docs/build-514081.md)). |
 | OS | Windows with .NET Framework 4.x (shipped with Windows 10/11). Linux with Proton: the native Linux installer, or this one through Protontricks; SteamOS is tested and working; Ubuntu was tested with a development build of 1.5; the Steam Deck itself is untested. macOS has its own installer. See [Other platforms](#other-platforms). |
 
 1. Launch KOTOR once so `swkotor.ini` exists.
-2. Download **`KMRP-Windows-1.6.0.exe`** from the [1.6.0 release](https://github.com/RayesDiyab/KMRP-KOTOR-Modern-Restoration-Patch/releases/tag/v1.6.0) and run it. It finds Steam's KOTOR by itself,
+2. Download **`KMRP-Windows-1.6.1.exe`** from the [1.6.1 release](https://github.com/RayesDiyab/KMRP-KOTOR-Modern-Restoration-Patch/releases/tag/v1.6.1) and run it. It finds Steam's KOTOR by itself,
    in any Steam library, and otherwise GOG's; **Browse** picks another `swkotor.exe`.
 3. Choose **Start Patching**. There is no resolution to pick: the game starts at
    your display's current resolution, and every resolution your display supports is
@@ -431,7 +433,7 @@ controller layout to **Gamepad** (KOTOR, the controller icon, Edit Layout, Templ
 Gamepad, Apply), or turn Steam Input off for KOTOR (Properties, Controller). KMRP reads Xbox
 pads, PlayStation, Switch and Steam Deck controllers itself and needs no Steam template.
 
-### With KOTOR Patch Manager
+### KPM Integration
 
 KMRP is two KPM patches, each working without the other: `KMRP.kpatch` and the
 controller patch above. Both combine with other KPM patches. With High FPS Fix on,
@@ -452,43 +454,67 @@ released it. With Marked Empty Containers on, the default, it adds
 - With KPM 0.7.1, tick *Use library proxy* in KPM before pressing Apply (press
   Uninstall All if it is greyed out), or only KPM's Launch starts the game patched.
 - `--export-kpm-patches <folder>` writes the `.kpatch` files out for sharing.
-- **Before ticking other KPM patches, check
-  [docs/kpm-compatibility.md](docs/kpm-compatibility.md).** It lists every patch in KPM's
-  catalog: which KMRP already contains (4 GB, the memory fixes, Movie Patch, Alt Tab Patch:
-  leave them off), which to leave off with KMRP's options (Post-Combat Movement Fix with
-  High FPS Fix; Cube Map Fix and Soft Shadows Fix with Driver Compatibility), and which
-  share no code with KMRP. Never install two copies of the same fix.
+- Never install two copies of the same fix. The tables below say which other KPM patches
+  go with KMRP.
 
 [docs/kpm-edition.md](docs/kpm-edition.md) describes both ways.
 
-### Unattended installs: modpacks and scripts (coming in 1.6.1)
+Which other patches from KPM's catalog to tick beside KMRP. The catalog as of 2026-12-05
+(`760e923`, KPM 0.8.2); every patch, with the measurements, is in
+[docs/kpm-compatibility.md](docs/kpm-compatibility.md).
 
-The Windows installer also runs from a command line, without its window, for modpacks and
-scripts: `detect`, `install`, `verify` and `uninstall`, with presets, every Advanced Setting
-as an option, a JSON config file, `--dry-run`, JSON output and exit codes that say what went
-wrong. It runs the same install as the window, refuses what the window refuses, and never
-writes the player's saved settings. Not in 1.6.0: it comes with the 1.6.1 installer.
+#### KPM for Windows and Linux
 
-**How to reach it.** There is nothing extra to download: it is the same
-`KMRP-Windows-1.6.1.exe`. Double-clicked, it opens the window; given a command, it runs
-without one.
+The 42 KOTOR 1 patches for the Windows game. Linux and the Steam Deck run the Windows game
+under Proton, so this table is theirs too.
 
-1. Open a terminal in the folder that holds the installer: in File Explorer, right-click
-   the folder's empty space and choose **Open in Terminal**, or type `cmd` in the address bar
-   and press Enter.
-2. See the commands: `.\KMRP-Windows-1.6.1.exe --help | Out-Host` in PowerShell (Windows
-   Terminal's default), or `KMRP-Windows-1.6.1.exe --help` in a Command Prompt.
-3. Install, for example:
+| | Reason | KPM patches |
+| --- | --- | --- |
+| **Incompatible** | Fix already included in KMRP | 4GB Memory Patch, Grass Buffer Double Free, Save Game Memory Leak Fix, Texture Bucket Memory Safety, Movie Patch, Alt Tab Patch |
+| **Incompatible** | Changes the same game code as KMRP | Map Texture Patch, Expanded Keyboard Control |
+| **Incompatible** with High FPS Fix on | Fix already included in High FPS Fix | Post-Combat Movement Fix |
+| **Incompatible** with Modern Driver Compatibility on | Fix already included in Modern Driver Compatibility | Cube Map Fix, Soft Shadows Fix |
+| **Not needed** | Installed by KMRP itself (Marked Empty Containers, on by default) | K1 Marked Empty Containers |
+| **Not needed** | Included in KMRP: Display Mode has Borderless Window. Works beside KMRP on GOG and CD | Borderless Fullscreen |
+| **Compatible** | No shared code with KMRP; most not yet played beside it | Additional Console Commands, AurPostString Enabled, Expanded Vanilla Options, Fair Pazaak Turn Order, K1 Alternate Pazaak Turn Order, KOTOR 1 Pazaak KOTOR 2 Speed, Frame Limiter, Grass Rendering Fix, K2-Style Party Transition Rule, Security and Demolitions XP Rewards, Security Spikes, Skill Points INT Modifier Fix, Max Level Increase, Mods Options GUI, More Appearance Body Variations, Numbered Dialogue Replies Past 9, Party Roster Limit 32 (beta), Placeables 2DA Row Limit Expansion, Max Planets Limit Increase, Referenced Model Stealth Fix, Saber Throw Flight SFX, Lane's KotOR Script Extender, ShipBuild False, Semi-Transparent Letterbox |
+| **Compatible**, one of the two | No shared code with KMRP; the two change the same store prompt | Stores: 2500-Credit Confirmation Threshold, Stores: No Confirmation Prompts |
+| **Compatible** | Test and debug patches, no shared code with KMRP | GUI Tests, Shader Debug, Snake |
+
+On the European build 514081 (the Polish translation, KGMP, Allard's Russian translation)
+no KPM patch can be added: KPM's app does not know that executable.
+
+#### KPM for macOS
+
+The 10 KOTOR 1 patches for Aspyr's Mac game. KMRP for macOS is one patch of its own,
+`KMRP-macOS.kpatch`.
+
+| | Reason | KPM patches |
+| --- | --- | --- |
+| **Incompatible** | Fix already included in KMRP, which is built on them | Widescreen Patch (beta), Stray Bug Fixes |
+| **Not needed** | Installed by KMRP's Mac installer | K1 Shader Fixes, MP3 Playback Fix, Anti-Crash Prophylactics |
+| **Incompatible** with Marked Empty Containers on | Fix already included in KMRP | K1 Marked Empty Containers |
+| **Incompatible** with High FPS Fix on | Fix already included in High FPS Fix (read from the code, not played together) | Post-Combat Movement Fix |
+| **Not checked** | Not yet checked on the Mac | Semi-Transparent Letterbox, Stores: 2500-Credit Confirmation Threshold, Stores: No Confirmation Prompts |
+
+### Headless Mode
+
+New in 1.6.1, on Windows: the same `KMRP-Windows-1.6.1.exe` also runs from a command line,
+without its window, for modpacks and scripts. It has four commands, `detect`, `install`,
+`verify` and `uninstall`, every Advanced Setting as an option, presets, JSON output and exit
+codes that say what went wrong. It makes the same install as the window and never changes
+the player's saved settings.
 
 ```bat
-KMRP-Windows-1.6.1.exe install --game-dir "C:\Games\KOTOR" --preset recommended --non-interactive
+KMRP-Windows-1.6.1.exe install --game-dir "C:\Games\KOTOR"
 ```
 
-In PowerShell always pipe it (`| Out-Host`, or `| ConvertFrom-Json` with `--json`): the
-installer is a window program, and unpiped PowerShell neither waits for it nor gets its exit
-code. A batch file waits by itself. The guide, with the exit codes, the JSON output, a config
-file and a modpack example, is [docs/headless-installer.md](docs/headless-installer.md);
-`--help` ends with its address.
+In PowerShell, write `.\KMRP-Windows-1.6.1.exe ... | Out-Host`, or it neither waits nor
+shows anything.
+
+* **[Headless install guide](docs/headless-install-guide.md)**: the short how-to, with the
+  options, the exit codes and a modpack script.
+* [docs/headless-installer.md](docs/headless-installer.md): the full reference, with the JSON
+  output and config files. `--help` ends with its address.
 
 ### Other platforms
 
@@ -507,7 +533,7 @@ the Windows files named above on Windows only. It builds on FTD's Widescreen Pat
 Stray Bug Fixes, and since 1.6 also installs K1 Shader Fixes, the MP3 Playback Fix and
 Anti-Crash Prophylactics from KotOR Patch Manager.
 
-**Linux with Proton, native installer (new in 1.6).** `KMRP-Linux-1.6.0-x86_64.AppImage`:
+**Linux with Proton, native installer (new in 1.6).** `KMRP-Linux-1.6.1-x86_64.AppImage`:
 make it executable and run it. It finds the Steam game, installs and restores as the
 Windows installer does, and prepares KMRP's art under the game's Proton before the first
 start ([design and test record](docs/linux-appimage-installer.md)). Apply New Settings is
@@ -552,17 +578,17 @@ not touch `swkotor.exe`: KPM applies KMRP's patches.
 <summary><b>Command line</b> (same operations, no window)</summary>
 
 ```
-KMRP-Windows-1.6.0.exe --in-place <game.exe> [WIDTHxHEIGHT]
-KMRP-Windows-1.6.0.exe --restore  <game.exe>
-KMRP-Windows-1.6.0.exe --apply-settings <game.exe>
-KMRP-Windows-1.6.0.exe --export-kpm-patches <folder>
+KMRP-Windows-1.6.1.exe --in-place <game.exe> [WIDTHxHEIGHT]
+KMRP-Windows-1.6.1.exe --restore  <game.exe>
+KMRP-Windows-1.6.1.exe --apply-settings <game.exe>
+KMRP-Windows-1.6.1.exe --export-kpm-patches <folder>
 ```
 
 The resolution given to `--in-place` is where `swkotor.ini` starts the game.
 `--apply-settings` is Apply New Settings. `--apply`, which wrote a patched copy of the
 executable, was removed in 1.6. From 1.6.1 the commands `detect`, `install`, `verify` and
 `uninstall` do the same with exit codes and JSON for scripts
-([Unattended installs](#unattended-installs-modpacks-and-scripts-coming-in-161)); these
+([Headless Mode](#headless-mode)); these
 switches stay as they are.
 
 </details>
@@ -570,10 +596,14 @@ switches stay as they are.
 <details>
 <summary><b>On the version number</b></summary>
 
-The current release is **KMRP 1.6**, published on 2026-11-13 and tagged
+The current release is **KMRP 1.6.1**, published on 2026-12-09 and tagged
+[v1.6.1](https://github.com/RayesDiyab/KMRP-KOTOR-Modern-Restoration-Patch/releases/tag/v1.6.1),
+for Windows and Linux; their installers report 1.6.1. It follows **KMRP 1.6**, published on
+2026-11-13 and tagged
 [v1.6.0](https://github.com/RayesDiyab/KMRP-KOTOR-Modern-Restoration-Patch/releases/tag/v1.6.0),
-for Windows, for Linux with its own installer for the first time, and for macOS. Its
-three installers report 1.6.0. Before it, **KMRP 1.5** was published on 2026-10-09 and
+for Windows, for Linux with its own installer for the first time, and for macOS, whose
+three installers report 1.6.0, and a Linux-only pre-release, 1.6.1-beta.1, for the Steam
+Deck (issue 102). Before them, **KMRP 1.5** was published on 2026-10-09 and
 tagged
 [v1.5.0](https://github.com/RayesDiyab/KMRP-KOTOR-Modern-Restoration-Patch/releases/tag/v1.5.0),
 for Windows and, for the first time, for macOS; its installers report 1.5.0.

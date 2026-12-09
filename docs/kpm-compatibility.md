@@ -157,3 +157,15 @@ its output:
 It exits with 1 when a patch overlaps a KMRP part and neither declares the other, which is
 a conflict to add to KMRP's manifest (`tools/build_native_kpatch.py`, `PATCH["conflicts"]`)
 or to report to the other author.
+
+**Checked again on 2026-12-09**, before 1.6.1: a fresh clone of KPM's `master` was still
+`760e923`, and the tool, run on it with KMRP as of `acc3bf6`, gave every row of section 2 as
+before (KMRP 135 spans, 873 bytes). The player-facing summary is the README's **KPM
+Integration**, one table for Windows and Linux and one for the Mac's 10 KOTOR 1 patches (the
+Mac's rows are read from KPM's manifests and from what KMRP's Mac package carries; this tool
+measures only the Windows executables). Since then the two Windows `.kpatch` descriptions,
+which KPM's app shows, end with the patches they cannot go with: KMRP's lists the eight above
+marked **Built in** or **Conflicts** and the three to leave off with High FPS Fixes or K1
+Modern Driver Compatibility, the controller patch's Expanded Keyboard Control. Every patch
+in a "Not with" list is also in that manifest's `conflicts`, so KPM refuses the pair. The
+three to leave off with another patch are not: with KMRP alone they are fine.

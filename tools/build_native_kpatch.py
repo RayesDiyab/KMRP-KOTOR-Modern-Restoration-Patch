@@ -166,7 +166,14 @@ PATCH = {
         'memory fixes and the movie fixes. Map notes are an option you can turn off. '
         'Controller support is a patch of its own, KOTOR 1 Native Controller Mod + '
         'Xbox HUD, which works beside this one. Needs no installer and writes nothing '
-        'to Override.'),
+        'to Override. '
+        # The KPM patches it cannot go with, as the README's KPM Integration table and
+        # docs/kpm-compatibility.md list them; each is in 'conflicts' below too.
+        'Not with: 4GB Memory Patch, Grass Buffer Double Free, Save Game Memory Leak Fix, '
+        'Texture Bucket Memory Safety, Movie Patch and Alt Tab Patch (all already in KMRP), '
+        'Map Texture Patch, Expanded Keyboard Control. Leave Post-Combat Movement Fix off '
+        'with High FPS Fixes, and Cube Map Fix and Soft Shadows Fix off with K1 Modern '
+        'Driver Compatibility.'),
     'requires': [],
     'conflicts': RETIRED + OTHERS,
 }

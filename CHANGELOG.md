@@ -122,15 +122,35 @@ proxy, and it applies the executable changes above as well.
 
 ## [Unreleased]
 
-**1.6.1-beta.1, a Linux-only beta for issue 102.** `PatchVersion` is `1.6.1-beta.1`
-(`AssemblyVersion` and `AssemblyFileVersion` 1.6.1.0). Only the AppImage is meant for
-release, as a GitHub pre-release tagged `v1.6.1-beta.1`. The Windows installer's update check
+## [1.6.1] -- 2026-12-09
+
+**The released files.** Two installers, for the `v1.6.1` release, Windows and Linux;
+`PatchVersion` is `1.6.1`. Their sizes and hashes are recorded here once they are built from
+the commit that sets this version.
+
+**Before it, 1.6.1-beta.1, a Linux-only beta for issue 102.** `PatchVersion` was `1.6.1-beta.1`
+(`AssemblyVersion` and `AssemblyFileVersion` 1.6.1.0). Only the AppImage was released, as a
+GitHub pre-release tagged `v1.6.1-beta.1`. The Windows installer's update check
 asks GitHub's "latest release", which never answers with a pre-release, and its tag reader
 rejects a tag with a suffix, so no 1.6.0 player is offered the beta. A build whose own version
 has a suffix is offered nothing (`UpdateCheck.IsNewer` does not read it); the AppImage has no
 update check in any case.
 
 ### Added
+
+- **Which KOTOR Patch Manager patches go with KMRP, in the README and in KPM itself
+  (2026-12-09).** The README's new **KPM Integration** section has two short tables: every
+  Windows KOTOR 1 patch in KPM's catalog (`760e923`, cloned again that day, unchanged since the
+  2026-12-07 matrix), which Linux and the Steam Deck share, and the 10 for Aspyr's Mac game.
+  KMRP's `.kpatch` description, which KPM's app shows, now ends "Not with:" and the eight
+  catalog patches KMRP contains or conflicts with, plus the three to leave off with High FPS
+  Fixes or K1 Modern Driver Compatibility; the controller patch's ends "Not with: Expanded
+  Keyboard Control". Every patch so named is in that manifest's `conflicts`, as before. The
+  Mac's rows were read, not measured, and its own `.kpatch` is handoff item 203.
+- **Headless Mode guide** ([docs/headless-install-guide.md](docs/headless-install-guide.md)):
+  the command-line install in a page, three steps, the options, the exit codes and a modpack
+  script, beside the full reference. The README's section is now **Headless Mode**, and the
+  links at the top name it and KPM Integration.
 
 - **The Microsoft Store (Xbox) edition is recognised and named (2026-12-08).** The Store's
   KOTOR, installed by the Xbox app (package `Xbox360BackwardCompatibil.PrimaryStarWarsKotOR4C41`,

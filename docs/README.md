@@ -43,6 +43,7 @@ Design and build documentation. Engine analysis lives one level over, in
 | Document | What it covers |
 | --- | --- |
 | [crash-record.md](crash-record.md) | **What KMRP writes when the game crashes**: `KMRP\logs\kmrp-crash.log` and a minidump, how to read an address in them, how the record is installed, and what it does not cover. Measured with a test program that crashes on purpose; not yet seen in a game crash. |
+| [headless-install-guide.md](headless-install-guide.md) | **Headless Mode, the short guide**: install KMRP from a terminal or a modpack script, the options, the exit codes. |
 | [headless-installer.md](headless-installer.md) | **The installer's command line** for modpacks and scripts: `detect`, `install`, `verify`, `uninstall`, presets, the JSON config file, the JSON output, the exit codes and a KGMP example. |
 | [kpm-edition.md](kpm-edition.md) | **KMRP on KOTOR Patch Manager's runtime.** Its first sections are the current state: two patches, nothing in `Override`, the resolution chosen in the game. The rest is the record of the four-patch edition, of which the relocation table and the applier still describe live code. The runtime's build is in [src/kpm-runtime/README.md](../src/kpm-runtime/README.md). |
 | [patcher-ui-build.md](patcher-ui-build.md) | The Windows installer itself: window flow, proportional resize, icon pipeline, embedded resources, build process, transaction safety, and the release checklist. |
