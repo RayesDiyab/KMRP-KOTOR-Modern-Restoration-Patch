@@ -120,6 +120,80 @@ controller support is on. Since 2026-09-29 that runtime is KOTOR Patch
 Manager's own, built from the submodule and loaded through KPM's `binkw32.dll`
 proxy, and it applies the executable changes above as well.
 
+## [Unreleased]
+
+### Controller patch (`kmrp-controller`): glyphs on their text, the Controller Layout at 800x600 and with Scaled Kotor, Key Mapping's tabs
+
+Found by playing the standalone controller patch (`KOTOR 1 Native Controller Mod + Xbox
+HUD`) through every main-menu screen in the unchanged Steam game (`swkotor.exe` SHA-256
+`34E6D971...4C88`, 4,395,008 bytes) with KOTOR Patch Manager 0.8.2 on 2026-12-09. KMRP's
+own module (`kmrp-native.dll`) is not changed: it compiles no controller source
+(`build_native_runtime.cmd`), and the one shared header touched while testing,
+`K1GuiControls.h`, was put back.
+
+**Badges on the game's buttons** (`K1XboxControls.cpp` `ShowK1BadgeOverlay`,
+`K1GlyphSize.h`; the rule in [`docs/controller-glyph-sizing.md`](docs/controller-glyph-sizing.md)):
+
+| Before | Now |
+| --- | --- |
+| A caption the engine broke into lines gave its glyph one line's height, on its last line (since 2026-12-08) | 80% of the button's whole height whatever its lines, on the middle of the whole block's letters (the maintainer, 2026-12-09) |
+| Where the art's own place (baked for a smaller glyph) put the 80% glyph on its caption, it stood there: Y on "Recommended", A on "Controller Layout", X on "Add Feat" at 1280x960 | it stands beside the caption instead |
+| Kept inside a button with too little room, the glyph shrank | it keeps its size and moves outward over the button's border; a centred caption first moves into the room on its other side |
+| A quarter of the fill's height between glyph and caption: 2 px on the 23 px "Controller Layout" button | a quarter of the glyph's height or of the fill's, whichever is more |
+
+Measured at 1280x960 in the unchanged game: every badge on the main menu, Gameplay,
+Attributes, Skills, Feats, the granted-feats box and Add Feat is 80% of its button and
+within half a pixel of its caption letters' middle.
+
+**The Controller Layout screen** (`K1ControllerLayout.cpp`,
+[`docs/controller-layout.md`](docs/controller-layout.md)):
+
+- Every glyph is on the middle of its caption's letters: the drawing's rows (both lines'
+  middle where a caption is stacked), the remapping table's rows with their dots and
+  padlocks, and the footer's buttons. The file had them a pixel or two above.
+- At 800x600, in the game's own interface: "Next target / Next tab" and "Camera / Click:
+  Free look" ran past the board's edges, and now stand on two lines, one piece over the
+  other; "Last menu / Close menu" ran onto RT's glyph, and is now broken over two lines
+  where moving it is not enough; the lower hairline (`DECO_05`, at 568 in the file) lay
+  inside the footer's row of buttons (534 to 574) and the help line was drawn over them,
+  and both now stand above the buttons; the help line wrapped with one line's height, so
+  only its last line showed, and it now grows to the lines it needs (at most three), the
+  table making room; the margin readouts (`DECO_06` to `DECO_09`) step aside where a
+  footer button covers them.
+- With Scaled Kotor 1.4.15 (J and Vriff) at 1920x1080 the captions, the table and the
+  footer stood where 800x600 had them while the drawing was scaled: Scaled Kotor lays a
+  menu out anew in its detour at `CSWGuiPanel::StopLoadFromLayout` (VA `0x0040B8F0`),
+  after the screen took its places. The places are now taken again once that has run
+  (`takeFileRects`). Its font then broke caption words inside boxes exactly as wide as
+  the measured text ("Pau-se", "Intera-ct"), though they fit when drawn; caption boxes
+  now have room to spare on the side their text is not aligned to (`placeCaption`), so
+  the text stands where it did.
+
+**Key Mapping**: LB and RB step through its Movement, Game and Mini Games tabs
+(`K1NativeJoystick.cpp`). The game's tabs never take the focus (their constructor,
+`0x006EDC90`, clears flag 4 on each between `0x006EDFBE` and `0x006EE016`), so the pad
+could not reach Game or Mini Games. The pad clicks the next tab as a mouse would; no wrap.
+
+**The patch's options** in KOTOR Patch Manager name the files where they are since
+2026-10-20: `KMRP\controller.ini` and `KMRP\logs` (`tools/build_controller_kpatch.py`).
+
+**Tested in play**, each with the fixed module (SHA-256 `6C909851...E2F2`):
+
+| Game | Resolution | Screens |
+| --- | --- | --- |
+| Unchanged Steam game, the controller patch alone | 1280x960 windowed | every main-menu screen, Options and its pages, Key Mapping, Controller Layout (view and remapping), character creation |
+| The same with Scaled Kotor 1.4.15 | 1920x1080 windowed | main menu, Options, Gameplay, Key Mapping, Controller Layout (view and remapping), character creation, the first conversation, the Xbox HUD, the Journal pop-up |
+| KMRP 1.6.1 with this module in place of its controller | 3440x1440 windowed | the same screens as with Scaled Kotor |
+
+With KMRP 1.6.1 the main menu's badges are the same as with 1.6.1's own controller to the
+pixel. The Controller Layout differs in two places: "Solo mode" and "Last menu / Close
+menu" no longer run into each other, and the help line is drawn at the captions' size on
+two lines where 1.6.1 fitted it smaller on one.
+
+**Not tested:** saving a remap, other resolutions, the Mac. Under Scaled Kotor the
+conversation reply's A stands against the reply's last letter (Scaled Kotor draws its font
+wider than KMRP measures it); not changed.
+
 ## [1.6.1] -- 2026-12-09
 
 **Released** on 2026-12-09 for Windows, Linux and macOS.

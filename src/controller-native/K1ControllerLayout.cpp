@@ -9,6 +9,7 @@
 #include "KmrpOptions.h"
 #include "K1ButtonRemap.h"
 #include <algorithm>
+#include <climits>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -774,6 +775,49 @@ int fitPicture(void* label, const char* picture, int left, int top, int height, 
     return fallback;
 }
 int textWidth(void* label) { int lh = 0; return labelTextWidth(label, lh); }
+// The middle of a control's caption letters on screen, top to bottom, as the badges on
+// the game's buttons read it (ShowK1BadgeOverlay; K1OptionsPad.h's LettersMiddle): the
+// letters' place in the line from the font's picture (K1CaptionInk.h), the lines where
+// Draw puts them by the string's alignment. `textAt` is the control's CSWGuiText, 0xD0 a
+// label's and 0x154 a button's. INT_MIN where the font cannot be read.
+constexpr std::ptrdiff_t kLabelText = 0xD0, kButtonText = 0x154;
+int lettersMiddle(void* c, std::ptrdiff_t textAt) {
+    if (!c) return INT_MIN;
+    void* const string = At<void*>(static_cast<char*>(c) + textAt, 0x14);
+    double share = 0.0;
+    int line = 0;
+    if (!K1CaptionInk::Letters(string, &share, &line)) return INT_MIN;
+    const int blockTop = At<int>(string, 0x08), blockHeight = At<int>(string, 0x10);
+    const unsigned vertical = At<unsigned char>(string, 0x46) & 0x38u;
+    const int lines = At<int>(string, 0x38) > 1 ? At<int>(string, 0x38) : 1;
+    const int all = lines * line;
+    int top = blockTop;
+    if (vertical == 0x10u) top = blockTop + (blockHeight - all) / 2;
+    else if (vertical == 0x20u) top = blockTop + blockHeight - all;
+    return static_cast<int>(top + (lines - 1) * line / 2.0 + share * line + 0.5);
+}
+// A glyph's label moved up or down so that its middle is on `middle` (every glyph on the
+// middle of its text, the maintainer, 2026-12-09); left alone where that is INT_MIN.
+// A caption piece's box, `width` its measured text: room to spare on the side its text
+// is not held to (a left-aligned text's right, a right-aligned one's left, half on each
+// side of a centred one), so the text stands where it did and the game never breaks
+// it. With Scaled Kotor the game broke the words of boxes exactly as wide as the text
+// ("Pau-se", "Intera-ct" at 1920x1080, 2026-12-09), though they fit when drawn.
+void placeCaption(void* c, int left, int top, int width, int height) {
+    const int spare = width / 2 + height;
+    const unsigned align = At<unsigned>(c, kLabelText + 0x18 + 0x38) & 7u;
+    if (align == 4u) place(c, left - spare, top, width + spare, height);
+    else if (align == 2u) place(c, left - spare / 2, top, width + spare, height);
+    else place(c, left, top, width + spare, height);
+}
+// The glyph's middle afterwards.
+int onLetters(void* glyph, int middle) {
+    const int* g = rectOf(glyph);
+    if (middle == INT_MIN) return g[1] + g[3] / 2;
+    const int r[4] = {g[0], middle - g[3] / 2, g[2], g[3]};
+    setExtentIfChanged(glyph, r);
+    return middle;
+}
 void* rowGlyph(int row) { return owned[K1_LAYOUT_FIXED + row]; }
 void* rowText(int row) { return owned[K1_LAYOUT_FIXED + K1_LAYOUT_ROWS + row]; }
 void* deco(int i) { return owned[K1_LAYOUT_FIXED + 2 * K1_LAYOUT_ROWS + i]; }
@@ -797,6 +841,20 @@ bool canDefault() {
     return !(view ? KmrpRemapSavedK1() : editor.mapping).IsDefault();
 }
 
+// The places every layout starts from, as the screen has them before anything here moved
+// them: the help line's, Back's and its glyph's, and each row's caption box. Taken as the
+// screen is made and again once the file is let go (StopLoadFromLayout), since another
+// patch may lay the screen out anew there: Scaled Kotor scales every control of a menu in
+// it (its scaleMenuPanelTree, a detour at 0x0040B8F0), and with the places taken before,
+// the captions, the table and the footer stood where 800x600 had them while the drawing and
+// the glyphs were scaled (1920x1080, 2026-12-09).
+void takeFileRects() {
+    std::memcpy(rm.help, rectOf(owned[9]), sizeof rm.help);
+    std::memcpy(rm.back, rectOf(owned[1]), sizeof rm.back);
+    std::memcpy(rm.backGlyph, rectOf(owned[K1_LAYOUT_BACK_GLYPH]), sizeof rm.backGlyph);
+    for (int row = 0; row < K1_LAYOUT_ROWS; ++row) std::memcpy(rm.text[row], rectOf(rowText(row)), sizeof rm.text[row]);
+}
+
 // Made as the screen opens, before the file is let go (StopLoadFromLayout).
 bool buildRemap(void* p) {
     rm = Remap{};
@@ -804,10 +862,7 @@ bool buildRemap(void* p) {
     void* help = owned[9];
     void* backButton = owned[1];
     rm.backButton = backButton;
-    std::memcpy(rm.help, rectOf(help), sizeof rm.help);
-    std::memcpy(rm.back, rectOf(backButton), sizeof rm.back);
-    std::memcpy(rm.backGlyph, rectOf(owned[K1_LAYOUT_BACK_GLYPH]), sizeof rm.backGlyph);
-    for (int row = 0; row < K1_LAYOUT_ROWS; ++row) std::memcpy(rm.text[row], rectOf(rowText(row)), sizeof rm.text[row]);
+    takeFileRects();
     for (int b = 0; b < kRemapRows; ++b) {
         // The frame: a button with no picture of its own, whose focus draws the game's.
         void* frame = bindAppend(p, "BTN_BACK", true);
@@ -908,6 +963,9 @@ bool buildRemap(void* p) {
     return true;
 }
 
+// The help line's height as laid out, one line or more (layoutRemap).
+int helpBoxH = 0;
+
 // The drawing, in the view (and under its Default box): each button's row, its caption
 // from the glyph outwards, its frame, dot and padlock, the fixed rows grey, and the two
 // captions above the diagram apart.
@@ -946,19 +1004,55 @@ void layoutDrawing(void* focus, char family) {
         const int aw = textWidth(action) + 4, fw = fixedText[0] ? textWidth(fixed) + 4 : 0;
         const bool before = kFixedBefore[b][0] != 0;
         int pieces[2][2];            // left and width of the first and second piece
-        const int total = aw + (fw ? fw + space : 0);
-        const int start = leftSide(row) ? g[0] - gap - total : g[0] + g[2] + gap;
         void* first = before ? fixed : action;
         void* second = before ? action : fixed;
         const int w1 = before ? fw : aw, w2 = before ? aw : fw;
-        pieces[0][0] = start; pieces[0][1] = w1;
-        pieces[1][0] = start + w1 + (w1 && w2 ? space : 0); pieces[1][1] = w2;
-        place(first, pieces[0][0], t[1], pieces[0][1], t[3]);
-        if (w2) place(second, pieces[1][0], t[1], pieces[1][1], t[3]);
+        int total = aw + (fw ? fw + space : 0);
+        int start = leftSide(row) ? g[0] - gap - total : g[0] + g[2] + gap;
+        // Where one line would run past the board's edge, the two pieces stand one over
+        // the other, each from the glyph outwards, on the row's middle line between
+        // them: in the game's own interface at 800x600 "Next target / Next tab" and
+        // "Camera / Click: Free look" were cut off at the board's edges (2026-12-09).
+        int lineH = 0;
+        labelTextWidth(action, lineH);
+        const int edge = g[3] / 2;
+        const int boardW = rectOf(current)[2];
+        const bool stacked = w1 && w2 && lineH > 0 &&
+            (leftSide(row) ? start < edge : start + total > boardW - edge);
+        int captionTop = g[1], captionBottom = g[1] + g[3];      // one line: the frame as before
+        if (stacked) {
+            total = (std::max)(w1, w2);
+            start = leftSide(row) ? g[0] - gap - total : g[0] + g[2] + gap;
+            const int x1 = leftSide(row) ? g[0] - gap - w1 : start;
+            const int x2 = leftSide(row) ? g[0] - gap - w2 : start;
+            placeCaption(first, x1, t[1] - lineH / 2, w1, t[3]);
+            placeCaption(second, x2, t[1] + (lineH + 1) / 2, w2, t[3]);
+            captionTop = t[1] + t[3] / 2 - lineH;
+            captionBottom = captionTop + 2 * lineH;
+        } else {
+            pieces[0][0] = start; pieces[0][1] = w1;
+            pieces[1][0] = start + w1 + (w1 && w2 ? space : 0); pieces[1][1] = w2;
+            placeCaption(first, pieces[0][0], t[1], pieces[0][1], t[3]);
+            if (w2) placeCaption(second, pieces[1][0], t[1], pieces[1][1], t[3]);
+        }
+        // The glyph on the middle of its caption's letters, both lines' where it has two
+        // (the maintainer, 2026-12-09: every glyph on the middle of its text); the file
+        // had it a pixel or two above them. `g` is the glyph's rectangle, so what follows
+        // is placed by where it is now.
+        {
+            const int m1 = w1 ? lettersMiddle(first, kLabelText) : INT_MIN;
+            const int m2 = w2 ? lettersMiddle(second, kLabelText) : INT_MIN;
+            int middle = INT_MIN;
+            if (stacked && m1 != INT_MIN && m2 != INT_MIN) middle = (m1 + m2 + 1) / 2;
+            else if (!stacked) middle = m1 != INT_MIN ? m1 : m2;
+            onLetters(glyph, middle);
+        }
         // The frame round the glyph and the caption, a sixth of the glyph clear.
         const int pad = g[3] / 6;
         const int left = (std::min)(g[0], start) - pad, right = (std::max)(g[0] + g[2], start + total) + pad;
-        place(rm.frame[b], left, g[1] - pad, right - left, g[3] + 2 * pad);
+        const int frameTop = (std::min)(g[1], captionTop) - pad;
+        const int frameBottom = (std::max)(g[1] + g[3], captionBottom) + pad;
+        place(rm.frame[b], left, frameTop, right - left, frameBottom - frameTop);
         // A changed button's dot, outside the frame at the row's outer end.
         const bool changed = shown_action >= 0 && shown_action != b && !waiting;
         const int dotSize = g[3] * 3 / 10;
@@ -997,22 +1091,47 @@ void layoutDrawing(void* focus, char family) {
         void* const startText = rowText(kRowStart);
         const int* bt = rm.text[kRowBack];
         const int* st = rm.text[kRowStart];
-        const int bw = textWidth(backText), sw = textWidth(startText);
+        int lineH = 0;
+        const int bw = textWidth(backText), sw = labelTextWidth(startText, lineH);
         const int bc = bt[0] + bt[2] / 2, sc = st[0] + st[2] / 2;
         const int gap = bt[3] * 12 / 26;           // TOP_CAPTION_GAP in TOP_CAPTION_H
-        const int shortBy = (bw + sw) / 2 + gap - (sc - bc);
+        const int* lt = rectOf(rowGlyph(KmrpRemap::LayoutRow[KmrpRemap::LT]));
+        const int* rt = rectOf(rowGlyph(KmrpRemap::LayoutRow[KmrpRemap::RT]));
+        // How far each caption moves for Start's caption `width` wide: Start's only as
+        // far as RT's glyph allows, Back's the rest; true when that is enough.
         int moveBack = 0, moveStart = 0;
-        if (shortBy > 0) {
-            const int* lt = rectOf(rowGlyph(KmrpRemap::LayoutRow[KmrpRemap::LT]));
-            const int* rt = rectOf(rowGlyph(KmrpRemap::LayoutRow[KmrpRemap::RT]));
+        auto apart = [&](int width) {
+            moveBack = moveStart = 0;
+            const int shortBy = (bw + width) / 2 + gap - (sc - bc);
+            if (shortBy <= 0) return true;
             const int roomLeft = (std::max)(0, bc - bw / 2 - (lt[0] + lt[2] + gap));
-            const int roomRight = (std::max)(0, rt[0] - gap - (sc + sw / 2));
+            const int roomRight = (std::max)(0, rt[0] - gap - (sc + width / 2));
             moveStart = (std::min)(roomRight, shortBy / 2);
             moveBack = (std::min)(roomLeft, shortBy - moveStart);
             moveStart = (std::min)(roomRight, shortBy - moveBack);
+            return moveBack + moveStart >= shortBy;
+        };
+        // Where even that is not enough, Start's caption is broken over two lines, in a
+        // box three fifths of its width and one line taller, grown upwards: in the game's
+        // own interface at 800x600 "Last menu / Close menu" (229 px) ran onto RT's glyph
+        // (2026-12-09).
+        bool twoLines = false;
+        int boxW = st[2];
+        // Apart from Back's, and clear of RT's glyph: the two may meet without Back's.
+        const bool fits = apart(sw);
+        const bool clearOfRt = sc + moveStart + (sw + 1) / 2 <= rt[0] - gap / 2;
+        if ((!fits || !clearOfRt) && lineH > 0) {
+            const int narrow = (sw * 3 + 4) / 5;
+            twoLines = true;
+            boxW = narrow;
+            apart(narrow);
         }
         place(backText, bt[0] - moveBack, bt[1], bt[2], bt[3]);
-        place(startText, st[0] + moveStart, st[1], st[2], st[3]);
+        if (twoLines) {
+            place(startText, sc + moveStart - boxW / 2, st[1] - lineH, boxW, st[3] + lineH);
+        } else {
+            place(startText, st[0] + moveStart, st[1], st[2], st[3]);
+        }
     }
 }
 
@@ -1029,7 +1148,7 @@ void layoutTable(void* focus, char family) {
     const int helpH = rm.help[3];
     const int boxH = rm.text[kRowBack][3];
     const int top = headLine[1] + headLine[3] + helpH / 2;
-    const int bottom = rectOf(deco(5))[1] - helpH - helpH / 4 - helpH / 2;
+    const int bottom = rectOf(deco(5))[1] - (std::max)(helpH, helpBoxH) - helpH / 4 - helpH / 2;
     const int rows2 = 2 * (1 + kRemapRows + kStayRows) + 1;     // in half rows
     const int rowH = (std::max)(1, (std::min)(boxH, (bottom - top) * 2 / rows2));
     const int pic = rowH * 4 / 5, dot = pic * 3 / 10, lock = pic * 11 / 20;
@@ -1045,7 +1164,7 @@ void layoutTable(void* focus, char family) {
     const int tableTop = top + ((bottom - top) - height) / 2;
     const int nameX = left + pad, buttonX = nameX + nameW + colGap;
     const int lineH = (std::max)(1, headLine[3]);
-    auto name = [&](void* c, int x, int w, int y) { place(c, x, y + (rowH - boxH) / 2, w, boxH); };
+    auto name = [&](void* c, int x, int w, int y) { placeCaption(c, x, y + (rowH - boxH) / 2, w, boxH); };
     name(rm.head[0], nameX, nameW, tableTop);
     name(rm.head[1], buttonX, buttonW, tableTop);
     place(rm.line[0], left, tableTop + rowH - lineH / 2, width, lineH);
@@ -1064,8 +1183,10 @@ void layoutTable(void* focus, char family) {
         char resref[16] = {};
         if (!none) sprintf_s(resref, "kmr%crm%s", family, KmrpRemap::GlyphCodes[button]);
         const int shown = fitPicture(rm.actionGlyph[a], none ? kAsk : resref, buttonX, y, rowH, pic);
+        // On the middle of its row's letters, and its dot with it.
+        const int mid = onLetters(rm.actionGlyph[a], lettersMiddle(rm.actionText[a], kLabelText));
         At<float>(rm.actionGlyph[a], 0x70 + 0x0C) = faded ? 0.35f : 1.0f;
-        place(rm.dot[a], buttonX + shown + pad, y + (rowH - dot) / 2, dot, dot);
+        place(rm.dot[a], buttonX + shown + pad, mid - dot / 2, dot, dot);
         showControl(rm.dot[a], !none && button != a);
     }
     // The rows that stay, under a line half a row down: grey, each with its padlock.
@@ -1079,8 +1200,9 @@ void layoutTable(void* focus, char family) {
         char resref[16] = {};
         sprintf_s(resref, "kmr%clyt%02d", family, kStay[s].row);
         const int shown = fitPicture(rm.stayGlyph[s], resref, buttonX, y, rowH, pic);
+        const int mid = onLetters(rm.stayGlyph[s], lettersMiddle(rm.stayText[s], kLabelText));
         At<float>(rm.stayGlyph[s], 0x70 + 0x0C) = listening ? 0.35f : 1.0f;
-        place(locks[s], buttonX + shown + pad, y + (rowH - lock) / 2, lock, lock);
+        place(locks[s], buttonX + shown + pad, mid - lock / 2, lock, lock);
     }
 }
 
@@ -1088,6 +1210,16 @@ void layoutTable(void* focus, char family) {
 void layoutRemap() {
     if (!rm.built || !current) return;
     void* const focus = At<void*>(current, 0x1C);
+    // The lower hairline above the footer's buttons. At 800x600 the file has it at 568,
+    // inside the buttons' row (534 to 574), and the help line, which stands above it,
+    // was drawn over the buttons (seen in the game's own interface, 2026-12-09). Moved
+    // half a help line above the buttons; the help line and the table follow it.
+    {
+        const int* l = rectOf(deco(5));
+        if (l[3] >= 0 && l[1] + l[3] > rm.back[1]) {
+            place(deco(5), l[0], rm.back[1] - rm.help[3] / 2 - l[3], l[2], l[3]);
+        }
+    }
     const char family = KmrpGlyphLetterK1();
     // The table while remapping (and under its Unsaved Changes box), the drawing in the
     // view and under its Default box. Each hides the other's controls.
@@ -1107,19 +1239,12 @@ void layoutRemap() {
         showControl(rm.stayText[s], table);
         showControl(rm.stayGlyph[s], table);
     }
-    if (table) {
-        for (void* c : rm.fixed) showControl(c, false);
-        layoutTable(focus, family);
-    } else {
-        layoutDrawing(focus, family);
-    }
     // The footer: what A does, between the line and the buttons, and Default, Save (Remap
     // in the view) and Back, each with its pad button. The help line above the line.
     void* const help = owned[9];
     void* const line = deco(5);
     const int* l = rectOf(line);
     const int helpH = rm.help[3];
-    place(help, rm.help[0], l[1] - helpH - helpH / 4, rm.help[2], helpH);
     const bool complete = editor.Complete();
     const bool padHere = KmrpPadPresentK1();
     if (!table && !padHere) {
@@ -1139,6 +1264,25 @@ void layoutRemap() {
                   missing >= 0 ? kActionNames[missing] : "An action");
         setText(help, text);
         setColour(help, kOrange);
+    }
+    // As many lines as the text needs in the file's width, grown upwards from where one
+    // line stood: at 800x600 the view's line wraps, and with one line's height only its
+    // last line was drawn (2026-12-09). The table leaves room for them (layoutTable).
+    {
+        int lh = 0;
+        const int hw = labelTextWidth(help, lh);
+        int lines = 1;
+        if (lh > 0 && rm.help[2] > 0 && hw > rm.help[2]) {
+            lines = (std::min)(3, (hw * 11 / 10) / rm.help[2] + 1);     // a tenth for the word breaks
+        }
+        helpBoxH = (std::max)(helpH, lines * lh + (helpH - (std::min)(helpH, lh)));
+        place(help, rm.help[0], l[1] - helpBoxH - helpH / 4, rm.help[2], helpBoxH);
+    }
+    if (table) {
+        for (void* c : rm.fixed) showControl(c, false);
+        layoutTable(focus, family);
+    } else {
+        layoutDrawing(focus, family);
     }
     const int bh = rm.back[3];
     const int middle = rm.back[0] + rm.back[2] / 2;
@@ -1180,6 +1324,21 @@ void layoutRemap() {
         if (footer[i].code) sprintf_s(resref, "kmr%crm%s", family, footer[i].code);
         else sprintf_s(resref, "kmr%clytbk", family);
         fitPicture(footer[i].glyph, resref, x + gx, rm.back[1], bh, gs);
+        onLetters(footer[i].glyph, lettersMiddle(footer[i].button, kButtonText));
+    }
+    // The readouts and margin art (DECO_06 to DECO_09) step aside where a footer button
+    // covers them: at 800x600 the lower readout stood under Back (2026-12-09).
+    {
+        for (int d = 6; d < K1_LAYOUT_DECOR; ++d) {
+            const int* r = rectOf(deco(d));
+            bool hit = false;
+            for (int i = view ? 1 : 0; i < 4 && !hit; ++i) {
+                const int* b = rectOf(footer[i].button);
+                hit = r[2] > 0 && r[3] > 0 && r[0] < b[0] + b[2] && b[0] < r[0] + r[2] &&
+                      r[1] < b[1] + b[3] && b[1] < r[1] + r[3];
+            }
+            showControl(deco(d), !hit);
+        }
     }
     // Save while the layout cannot be saved, Remap while no pad answers, and Default
     // while the layout already is the default: grey, the glyph faint.
@@ -1755,6 +1914,7 @@ void ControllerLayoutFrameK1(void* manager) {
             editor = KmrpRemap::Editor(KmrpRemapSavedK1());
             if (complete && !buildRemap(p)) complete = false;
             EngineFn<Simple>(0x40B8F0)(p);
+            if (complete) takeFileRects();      // as another patch may have laid it out anew (takeFileRects)
             if (!complete) { destroy(p,nullptr,1); return; }
             EngineFn<Event>(0x41AB20)(backButton,0x27,p,reinterpret_cast<void*>(&back));
             // Opened in View: nothing there is a place for the focus; the screen's

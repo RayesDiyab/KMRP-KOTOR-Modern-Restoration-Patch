@@ -36,10 +36,17 @@ The maintainer's rule (issue 131, 2026-12-07 and 2026-12-08):
 - A glyph is **80% as tall as the element it belongs to**, with 10% clear above and 10%
   below, on the element's middle line.
 - Its width follows from its own proportions. Width and height never change apart.
-- The element is what the glyph belongs to as laid out now: a **button**'s rectangle, or
-  **one line of text**. A text that wraps gives its glyph the height of one line, and
-  the glyph stands on the last line. A three-line reply gets the same glyph as a
-  one-line reply.
+- The element is what the glyph belongs to as laid out now: a **button**'s whole
+  rectangle, whatever lines its caption has, with the glyph on the middle of the caption's
+  letters (the maintainer, 2026-12-09: "make all buttons centered vertically on the text";
+  "Size should be 80% of the buttons whole vertical height"), or, for a conversation
+  reply, **one line of text**: a reply that wraps gives its glyph the height of one line,
+  and the glyph stands on the last line. A three-line reply gets the same glyph as a
+  one-line reply. From 2026-12-08 to 2026-12-09 a button whose caption wrapped also gave
+  its glyph one line's height, on its last line.
+- The glyph is never made smaller to fit. Where a button has too little room beside its
+  caption, a centred caption moves into the room on its other side, and then the glyph
+  moves outward over the button's border (since 2026-12-09; before, it shrank).
 - **One exception: the A after a conversation reply is 100% of that line**, not 80%
   (the maintainer, 2026-12-08, after seeing it at 80%: "in dialog, can you make the
   glyph size 100%, not 80%?"). Its element is still the reply's last line and it is
@@ -92,8 +99,8 @@ Paths are under `src/controller-native/`. The W numbers are the audit's.
 
 | Audit | Where | What | Element |
 | --- | --- | --- | --- |
-| W1 to W3, W8 | `K1XboxControls.cpp` `ShowK1BadgeOverlay` | every caption badge on a game button | the button's whole rectangle (until 2026-12-09 its fill area); one caption line when the caption wraps |
-| W4 | same, through `ShowK1BackedBadge` | Level Up, Auto Level Up | the button's own height; one line when its caption wraps |
+| W1 to W3, W8 | `K1XboxControls.cpp` `ShowK1BadgeOverlay` | every caption badge on a game button | the button's whole rectangle (until 2026-12-09 its fill area, and one caption line when the caption wrapped); on the middle of the caption's letters, the whole block's |
+| W4 | same, through `ShowK1BackedBadge` | Level Up, Auto Level Up | the button's own height (one line when its caption wrapped, until 2026-12-09) |
 | W9 | `K1ControllerLayout.cpp` `updateConfirmBadges` (`fitA`) | confirmation boxes' A | the button |
 | W10 | same, `updateDialogBadges` | dialogue reply A | **the reply's last line**, placed after its last letter; **100%** of it, the one exception |
 | W11 | same, `updateSummaryBadge` | Journal pop-up A | OK |
@@ -147,7 +154,12 @@ after the choice) and shown to the maintainer in the game on 2026-12-08:
 - **A wrapped caption by the whole button** instead of one line. No button caption
   wrapped anywhere tried (3440x1440 and 800x600, English and Russian), so the two looked
   the same. One line was kept, which is the rule as asked: a glyph is as big as one line
-  of its text.
+  of its text. **Reversed on 2026-12-09** by the maintainer's rule above: every button's
+  glyph is 80% of the whole button, on the middle of its caption's letters. Conversation
+  replies keep one line.
+- **Shrinking a glyph that has too little room in its button** (the behaviour until
+  2026-12-09). It broke the 80% rule on the game's small buttons; the glyph now moves
+  outward instead (section 1).
 
 ## 5. What is deliberately not changed
 
@@ -167,6 +179,10 @@ after the choice) and shown to the maintainer in the game on 2026-12-08:
   such areas of 5886.
 - A square picture's glyph (`SquarePictureSide`) is exactly 80% only for a glyph as
   tall as it is wide or taller. A wide one, LB or Start, comes out shorter.
+- Measured on 2026-12-09 at 1280x960 in the unchanged Steam game with the controller patch
+  alone: every badge on the main menu, Gameplay, Attributes, Skills, Feats, the
+  granted-feats box and Add Feat is 80% of its button and within half a pixel of its
+  caption letters' middle (the glyph's ink rows against the caption's yellow rows).
 - **Untested in play:** a wrapped button caption (none was found), the R3 party cue
   (no save at hand shows it), the Pazaak title glyphs, the pause notice and the combat
   message. These were checked by reading the code and by `Test-BadgeShape.py`.

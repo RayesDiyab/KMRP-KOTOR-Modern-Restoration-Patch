@@ -3486,6 +3486,48 @@ void PressListedButtonK1(void* panel, void* button)
         button, K1_GUI_EVENT_CONFIRM, 1);
 }
 
+// Key Mapping's three tabs, Movement, Game and Mini Games: LB and RB step along them, as
+// LT and RT do along the in-game menu's tabs. The game's tabs cannot take the focus (their
+// constructor clears flag 4 on each, 0x006EDFBE to 0x006EE016), so until 2026-12-09 the
+// pad could not reach Game or Mini Games at all. The constructor (0x006EDC90) builds
+// BTN_Filter_Move at +0x6FC, BTN_Filter_Game at +0x8C0 and BTN_Filter_Mini at +0xA84; each
+// one's click (0x27; 0x006ED390, 0x006ED3E0, 0x006ED430) writes 0, 1 or 2 to +0xF28 and
+// fills the list for it. The pad clicks the next tab, as a mouse would.
+constexpr std::size_t K1_KEY_MAPPING_TABS[] = {0x06FC, 0x08C0, 0x0A84};
+constexpr std::size_t K1_KEY_MAPPING_TAB_INDEX = 0x0F28;
+
+bool IsKeyMappingK1(void* panel)
+{
+    return LooksLikePointerK1(panel) &&
+           *reinterpret_cast<std::uintptr_t*>(panel) == K1_KEY_MAPPINGS_PANEL_VTABLE;
+}
+
+void StepKeyMappingTabK1(void* panel, int step)
+{
+    if (!IsKeyMappingK1(panel) || !IsReadableK1(panel, K1_KEY_MAPPING_TAB_INDEX + sizeof(int))) {
+        return;
+    }
+    const int count = static_cast<int>(sizeof(K1_KEY_MAPPING_TABS) / sizeof(K1_KEY_MAPPING_TABS[0]));
+    const int now = *FieldAt<int>(panel, K1_KEY_MAPPING_TAB_INDEX);
+    if (now < 0 || now >= count) {
+        return;
+    }
+    const int next = now + step;
+    if (next < 0 || next >= count) {
+        return;                         // no wrap, as the in-game menu's tabs
+    }
+    void* const tab = static_cast<char*>(panel) + K1_KEY_MAPPING_TABS[next];
+    if ((*FieldAt<std::uint32_t>(tab, K1_CTL_FLAGS) & K1_CTL_FLAG_VISIBLE) == 0) {
+        return;
+    }
+    using HandleFn = void(__thiscall*)(void*, int, int);
+    reinterpret_cast<HandleFn>((*reinterpret_cast<void***>(tab))[K1_VTABLE_HANDLE_INPUT / 4])(
+        tab, K1_GUI_EVENT_CONFIRM, 1);
+}
+
+void KeyMappingPrevTabK1(void* panel) { StepKeyMappingTabK1(panel, -1); }
+void KeyMappingNextTabK1(void* panel) { StepKeyMappingTabK1(panel, 1); }
+
 bool HasOkButtonK1(void* panel) { return ListedButtonK1(panel, K1_OK_BUTTONS) != nullptr; }
 void PressOkK1(void* panel) { PressListedButtonK1(panel, ListedButtonK1(panel, K1_OK_BUTTONS)); }
 bool HasCancelButtonK1(void* panel) { return ListedButtonK1(panel, K1_CANCEL_BUTTONS) != nullptr; }
@@ -3878,6 +3920,10 @@ constexpr ButtonRemapK1 K1_BUTTON_REMAPS[] = {
     { K1_FEATS_DISPATCHER,   0x76, K1_EVENT_A,     "X: Add Feat (Feats)", FeatsAddK1 },
     { 0,                     0x77, K1_EVENT_Y,     "Y: Default (settings)", PressDefaultK1,
       HasDefaultButtonK1 },
+    { 0,                     0x78, K1_EVENT_DESC_UP, "LB: previous tab (Key Mapping)", KeyMappingPrevTabK1,
+      IsKeyMappingK1 },
+    { 0,                     0x79, K1_EVENT_BLACK, "RB: next tab (Key Mapping)", KeyMappingNextTabK1,
+      IsKeyMappingK1 },
     { 0,                     0x76, K1_EVENT_X,     "X: OK (Advanced Graphics, Advanced Sound), Assemble (workbench)", PressOkK1,
       HasOkButtonK1 },
     { 0,                     0x76, K1_EVENT_X,     "X: Cancel (character creation)", PressCancelK1,

@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <climits>
 #include <cstdio>
 #include <windows.h>
 #include "K1EngineAddresses.h"
@@ -3030,7 +3031,7 @@ bool ShowK1BadgeOverlay(void* control, const char resref[16], int tall = 0, bool
     // caption there is another font's: beside KMRP at 3440x1440 the main menu's four
     // equal rows had their A 85 px left of the caption and Quit, whose row is another
     // shape, 17 px (seen 2026-10-09). There every badge stands beside its caption.
-    const bool whereMade = asMade && tall <= 0 && width == shape->width && height == shape->height;
+    bool whereMade = asMade && tall <= 0 && width == shape->width && height == shape->height;
     // The glyph itself, drawn on the label at exactly its size (K1BadgeTexture). Without it
     // the button keeps the badge texture on its fill, as made (SetK1ControllerPromptFill).
     const std::string glyphName = std::string(1, resref[3]) + "/" + (shape->glyphName ? shape->glyphName : "");
@@ -3088,20 +3089,9 @@ bool ShowK1BadgeOverlay(void* control, const char resref[16], int tall = 0, bool
     if (tall > 0) {
         height = tall < at.height ? tall : at.height;
     }
-    // A caption the engine has broken into lines gives its glyph the height of one line,
-    // not the button's, and the glyph stands on its last (the maintainer, 2026-12-08: a
-    // glyph is as big as one line of its text, never the whole block).
-    void* const captionString = *reinterpret_cast<void**>(
-        static_cast<char*>(control) + K1_BUTTON_TEXT_OFFSET + K1_TEXT_STRING_OFFSET);
-    const int captionLines = IsReadableK1(captionString, 0x3C)
-        ? *reinterpret_cast<const int*>(static_cast<char*>(captionString) + 0x38) : 1;
-    const bool byLastLine = captionLines > 1;
-    if (byLastLine) {
-        int oneLine = 0;
-        if (MeasureK1Caption(control, &oneLine) > 0 && oneLine > 0 && oneLine < element) {
-            element = oneLine;
-        }
-    }
+    // Every button the same: 80% of its whole height, a caption broken into lines too
+    // (the maintainer, 2026-12-09; from 2026-12-08 until then such a caption gave its
+    // glyph the height of one line and had it on its last).
     // The glyph's size: the one rule (K1GlyphSize.h, issue 131), 80% of the element's
     // height, as wide as the glyph's own proportions make it and no wider than the fill.
     // Until 2026-12-09 the element was the fill area, not the button.
@@ -3113,6 +3103,29 @@ bool ShowK1BadgeOverlay(void* control, const char resref[16], int tall = 0, bool
         const KmrpRect fitted = KmrpGlyphSize::Fit(0, 0, element, glyph->width, glyph->height, tall > 0 ? 0 : width);
         wanted.width = fitted.width;
         wanted.height = fitted.height;
+    }
+    // The art's place was made for the glyph the build baked in, smaller than the 80%
+    // one: on the game's small buttons the 80% glyph, centred there, stood on its
+    // caption (Y on "Recommended", A on "Controller Layout", X on "Add Feat" at
+    // 1280x960, 2026-12-09). Where it would, it stands beside the caption instead.
+    if (whereMade) {
+        int captionLine = 0;
+        if (const int caption = MeasureK1Caption(control, &captionLine)) {
+            const K1BadgeRect text = entry->textMoved ? entry->textWas
+                : *reinterpret_cast<const K1BadgeRect*>(
+                    static_cast<char*>(control) + K1_BUTTON_TEXT_OFFSET + K1_TEXT_EXTENT_OFFSET);
+            const int captionMiddle = text.width > 0 ? text.left + text.width / 2 : at.left + at.width / 2;
+            const int captionLeft = captionMiddle - caption / 2;
+            const int captionRight = captionMiddle + (caption + 1) / 2;
+            const double art = at.left + inset + (shape->boxLeft + shape->boxWidth / 2.0) * width / 100000.0;
+            const int glyphLeft = static_cast<int>(std::lround(art - wanted.width / 2.0));
+            // As far from the letters as a glyph beside its caption stands (below).
+            const int clearOf = height > wanted.height ? height : wanted.height;
+            const int clear = clearOf / 4 > 1 ? clearOf / 4 : 1;
+            if (glyphLeft + wanted.width + clear > captionLeft && glyphLeft < captionRight + clear) {
+                whereMade = false;
+            }
+        }
     }
     // In the middle of the button it is drawn in, top to bottom, whatever its size
     // and wherever its caption was (the caption is brought to the same line, below).
@@ -3135,6 +3148,48 @@ bool ShowK1BadgeOverlay(void* control, const char resref[16], int tall = 0, bool
     if (whereMade && entry->textMoved) {
         SetK1CaptionRect(control, entry->textWas);      // the caption where the screen had it
         entry->textMoved = false;
+    }
+    // The middle, top to bottom, of the caption's letters, not of its line: where they
+    // stand in the line is read from the font's own picture (K1CaptionInk.h), and the
+    // line from the text's rectangle and alignment as Draw places it. Until 2026-10-28
+    // the glyph took the line's middle and stood above its caption (the maintainer, on
+    // the Map screen's two rows: "make the glyphs be centered to the vertical middle of
+    // the button text"). A caption of several lines: the middle of the whole block
+    // (since 2026-12-09; its last line's before). INT_MIN where it cannot be read.
+    const auto lettersMiddle = [&](const K1BadgeRect&) -> int {
+        double letters = 0.0;
+        int fontLine = 0;
+        void* const string = *reinterpret_cast<void**>(
+            static_cast<char*>(control) + K1_BUTTON_TEXT_OFFSET + K1_TEXT_STRING_OFFSET);
+        if (!K1CaptionInk::Letters(string, &letters, &fontLine) || fontLine > at.height) {
+            return INT_MIN;
+        }
+        // Where the string itself is drawn from: its own top and height (+0x08, +0x10),
+        // which its text's rectangle sets and another patch may move at its draw
+        // (K1CaptionSignature places the glyph again when it moves).
+        const int blockTopRaw = *reinterpret_cast<const int*>(static_cast<char*>(string) + 0x08);
+        const int blockHeight = *reinterpret_cast<const int*>(static_cast<char*>(string) + 0x10);
+        const int lines = *reinterpret_cast<const int*>(static_cast<char*>(string) + 0x38) > 1
+            ? *reinterpret_cast<const int*>(static_cast<char*>(string) + 0x38) : 1;
+        const int all = lines * fontLine;
+        // As Draw reads it: the string's alignment at +0x46, 0x10 the middle, 0x20 the
+        // bottom, anything else the top.
+        const unsigned vertical = *(static_cast<unsigned char*>(string) + 0x46) & 0x38u;
+        int blockTop = blockTopRaw;
+        if (vertical == 0x10u) {
+            blockTop = blockTopRaw + (blockHeight - all) / 2;
+        } else if (vertical == 0x20u) {
+            blockTop = blockTopRaw + blockHeight - all;
+        }
+        return static_cast<int>(blockTop + (lines - 1) * fontLine / 2.0 + letters * fontLine + 0.5);
+    };
+    if (whereMade && tall <= 0) {
+        // Where the art has it across, and on its caption's letters top to bottom.
+        const int middle = lettersMiddle(*reinterpret_cast<const K1BadgeRect*>(
+            static_cast<char*>(control) + K1_BUTTON_TEXT_OFFSET + K1_TEXT_EXTENT_OFFSET));
+        if (middle != INT_MIN) {
+            wanted.top = middle - wanted.height / 2;
+        }
     }
     if (const int caption = whereMade ? 0 : MeasureK1Caption(control, &line)) {
         K1BadgeRect text = *reinterpret_cast<const K1BadgeRect*>(
@@ -3185,45 +3240,21 @@ bool ShowK1BadgeOverlay(void* control, const char resref[16], int tall = 0, bool
             // (above), or was there already.
             wanted.top = buttonMiddle - wanted.height / 2;
         }
-        // On the middle of the caption's letters, not of its line: where they stand in
-        // the line is read from the font's own picture (K1CaptionInk.h), and the line
-        // from the text's rectangle and alignment as Draw places it. Until 2026-10-28
-        // the glyph took the line's middle and stood above its caption (the
-        // maintainer, on the Map screen's two rows: "make the glyphs be centered to
-        // the vertical middle of the button text").
-        double letters = 0.0;
-        int fontLine = 0;
-        void* const string = *reinterpret_cast<void**>(
-            static_cast<char*>(control) + K1_BUTTON_TEXT_OFFSET + K1_TEXT_STRING_OFFSET);
-        const bool read = K1CaptionInk::Letters(string, &letters, &fontLine);
-        if (read && fontLine <= at.height) {
-            // Where the string itself is drawn from: its own top and height (+0x08,
-            // +0x10), which its text's rectangle sets and another patch may move at its
-            // draw (K1CaptionSignature places the glyph again when it moves).
-            const K1BadgeRect block{text.left, *reinterpret_cast<const int*>(static_cast<char*>(string) + 0x08),
-                                    text.width, *reinterpret_cast<const int*>(static_cast<char*>(string) + 0x10)};
-            const int lines = *reinterpret_cast<const int*>(static_cast<char*>(string) + 0x38) > 1
-                ? *reinterpret_cast<const int*>(static_cast<char*>(string) + 0x38) : 1;
-            const int all = lines * fontLine;
-            // As Draw reads it: the string's alignment at +0x46, 0x10 the middle, 0x20
-            // the bottom, anything else the top.
-            const unsigned vertical = *(static_cast<unsigned char*>(string) + 0x46) & 0x38u;
-            int blockTop = block.top;
-            if (vertical == 0x10u) {
-                blockTop = block.top + (block.height - all) / 2;
-            } else if (vertical == 0x20u) {
-                blockTop = block.top + block.height - all;
+        // On the middle of the caption's letters (above). Not kept inside the button: the
+        // label is the button's whole height, so keeping it there undid the move (the
+        // play-test log of 2026-10-28).
+        {
+            const int middle = lettersMiddle(text);
+            if (middle != INT_MIN) {
+                wanted.top = middle - wanted.height / 2;
             }
-            // On the letters of the whole block's middle line; sized by one line (trial
-            // 'L'), on its last line's.
-            const double lineAt = byLastLine ? (lines - 1) * static_cast<double>(fontLine)
-                                             : (lines - 1) * fontLine / 2.0;
-            const int middle = static_cast<int>(blockTop + lineAt + letters * fontLine + 0.5);
-            // Not kept inside the button: the label is the button's whole height, so
-            // keeping it there undid the move (the play-test log of 2026-10-28).
-            wanted.top = middle - wanted.height / 2;
         }
-        const int gap = height / 4, air = height / 8;
+        // A quarter of the glyph's own height from the caption (and an eighth from the
+        // edge), or of the fill's where that is more. The glyph has been 80% of the whole
+        // button since 2026-12-09, and a quarter of the fill alone left 2 px on the game's
+        // small buttons ("Controller Layout": a 23 px button, an 11 px fill, an 18 px A).
+        const int gapOf = height > wanted.height ? height : wanted.height;
+        const int gap = gapOf / 4, air = gapOf / 8;
         // The label is the glyph's own box (above).
         const int glyphLeft = 0, glyphRight = wanted.width;
         // A button marked so (KmrpBadgeCentreK1) has glyph and caption centred together on
@@ -3287,6 +3318,55 @@ bool ShowK1BadgeOverlay(void* control, const char resref[16], int tall = 0, bool
             }
             if (left + glyphLeft < first + air) {
                 left = first + air - glyphLeft;
+            }
+            // Kept inside, the glyph may now stand on its caption: a centred caption
+            // with little room on its side ("Recommended", "Add Feat"). The caption
+            // moves over into the room on its other side, as far as that goes, and the
+            // glyph then gives up its air at the button's edge before it touches the
+            // letters. Measured from where the caption is now, so placing again moves
+            // it no further; it gets its place back when the badge goes.
+            if (caption > 0 && text.width > 0) {
+                const int captionLeft = middle - caption / 2;
+                const int captionRight = middle + (caption + 1) / 2;
+                const bool onLeft = shape->glyph < 500;
+                const int need = onLeft ? left + glyphRight + gap - captionLeft
+                                        : captionRight + gap - (left + glyphLeft);
+                if (need > 0) {
+                    const int room = onLeft ? (last - air) - captionRight : captionLeft - (first + air);
+                    const int shift = need < room ? need : (room > 0 ? room : 0);
+                    if (shift > 0) {
+                        K1BadgeRect moved = text;
+                        moved.left = text.left + (onLeft ? shift : -shift);
+                        if (!entry->textMoved) {
+                            entry->textWas = text;
+                            entry->textFor = at;
+                            entry->textMoved = true;
+                        }
+                        SetK1CaptionRect(control, moved);
+                    }
+                    int still = need - shift;
+                    if (still > 0) {
+                        if (onLeft) {
+                            const int spare = left + glyphLeft - first;
+                            const int used = still < spare ? still : (spare > 0 ? spare : 0);
+                            left -= used;
+                            still -= used;
+                        } else {
+                            const int spare = last - (left + glyphRight);
+                            const int used = still < spare ? still : (spare > 0 ? spare : 0);
+                            left += used;
+                            still -= used;
+                        }
+                    }
+                    // And where the button is narrower than glyph, gap and caption together
+                    // ("Recommended" at 800x600: about 139 px of them on a 135 px button),
+                    // the glyph keeps its size (80% of the button, always: the maintainer,
+                    // 2026-12-09) and its gap, and goes on outwards, over the border and
+                    // past it if it must, rather than onto the letters.
+                    if (still > 0) {
+                        left += onLeft ? -still : still;
+                    }
+                }
             }
         }
         wanted.left = left;
@@ -3431,19 +3511,13 @@ int K1BackedWidthNeeded(void* control, const K1BackedBadge& backed)
     }
     const long long tall = static_cast<long long>(own.height) * 28 / backed.height;
     // The glyph as ShowK1BadgeOverlay sizes it: by the one rule from the button's own
-    // height, or from one caption line where the caption is broken into lines.
+    // height, whatever lines its caption has.
     const KmrpGlyph* const glyph = shape->glyphName
         ? FindK1Glyph(std::string(1, KmrpGlyphLetterK1()) + "/" + shape->glyphName) : nullptr;
     if (!glyph || glyph->width == 0 || glyph->height == 0) {
         return 0;
     }
-    int element = own.height;
-    if (K1BackedCaptionLines(control) > 1) {
-        int oneLine = 0;
-        if (MeasureK1Caption(control, &oneLine) > 0 && oneLine > 0 && oneLine < element) {
-            element = oneLine;
-        }
-    }
+    const int element = own.height;
     const long long glyphWidth = KmrpGlyphSize::Fit(0, 0, element, glyph->width, glyph->height).width;
     return static_cast<int>(2 * (tall * 3 / 4) + glyphWidth + tall / 3 + caption + 2);
 }

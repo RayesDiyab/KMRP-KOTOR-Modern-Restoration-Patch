@@ -855,6 +855,35 @@ as `Style` under `[Hud]` does (the comment at the top of `K1ButtonRemap.cpp`).
   `RemoveOwned` keeps a changed file; the install writes `KMRP\controller.ini` only
   when it is absent). Read from the code; **not run.**
 
+### Laid out from where its controls stand, at 800x600 and with Scaled Kotor (2026-12-09)
+
+Found by playing the standalone controller patch in the unchanged Steam game
+(`swkotor.exe` `34E6D971...4C88`) at 1280x960 and 800x600, and with Scaled Kotor 1.4.15 at
+1920x1080, on 2026-12-09. Each change below is in `K1ControllerLayout.cpp`.
+
+| What was wrong | Where | Now |
+| --- | --- | --- |
+| The glyphs stood a pixel or two above their captions' letters | the drawing, the remapping table, the footer | each glyph's label is moved so that its middle is on the middle of its caption's letters (`lettersMiddle`, `onLetters`; both lines' middle where a caption is stacked), read from the font's picture as the badges on the game's buttons are (`K1CaptionInk.h`) |
+| "Next target / Next tab" and "Camera / Click: Free look" ran past the board's edges | the drawing, 800x600 | where one line would pass the board's edge, the two pieces stand one over the other, each from the glyph outwards |
+| "Last menu / Close menu" (229 px) ran onto RT's glyph | the drawing, 800x600 | Start's and Back's captions move apart as far as RT's glyph allows; where that is not enough, Start's is broken over two lines, grown upwards |
+| The lower hairline, `DECO_05`, at 568 in the file, lay inside the footer's buttons (534 to 574), and the help line was drawn over them | the footer, 800x600 | the hairline moves half a help line above the buttons; the help line and the table follow it |
+| The help line wrapped with one line's height, so only its last line showed | the footer, 800x600 | the help line's box grows upwards to the lines the text needs in the file's width (at most three, a tenth added for word breaks), and the table leaves room for it |
+| The margin readouts stood under Back | `DECO_06` to `DECO_09`, 800x600 | they step aside where a footer button covers them |
+| The captions, the table and the footer stood where 800x600 had them while the drawing and the glyphs were scaled | Scaled Kotor, 1920x1080 | Scaled Kotor lays a menu out anew in its detour at `CSWGuiPanel::StopLoadFromLayout` (VA `0x0040B8F0`, its `scaleMenuPanelTree`), after `buildRemap` took the help line's, Back's, Back's glyph's and every row's caption box. They are taken again after that call (`takeFileRects`) |
+| The game broke caption words inside boxes exactly as wide as the measured text ("Pau-se", "Intera-ct", "Disenga-ge"), though they fit when drawn | Scaled Kotor, 1920x1080 | each caption piece's box has room to spare on the side its text is not aligned to, half the text's width and a line's height (`placeCaption`, the alignment read at the label's text +0x38), so the text stands where it did |
+
+Scaled Kotor's font, as logged from the caption labels at 1920x1080: height 0.19, texture
+width 6.4853, spacing 0.01, scale 1; "Interact" measured 88 px, its box 92 px. Why the
+game broke the word at that width was not traced; the spare room was enough on every
+caption.
+
+Seen afterwards, in both modes: at 1280x960 without Scaled Kotor (both modes
+identical to the pixel with what they were before the last two rows' changes), at
+1920x1080 with it, and at 3440x1440 with KMRP 1.6.1, where the drawing's two captions above
+the pad no longer run into each other and the help line is drawn at the captions' size on
+two lines (1.6.1's own module fitted it smaller on one). Not seen: a remap saved with this
+module.
+
 ### Limits
 
 Read from the code on 2026-10-18; none of these has been run.

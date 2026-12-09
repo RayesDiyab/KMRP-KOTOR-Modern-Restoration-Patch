@@ -45,7 +45,7 @@ RUNTIME_TABLE = ROOT / 'src/controller-native/kotor1-native-runtime.hooks.toml'
 ID = 'kmrp-controller'
 # The patch was "KMRP Controller" until 2026-10-05, when the maintainer renamed it: it
 # is for the game without KMRP, and the name now says what it is. Its id, its
-# settings file (kmrp-controller.ini) and its log keep their names, since KMRP's own
+# settings file (kmrp-controller.ini, KMRP\controller.ini since 2026-10-20) and its log keep their names, since KMRP's own
 # patch lists the id as a conflict and players have the files.
 NAME = 'KOTOR 1 Native Controller Mod + Xbox HUD.kpatch'
 MODULE = 'binaries/windows_x86.dll'
@@ -210,11 +210,11 @@ OPTIONS = [
                     "Xbox version's: the action slots in a box at the bottom left, the "
                     "target's name at the top left, the party at the bottom right. With "
                     "mouse and keyboard the game's own HUD is shown. Without a manager "
-                    'that offers options, set Style=PC under [Hud] in kmrp-controller.ini '
-                    'to turn it off.'},
+                    'that offers options, set Style=PC under [Hud] in KMRP\\controller.ini '
+                    'in the game folder to turn it off.'},
     {'id': 'debug-logs', 'name': 'Debug logs', 'default': False,
-     'description': 'Writes diagnostic log files beside the game. Leave off unless you are '
-                    'reporting a problem.'},
+     'description': 'Writes diagnostic log files to KMRP\\logs in the game folder. Leave '
+                    'off unless you are reporting a problem.'},
 ]
 
 
