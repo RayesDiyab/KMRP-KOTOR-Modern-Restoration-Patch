@@ -21,8 +21,9 @@
        height, found by halving and tested with the engine's own wrapping, but never narrower
        than the widest shown button or the icon: a one-line question shrinks to its sentence,
        a paragraph keeps its line count;
-    2. it shrinks to its text: its inner height (+0x344 of the list) less the list's own fit
-       test, padding (+0x373) plus the tallest item (+0x368);
+    2. its inner height (+0x344 of the list) becomes its text's: the tallest item (+0x368) and
+       the padding (+0x373) under it, the margin the popup has always kept between its text and
+       OK (Windows' Snug, 2026-12-07);
     3. OK and Cancel move up under it, 4 and 2 px apart, and the icon and the buttons are
        centred across the panel, as FixMessageLabel places them;
     4. the panel keeps the message's margins -- as wide as the message plus its left inset
@@ -70,9 +71,14 @@ void Relayout(void* box, void* list, const int32_t* extent) {
     RebuildMessage(box);
 }
 
-bool Fits(void* list) {   // the list's own test, as FixMessageLabel makes it
-    return At<uint8_t>(list, kListPad) + At<int32_t>(list, kListItem) <= At<int32_t>(list, kListInner);
-}
+// The list's own test, as FixMessageLabel makes it: the tallest item against the inner height.
+// The game added the padding byte to the item; KMRP takes it out there and at every other copy of
+// the test (listbox_padding.cpp, AddListboxFit; Windows' engine recipe, handoff item 168), because
+// the rows start at the top with no padding above them.
+bool Fits(void* list) { return At<int32_t>(list, kListItem) <= At<int32_t>(list, kListInner); }
+
+// The message's inner height for its text: the tallest item and the padding under it.
+int32_t Snug(void* list) { return At<uint8_t>(list, kListPad) + At<int32_t>(list, kListItem); }
 
 // x of a control of width `width` centred across `across`, in FixMessageLabel's arithmetic.
 int32_t Centred(int32_t across, int32_t width) { return across / 2 - width / 2; }
@@ -108,9 +114,11 @@ extern "C" __attribute__((visibility("default"))) void KMRP_FitMessageBox(void* 
     message[2] = high;
     Relayout(box, list, message);
 
-    // 2. Down to its text.
-    const int32_t slack = At<int32_t>(list, kListInner) - (At<uint8_t>(list, kListPad) + At<int32_t>(list, kListItem));
-    if (slack > 0) {
+    // 2. To its text and the padding under it. FixMessageLabel stops growing the message once
+    //    the text fits, which can leave less than the padding under it: then it grows by the
+    //    difference.
+    const int32_t slack = At<int32_t>(list, kListInner) - Snug(list);
+    if (slack != 0) {
         message[3] -= slack;
         Relayout(box, list, message);
         if (!Fits(list)) {                   // the text no longer fits: put the height back
@@ -139,7 +147,7 @@ extern "C" __attribute__((visibility("default"))) void KMRP_FitMessageBox(void* 
     const int32_t height = bottom + At<int32_t>(box, kSavedMessageTop);
     panel[0] += (panel[2] - width) / 2;
     panel[2] = width;
-    if (height < panel[3]) {
+    if (height != panel[3]) {   // smaller, or taller by at most the padding (step 2)
         panel[1] += (panel[3] - height) / 2;
         panel[3] = height;
     }

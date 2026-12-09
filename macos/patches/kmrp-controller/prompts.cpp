@@ -31,6 +31,7 @@
 #include "prompts.h"
 
 #include "overlays.h"
+#include "pictures.h"
 
 #include "engine.h"
 #include "gui.h"
@@ -189,7 +190,7 @@ const PromptBinding kScriptSelectPrompts[] = {   // CSWGuiScriptSelect
 };
 const PromptBinding kPartySelectPrompts[] = {   // CSWGuiPartySelection
     {0x4870, "kmrpa_ptyadd", Variant::FocusFallback, nullptr, nullptr},   // BTN_ACCEPT (Windows 0x38B8)
-    {0x3400, "kmrpa_ptyok", Variant::FocusOnly, nullptr, nullptr},   // BTN_DONE (Windows 0x28B0)
+    {0x3400, "kmrpx_ptyok", Variant::None, nullptr, nullptr},   // BTN_DONE (Windows 0x28B0), X presses it (issue 111)
     {0x4630, "kmrpb_ptyback", Variant::None, nullptr, nullptr},   // BTN_BACK (Windows 0x36F4)
 };
 const PromptBinding kQuestitemPrompts[] = {   // CSWGuiQuestItem
@@ -782,9 +783,24 @@ ResRef MakeResRef(const char* value, bool family) {
 // "kmr..." (tools/build_controller_prompt_textures.py, fill_inset; every set and every blended
 // size has them since 2026-10-05). The Close buttons are the case: no normal border, a 6 px
 // focused one. K1XboxControls.cpp's K1ButtonFillInset makes the same comparison.
+//
+// With DIMENSION 0 the border is inset by its corner image's own size, not by 0 (handoff item 174;
+// Windows 2026-12-07, which takes the corner's width). Read in the Mac's Draw on 2026-12-08: the
+// size is 0x1004A1518's answer, which for DIMENSION 0 is the corner image's height (its vtable
+// +0x20) when the border also has an edge image (+0x78, through the params' owner at +0x50), and 0
+// without one, when Draw takes the corner's width (+0x28) across and its height down. So that
+// routine is asked, and the width taken where it answers 0, as Draw does across. Until 2026-12-08
+// this returned the DIMENSION alone.
 int FillInset(void* control, std::size_t params) {
     char* const at = static_cast<char*>(control) + params;
-    return At<void*>(at, kBorderParamsCorner) ? At<int>(at, 0) : 0;
+    void* const corner = At<void*>(at, kBorderParamsCorner);
+    if (!LooksLikePointer(corner)) return 0;
+    const int size = reinterpret_cast<int (*)(void*)>(0x1004a1518UL)(at);
+    if (size != 0) return size;
+    const std::uintptr_t vtable = VtableOf(corner);
+    if (!LooksLikePointer(reinterpret_cast<void*>(vtable))) return 0;
+    const int width = reinterpret_cast<int (*)(void*)>(*reinterpret_cast<std::uintptr_t*>(vtable + 0x28))(corner);
+    return width > 0 && width < 4096 ? width : 0;
 }
 
 void SetPromptFill(void* panel, void* control, const char* value) {
@@ -940,18 +956,29 @@ void Frame() {
     if (void* manager = Manager()) {
         const int width = At<std::int16_t>(manager, kMgrViewportWidth);
         const int height = At<std::int16_t>(manager, kMgrViewportHeight);
+        // The first size seen is where the game started, not a change: it is only noted
+        // (MouseIsBeingUsedK1, Windows 2026-12-07, issue 132). Taken for a change until
+        // 2026-12-08, it began the quiet time at the first GUI frame, so a player who skipped the
+        // movies and went straight to the mouse moved it with no pointer and the badges up.
         if (width != g_mouse.screenWidth || height != g_mouse.screenHeight) {
+            const bool first = g_mouse.screenWidth == 0 && g_mouse.screenHeight == 0;
             g_mouse.screenWidth = width;
             g_mouse.screenHeight = height;
-            g_mouse.quietUntil = NowMs() + kScreenChangeQuietMs;
+            if (!first) g_mouse.quietUntil = NowMs() + kScreenChangeQuietMs;
         }
     }
     if (MouseIsBeingUsed(*reinterpret_cast<const int*>(kSampledPointerX),
                          *reinterpret_cast<const int*>(kSampledPointerY)))
         MarkKeyboardMouse(false);
     UpdateFamily();
+    // Every picture drawn this frame, the badges' and the sweep's, is listed once, at the end,
+    // and the fills that wait on it set then, before the frame is drawn (pictures.cpp; Windows
+    // sweeps first in UpdateK1ControllerPrompts, handoff item 191 C).
+    pictures::Begin();
     UpdatePrompts();
     cues::Update();
+    pictures::Sweep(Manager());
+    pictures::End();
     UpdateCursor();
 }
 
@@ -961,6 +988,7 @@ void Status() {
         device::PadInUse() ? "in use" : "not in use", g_device.chosen ? "chosen" : "by presence", g_prompt.paints,
         g_prompt.clears, g_familyLetter, g_device.keyboardMarks, g_device.mouseMarks, g_mouse.moves, g_cursor.parks,
         g_cursor.returns, g_cursor.reasserts);
+    pictures::Status();
 }
 
 }  // namespace prompts

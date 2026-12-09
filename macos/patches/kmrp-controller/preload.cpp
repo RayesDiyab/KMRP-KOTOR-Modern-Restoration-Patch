@@ -151,9 +151,13 @@ bool Prime(void* view) {
 }
 
 // One line after a few visible draws, so the first frames are not spent on the log.
+// Nothing waiting is asked first (handoff item 193): SceneOf is two memory probes, and this runs on
+// every draw of every 3D view. g_ready is made once, emptied by erase, and used on the game's
+// thread alone (Prime, Forget), never by the preload's file thread.
 void AfterDraw(void* view) {
+    if (!g_ready || g_ready->empty()) return;
     char* const scene = SceneOf(view);
-    if (!g_ready || !scene || At<int>(scene, kSceneRenders) < 5) return;
+    if (!scene || At<int>(scene, kSceneRenders) < 5) return;
     for (auto it = g_ready->begin(); it != g_ready->end();) {
         if (it->job.view != view) { ++it; continue; }
         Log("model-preload priority=1 kind=%s view=%p renders=0->%d hidden=%u", it->job.kind, view, it->primed,

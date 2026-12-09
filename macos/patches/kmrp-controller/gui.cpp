@@ -64,7 +64,13 @@ const std::size_t kPanelFlags = 0x5c;
 const std::uint16_t kPanelFlagSkip = 0x600;   // CSWGuiManager's "not in front" bits, as on Windows
 const std::size_t kCtlX = 0x08, kCtlY = 0x0c, kCtlW = 0x10, kCtlH = 0x14;
 const std::size_t kCtlPanel = 0x50, kCtlEvents = 0x58, kCtlEventCount = 0x60, kCtlFlags = 0x68;
-const std::uint8_t kCtlVisible = 0x02, kCtlSelectable = 0x08, kCtlDisabled = 0x20;
+// The engine's enabled state is kCtlSelectable: Aspyr's CSWGuiControl::SetEnabled (0x1004A5256;
+// Windows 0x004176A0) writes that bit and nothing else, and its button, label and edit box
+// overrides do the same (0x1004A5D4A, 0x1004A574E, 0x1004AAF36). Bit 0x20 only makes the mouse
+// pass over a control (CSWGuiControl::HitCheckMouse, 0x1004A4D9A, wants 0x22 to be 0x02). Until
+// 2026-12-08 the Mac called 0x20 "disabled", as Windows did until 2026-12-07 (handoff items 161,
+// 170).
+const std::uint8_t kCtlVisible = 0x02, kCtlSelectable = 0x08, kCtlNoMouse = 0x20;
 const std::size_t kEntryBytes = 0x20, kEntryReceiver = 0x00, kEntryHandler = 0x08, kEntryAdjust = 0x10,
                   kEntryEvent = 0x18;
 const std::size_t kVtHandleInput = 0x80;
@@ -227,10 +233,20 @@ const Offset kDefaultButtons[] = {
 //
 // X is Assemble on the workbench too (K1_OK_BUTTONS, Windows 2026-11-14, issue 104): the game
 // keeps the D-pad off BTN_ASSEMBLE and the screen answers no pad button with it, so A only ever
-// reached the focused slot or upgrade, and B cancelled them.
+// reached the focused slot or upgrade, and B cancelled them. BTN_ASSEMBLE is +0x3638, read on
+// 2026-12-08 in CSWGuiUpgrade's constructor (0x100217CAE, which sets the vtable 0x1005A5180 and
+// binds the tag to that member); until then it was only mapped from Windows' 0x2AA0.
+//
+// The party selection's BTN_DONE is +0x3400, read the same day in CSWGuiPartySelection's
+// constructor (0x1002E9EF2, vtable 0x1005ADA20).
+//
+// X is OK on the party selection too (K1_OK_BUTTONS, Windows 2026-12-06, issue 111), as on the
+// Xbox: A adds or removes the focused member and X confirms the party from any focus. Until then
+// OK was A, and only while it held the focus.
 const Offset kOkButtons[] = {
     {0x1005ac2b0UL, 0x2598},   // CSWGuiOptionsGraphicsAdvanced
     {0x1005a5180UL, 0x3638},   // CSWGuiUpgrade BTN_ASSEMBLE (Windows 0x2AA0)
+    {0x1005ada20UL, 0x3400},   // CSWGuiPartySelection BTN_DONE (Windows 0x28B0)
 };
 
 // X is Cancel on character creation's two step lists (K1_CANCEL_BUTTONS, Windows 2026-10-28),
@@ -365,19 +381,44 @@ void* PanelAt(int index) {
 
 bool Skipped(void* panel) { return (At<std::uint16_t>(panel, kPanelFlags) & kPanelFlagSkip) != 0; }
 
-// The panel in front: the last in the list without the skip bits (CSWGuiManager::IsOnTop).
-void* TopPanel() {
-    for (int i = PanelCount() - 1; i >= 0; --i) {
-        void* panel = PanelAt(i);
-        if (panel && !Skipped(panel)) return panel;
-    }
+// The last panel without the skip bits in one of the manager's two lists.
+void* LastShownPanel(std::size_t arrayField, std::size_t countField) {
+    void* manager = Manager();
+    if (!LooksLikePointer(manager)) return nullptr;
+    void** panels = At<void**>(manager, arrayField);
+    const int count = At<int>(manager, countField);
+    if (!LooksLikePointer(panels) || count <= 0 || count > 256) return nullptr;
+    for (int i = count - 1; i >= 0; --i)
+        if (LooksLikePointer(panels[i]) && !Skipped(panels[i])) return panels[i];
     return nullptr;
 }
 
+// The panel in front, by the engine's own rule (TopPanelK1, Windows 2026-12-06): the last modal
+// panel without the skip bits, and only when there is none, the last such panel of the whole list.
+// That is CSWGuiManager::IsPanelOnTop (0x1004A0306; Windows 0x0040ADF0), which walks the modals
+// at +0xE8, count +0xF0 (Windows +0x94, +0x98), then the panels at +0xD8, count +0xE0. A modal
+// panel is in both lists and usually last in the whole one too, but a panel shown again while it
+// was still fading becomes modal without moving to the end. Until 2026-12-08 the Mac walked the
+// whole list only.
+void* TopPanel() {
+    if (void* modal = LastShownPanel(kMgrModals, kMgrModalCount)) return modal;
+    return LastShownPanel(kMgrPanels, kMgrPanelCount);
+}
+
+// The screen in front carrying this dispatcher, or null: the panel in front, or, when that is the
+// in-game menu's tab strip, the tab's screen below it (PanelWithDispatcherK1, Windows 2026-12-06,
+// issue 112). It used to be any shown panel with the dispatcher, wherever it was in the list, and
+// during a level-up the Character screen stays shown behind the level-up's panels, so RB changed
+// the character in the middle of the level-up.
 void* PanelWithDispatcher(std::uintptr_t dispatcher) {
+    void* const front = TopPanel();
+    if (!front) return nullptr;
+    const std::uintptr_t frontDispatcher = Dispatcher(front);
+    if (frontDispatcher == dispatcher) return front;
+    if (frontDispatcher != kInGameMenu) return nullptr;
     for (int i = PanelCount() - 1; i >= 0; --i) {
         void* panel = PanelAt(i);
-        if (panel && !Skipped(panel) && Dispatcher(panel) == dispatcher) return panel;
+        if (panel && panel != front && !Skipped(panel) && Dispatcher(panel) == dispatcher) return panel;
     }
     return nullptr;
 }
@@ -407,7 +448,7 @@ bool Navigable(void* control, Rect& rect) {
     void* const owner = At<void*>(control, kCtlPanel);
     if (LooksLikePointer(owner) && prompts::PadHintControl(owner, control)) return false;
     const std::uint8_t flags = At<std::uint8_t>(control, kCtlFlags);
-    if (!(flags & kCtlVisible) || (flags & kCtlDisabled) || !(flags & kCtlSelectable)) return false;
+    if (!(flags & kCtlVisible) || (flags & kCtlNoMouse) || !(flags & kCtlSelectable)) return false;
     void* events = At<void*>(control, kCtlEvents);
     const int eventCount = At<int>(control, kCtlEventCount);
     if (!LooksLikePointer(events) || eventCount <= 0 || eventCount > 64) {
@@ -531,10 +572,15 @@ void Sound(void* panel, int sound) {
     if (void* manager = At<void*>(panel, kPanelManager)) PlayGuiSound()(manager, sound);
 }
 
+// A control a pad press may press (PressableK1, Windows 2026-12-07): drawn, enabled, and not one the
+// mouse passes over, as only then could the mouse click it. Until 2026-12-08 enabled was not
+// asked, so A pressed Pazaak's Play before ten cards were chosen (handoff item 170).
+bool Pressable(std::uint8_t flags) {
+    return (flags & kCtlVisible) && (flags & kCtlSelectable) && !(flags & kCtlNoMouse);
+}
+
 bool Clickable(void* control) {
-    if (!LooksLikePointer(control)) return false;
-    const std::uint8_t flags = At<std::uint8_t>(control, kCtlFlags);
-    return (flags & kCtlVisible) && !(flags & kCtlDisabled);
+    return LooksLikePointer(control) && Pressable(At<std::uint8_t>(control, kCtlFlags));
 }
 
 const CycleRow* CycleRowFor(void* panel, void* control) {
@@ -555,7 +601,9 @@ void StepCycleRow(void* panel, void* active, const CycleRow& row, int dx) {
     if (active != base + row.value) SetFocus(panel, base + row.value);
     void* arrow = base + (dx < 0 ? row.lower : row.raise);
     if (!Clickable(arrow)) return;   // hidden at the end of its range
-    Sound(panel, 1);
+    // The arrow plays its own sound on the press, as on a click: CSWGuiButton::HandleInputEvent
+    // (0x1004A5CCA; Windows 0x0041AD40) calls PlayGuiSound with its sound byte (+0x78) for an A
+    // press when it has a panel. Until 2026-12-08 KMRP played one before it too (handoff item 169).
     Handle(arrow, kEventA, 1);
 }
 
@@ -672,6 +720,28 @@ bool NavigateGalaxyMap(void* panel, int dx, int dy) {
 
 bool NavigatePazaakHand(void* panel, int dx);
 
+// The Abilities screen (dispatcher 0x10022D672; Windows 0x006AE5F0) in its Powers or Feats view
+// hands every direction to CSWGuiAbilityList's input routine (0x10028E22E; Windows 0x006CDD80) for
+// the list at +0x4F00 (Powers, view 1) or +0x4F18 (Feats, view 2); the view is CGuiInGame's byte at
+// +0xD50 (Windows +0xBC0), which the dispatcher reads through GetGuiInGame (0x10028BD68, the client
+// internal's +0x80). A list is its columns' array at +0 and their count at +8. The routine never
+// tests the count: up on an empty list makes the row count - 1 and every direction ends reading
+// column [row]. True when the list the direction would go to is empty (AbilityChartEmptyK1,
+// docs/crash-audit-2026-12.md, C-02; handoff item 159).
+const std::size_t kGuiInGameAbilityView = 0xd50;
+const std::size_t kAbilitiesPowerList = 0x4f00, kAbilitiesFeatList = 0x4f18, kAbilityListCount = 0x08;
+
+bool AbilityListEmpty(void* panel) {
+    void* const internal = engine::ClientInternal();
+    void* const guiInGame = internal ? At<void*>(internal, engine::kInternalGuiInGame) : nullptr;
+    if (!text::Readable(guiInGame, kGuiInGameAbilityView + 1)) return false;
+    const std::uint8_t view = At<std::uint8_t>(guiInGame, kGuiInGameAbilityView);
+    if (view != 1 && view != 2) return false;   // the skills view: no list takes the press
+    const std::size_t list = view == 1 ? kAbilitiesPowerList : kAbilitiesFeatList;
+    if (!text::Readable(static_cast<char*>(panel) + list, kAbilityListCount + 4)) return true;
+    return At<void*>(panel, list) == nullptr || At<int>(panel, list + kAbilityListCount) <= 0;
+}
+
 int DirectionEvent(int dx, int dy) {
     if (dy < 0) return kEventUp;
     if (dy > 0) return kEventDown;
@@ -701,6 +771,7 @@ bool NavigateFocus(int dx, int dy) {
     // A screen that is itself the cursor (Powers, Feats, the Map, Abilities) behind the strip:
     // handed its own direction event.
     if (tabBar && NavigatesItself(panel, nullptr, true, Axis::Any)) {
+        if (dispatcher == kAbilities && AbilityListEmpty(panel)) return true;   // nothing to move through
         Handle(panel, DirectionEvent(dx, dy), 1);
         ++g.dispatched;
         return true;
@@ -807,22 +878,20 @@ bool HasDefaultButton(void* panel) { return DefaultButtonOf(panel) != nullptr; }
 void PressDefault(void* panel) {
     void* button = DefaultButtonOf(panel);
     if (!Clickable(button)) return;
-    Sound(panel, 0);
-    Handle(button, kEventA, 1);
+    Handle(button, kEventA, 1);   // the button's own sound, as StepCycleRow's arrow
 }
 
 // `panel`'s button among `entries` (by its class), or null, and that button pressed as a click is,
-// with the click's sound, and nothing where it is hidden or disabled.
+// which plays the click's sound, and nothing where it is hidden or disabled.
 template <std::size_t N> void* ListedButton(void* panel, const Offset (&entries)[N]) {
     const std::uintptr_t vtable = VtableOf(panel);
     for (const Offset& entry : entries)
         if (entry.vtable == vtable) return static_cast<char*>(panel) + entry.offset;
     return nullptr;
 }
-void PressListedButton(void* panel, void* button) {
+void PressListedButton(void*, void* button) {
     if (!Clickable(button)) return;
-    Sound(panel, 0);
-    Handle(button, kEventA, 1);
+    Handle(button, kEventA, 1);   // the button's own sound, as Default
 }
 bool HasOkButton(void* panel) { return ListedButton(panel, kOkButtons) != nullptr; }
 void PressOk(void* panel) { PressListedButton(panel, ListedButton(panel, kOkButtons)); }
@@ -899,8 +968,7 @@ void* PazaakFocusedHandCard(void* panel) {
     void* const focused = At<void*>(panel, kPanelActive);
     for (int i = 0; i < 4; ++i) {
         if (focused != PazaakCard(panel, i)) continue;
-        const std::uint8_t flags = At<std::uint8_t>(focused, kCtlFlags);
-        return (flags & kCtlVisible) && !(flags & kCtlDisabled) ? focused : nullptr;
+        return Pressable(At<std::uint8_t>(focused, kCtlFlags)) ? focused : nullptr;
     }
     return nullptr;
 }
@@ -944,9 +1012,13 @@ void PazaakPlayFocusedCard(void* panel) {
     pazaak::ActionFlash(panel, false);
 }
 
-// One of the table's buttons, as a click on it, only while it is on screen and enabled.
+// One of the table's buttons, as a click on it, only while it is on screen and enabled: enabled is
+// bit 0x08, which SetEnabled writes (PressPazaakButtonK1, Windows 2026-12-06, issue 118); until
+// 2026-12-08 the Mac read 0x20 alone, which only the mouse looks at. As on Windows, the mouse bit
+// is not asked here.
 void PressPazaakButton(void* panel, std::size_t member, std::uintptr_t click) {
-    if (Clickable(static_cast<char*>(panel) + member)) reinterpret_cast<PazaakClickFn>(click)(panel, nullptr);
+    const std::uint8_t flags = At<std::uint8_t>(static_cast<char*>(panel) + member, kCtlFlags);
+    if ((flags & kCtlVisible) && (flags & kCtlSelectable)) reinterpret_cast<PazaakClickFn>(click)(panel, nullptr);
 }
 void PazaakEndTurn(void* panel) { PressPazaakButton(panel, kPazaakEndTurn, kPazaakEndTurnClick); }
 void PazaakStand(void* panel) { PressPazaakButton(panel, kPazaakStand, kPazaakStandClick); }
@@ -989,7 +1061,7 @@ const Remap kRemaps[] = {
     {kFeats, kSlotA, kEventX, "A: OK (Feats)", FeatsConfirm, nullptr},
     {kFeats, kSlotX, kEventA, "X: Add Feat (Feats)", FeatsAdd, nullptr},
     {0, kSlotY, kEventY, "Y: Default (settings)", PressDefault, HasDefaultButton},
-    {0, kSlotX, kEventX, "X: OK (Advanced Graphics), Assemble (workbench)", PressOk, HasOkButton},
+    {0, kSlotX, kEventX, "X: OK (Advanced Graphics, party selection), Assemble (workbench)", PressOk, HasOkButton},
     {0, kSlotX, kEventX, "X: Cancel (character creation)", PressCancel, HasCancelButton},
     // Last, so Pazaak's and Feats' own A come first.
     {0, kSlotA, kEventA, "A: the focused button", PressFocusedRaiseButton, HasFocusedRaiseButton},

@@ -2,8 +2,9 @@
 """Make the files the Mac's controller patch embeds, and pack them into its bank.
 
 The controller patch (macos/patches/kmrp-controller, "KOTOR 1 Native Controller Mod + Xbox HUD (macOS).kpatch") runs on a game
-without KMRP, on the layouts the game ships, so it carries its own: the game's layout files
-with the controller's cues added, the Controller Layout screen, the badge and cue art of the
+without KMRP, on the layouts the game ships, so it carries its own: the Controller Layout screen
+(and until 1.6.1 the game's layout files with the controller's cues added, which the module now
+makes at run time), the badge and cue art of the
 four controller families, the Xbox-style HUD's art and SDL. They are made by the same steps
 Windows' patch uses, tools/build_controller_assets.py's make(), run here on the Mac game's own
 files; only the packing differs, since that tool's bank is compressed with a Windows API.
@@ -77,14 +78,15 @@ def main() -> int:
     args = parser.parse_args()
     logging.disable(logging.DEBUG)   # pykotor and PIL narrate every struct and chunk
     import build_controller_assets as shared
-    # The Mac's module does not draw pictures at run time as Windows' does (2026-10-27,
-    # phases 1 to 4: badges, cues, the Controller Layout, the Xbox HUD's frames), so it
-    # carries every one made (Windows' --carry-drawn). Without this, make() leaves them
-    # out for Windows' module and the Mac would show none.
-    shared.CARRY_DRAWN = True
-    # Nor does it add the controller's cues to the screens at run time (Windows' does since
-    # 2026-10-30, KmrpControllerCues), so it carries the cued screens as before.
-    shared.CARRY_CUED = True
+    # The module draws every picture at the size it is shown since 1.6.1, as Windows' since
+    # 2026-10-27 (kmrp-controller/pictures.cpp, from kmrp-glyphs.bin): make() leaves out the
+    # pictures it draws, as for Windows' module. Until then the Mac carried every one made
+    # (shared.CARRY_DRAWN = True, Windows' --carry-drawn).
+    # The cued screens are made at run time since 1.6.1, as Windows' since 2026-10-30: the module
+    # adds the controller's cues to the file the game would load, a mod's or the game's own
+    # (kmrp-controller/standalone.cpp, CueScreens; KmrpControllerCues). Until then it carried the
+    # 16 files made here from the game's own layouts, which a mod's file lost to.
+    shared.CARRY_CUED = False
 
     if args.extract:
         print(f"{shared.extract(args.extract)} layout files written to {shared.VANILLA_GUI}")
@@ -111,13 +113,18 @@ def main() -> int:
             for name, path in files.items():
                 shutil.copyfile(path, args.files / name)
             # What build.sh's check of the badge shapes reads beside the files
-            # (build_controller_assets.badge_shapes): the box of each badge, and the pictures in
-            # "made", where Windows' build leaves what it does not carry. The Mac carries them all.
+            # (build_controller_assets.badge_shapes): the box of each badge, and in "made", where
+            # Windows' build leaves what it does not carry, the pictures and the cued screens. The
+            # Mac carries the pictures (links to them) but not the cued screens (copies).
             made = args.files.parent / "made"
             if made.is_symlink():
                 made.unlink()
             shutil.rmtree(made, ignore_errors=True)
-            made.symlink_to(args.files.name)
+            made.mkdir()
+            for name in files:
+                (made / name).symlink_to(Path("..") / args.files.name / name)
+            for name, path in shared.UNSHIPPED.items():
+                shutil.copyfile(path, made / name)
             shutil.copy2(shared.OUT / shared.BADGE_BOXES_NAME, args.files.parent / shared.BADGE_BOXES_NAME)
     kinds: dict[str, int] = {}
     for name in files:

@@ -16,6 +16,9 @@
 
       +0x7B08   the rectangle the map is drawn in, left, top, width, height (+0x6080): its drawing,
                 0x100237848, sets the viewport to width x width, and the arrow in its middle
+                (LBL_ARROW, +0x7970, +0x5F40: centred only by the constructor, 0x100233E0E, so Lay
+                sizes it at the game's 32 of 120 of the window, kPcArrowShare, and centres it; the
+                Xbox-style HUD gives it back as it took it, and this places it again then)
       +0xD170   the bottom edge the action description grows up from (+0xA454): the constructor
                 stores LBL_ACTIONDESC's top plus height there
       +0x100    the target menu (+0xBC), and in it, read from CSWGuiTargetActionMenu::Initialize

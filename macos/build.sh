@@ -75,7 +75,8 @@ mkdir -p "$BUILD/kpatch" "$PKG/bin" "$PKG/engine" "$PKG/licenses"
 
 # ------------------------------------------------------------------------ engine
 step "KotorPatcher.dylib (KotOR Patch Manager's Mac runtime)"
-make -C "$KPM/src/KotorPatcher" dylib CXX_MAC=clang++ >/dev/null
+# Its objects compiled side by side (handoff item 199); the Makefile's rules name every input.
+make -j "$(sysctl -n hw.logicalcpu 2>/dev/null || echo 4)" -C "$KPM/src/KotorPatcher" dylib CXX_MAC=clang++ >/dev/null
 cp "$KPM/src/KotorPatcher/build/KotorPatcher.dylib" "$BUILD/"
 
 step "Map-note table (Derslok's corrections, compiled into the kmrp patch)"
@@ -123,37 +124,21 @@ ASRC="$BUILD/assets-src"
 rm -rf "$ASRC"; mkdir -p "$ASRC/engine"
 if (( ! REUSE )) || [[ ! -f "$RESOURCES/override-common.zip" ]]; then
     step "Interface resources (tools/prepare_universal_resources.py, as build_kmrp.ps1 runs it)"
-    # The fonts baked at each resolution's own scale, from tools/build_font_scale_sets.py,
-    # as build_kmrp.ps1 passes them. Without them every set gets the shared 3.0 bake and the
-    # engine resamples the text (issue #16). Until 2026-09-29 this step never passed them;
-    # the resources the package had shipped were built by hand with them.
-    FONT_SETS=()
-    if [[ -d "$ROOT/build/fonts" ]]; then
-        FONT_SETS=(--font-scale-sets "$ROOT/build/fonts")
-    else
-        print -u2 "warning: build/fonts is missing, so every resolution gets the 3.0 font atlas."
-        print -u2 "         Run: python tools/build_font_scale_sets.py <erf> build/fonts"
-    fi
+    # Each set carries KMRP Original HD's 18 TXI files at its size and no atlas
+    # (hd_font_sizes.shared_font_txi); the module draws every font itself (kmrp-assets/fonts.cpp).
+    # Until 2026-12-08 this passed the old HD font, assets/hd-fonts, and its per-size bakes,
+    # build/fonts with --font-scale-sets; Windows deleted both on 2026-12-06 (handoff item 150).
     "$PYTHON" "$ROOT/tools/prepare_universal_resources.py" \
         "$ROOT/assets/resolution-geometry.json" \
         "$ROOT/third_party/Included/kotor-high-resolution-menus-1.5" \
-        "$ROOT/assets/override-3440x1440" "$RESOURCES" "$ERF" "$ROOT/assets/hd-fonts" \
-        "${FONT_SETS[@]}" \
-        --controller-art \
+        "$ROOT/assets/override-3440x1440" "$RESOURCES" "$ERF" \
         --bundled-override "$ROOT/third_party/Included/Party Portraits by MadDerp" \
                            "$ROOT/third_party/Included/KOTOR1 HD ICON PACK ver1.0 1.0.0 by JackInTheBox/Override" \
         2>&1 | { grep -v "DEBUG" || true; } | tail -3
 fi
-# The Mac's controller is KMRP's own and paints its buttons with the sets' badges, which
-# the Windows build no longer makes (its controller patch draws its own, 2026-10-27).
-# Sets reused from a Windows build would give a package with no badges, so stop.
-# Listed to a string first: with pipefail, grep -q leaving early kills unzip, and the check fails.
-SET_FILES=$(unzip -l "$RESOURCES/gui-1920x1080.zip")
-if [[ "$SET_FILES" != *" kmrpa_"* ]]; then
-    print -u2 "error: $RESOURCES has no controller badges (made by build_kmrp.ps1?);"
-    print -u2 "       build without --reuse-resources so they are made with --controller-art."
-    exit 1
-fi
+# No --controller-art since 1.6.1: the controller patch draws every badge at the size it is shown
+# (kmrp-controller/pictures.cpp), as Windows' since 2026-10-27, so the sets carry no kmrpa_ or kmf
+# badge art. Until then the sets carried it and this stopped a build whose sets had none.
 
 step "Artwork (override-common.zip, less what macOS does not use)"
 # Left out, for a stated reason (macos/README.md, "What is not installed"):
@@ -208,10 +193,13 @@ HELPER_FLAGS=(${(f)"$(patch_list HELPER_FLAGS)"})
 CXX_FLAGS=(${(f)"$(patch_list LAYOUT_FLAGS)"})
 PREP_HELPERS=(${(f)"$(patch_list '[x for pair in HELPERS for x in pair]')"})
 (( ${#HELPER_FLAGS} && ${#CXX_FLAGS} && ${#PREP_HELPERS} )) || { print -u2 "make_kmrp_patch.py's flags could not be read"; exit 1; }
+# Side by side (handoff item 199), each compile waited for and its failure stopping the build.
+PREP_JOBS=()
 for n d in $PREP_HELPERS; do
-    clang $HELPER_FLAGS "$d" -c "$HERE/tools/$n" -o "$PREP/${n%.c}.o"
+    clang $HELPER_FLAGS "$d" -c "$HERE/tools/$n" -o "$PREP/${n%.c}.o" & PREP_JOBS+=($!)
 done
-clang $HELPER_FLAGS -c "$ROOT/third_party/lzma-sdk/LzmaDec.c" -o "$PREP/LzmaDec.o"
+clang $HELPER_FLAGS -c "$ROOT/third_party/lzma-sdk/LzmaDec.c" -o "$PREP/LzmaDec.o" & PREP_JOBS+=($!)
+for job in $PREP_JOBS; do wait $job || { print -u2 "a helper of kmrp-prepare does not compile"; exit 1; }; done
 PACK_ID=$("$PYTHON" -c 'import sys; h = open(sys.argv[1], "rb").read(40); assert h[:8] == b"KMRPAK01"; print(h[8:40].hex())' "$BANK")
 clang++ $CXX_FLAGS -I "$HERE/patches/kmrp-assets" -I "$ROOT/third_party/lzma-sdk" "-DKMRP_ASSET_BUILD=\"$PACK_ID\"" \
     "$HERE/tools/kmrp-prepare.cpp" "$HERE/patches/kmrp-assets/assets.cpp" "$HERE/patches/kmrp-assets/widescreen.cpp" \
@@ -222,9 +210,9 @@ codesign --force --sign - "$PKG/bin/kmrp-prepare" 2>/dev/null
 "$PKG/bin/kmrp-prepare" --check || { print -u2 "kmrp-prepare does not run (Rosetta?)"; exit 1; }
 
 step "The controller patch's own files (tools/build_controller_assets.py's steps, on this game's layouts)"
-# The controller patch works on a game without KMRP, so it carries its own files: the game's
-# layouts with the controller's cues, its badge art, the Controller Layout screen and SDL
-# (macos/tools/make_controller_assets.py). SDL under the name the module unpacks it as: its code
+# The controller patch works on a game without KMRP, so it carries its own files: its badge art,
+# the Controller Layout screen and SDL (macos/tools/make_controller_assets.py); since 1.6.1 the
+# module adds the cues to the game's layouts, or a mod's, at run time (standalone.cpp). SDL under the name the module unpacks it as: its code
 # is unchanged; its signature is redone because the release's (ad-hoc, like ours) seals the
 # framework's Info.plist, which does not travel with the bare library.
 CSRC="$BUILD/controller-assets"
@@ -367,8 +355,8 @@ for name, order in expected.items():
     lists[name] = hooks
 if kmrp["requires"] != ftd or pad["requires"] or "kmrp" in pad["conflicts"] or "kmrp-controller" in kmrp["conflicts"]:
     sys.exit(f"kmrp requires {kmrp['requires']}; the controller patch requires {pad['requires']}, conflicts {pad['conflicts']}")
-if [o["id"] for o in kmrp["options"]] != ["map-notes", "hd-icons", "marked-empty", "debug-logs"] or any("when" in h for h in kmrp_hooks + pad_hooks):
-    sys.exit("KMRP-macOS.kpatch: its options are not map-notes, hd-icons, marked-empty and debug-logs, or a hook carries a condition")
+if [o["id"] for o in kmrp["options"]] != ["map-notes", "hd-icons", "marked-empty", "female-talk-table", "debug-logs"] or any("when" in h for h in kmrp_hooks + pad_hooks):
+    sys.exit("KMRP-macOS.kpatch: its options are not map-notes, hd-icons, marked-empty, female-talk-table and debug-logs, or a hook carries a condition")
 for name in expected:
     if "kmrp" in lists[name] and lists[name]["kmrp"] != [h["address"] for h in kmrp_hooks]:
         sys.exit(f"{name}: KMRP's staged hook list is not the patch's")
@@ -501,7 +489,9 @@ cp "$ROOT/THIRD_PARTY_NOTICES.md" "$PKG/licenses/THIRD_PARTY_NOTICES.md"
 cp "$KPM/LICENSE" "$PKG/licenses/KotOR-Patch-Manager-LICENSE.txt" 2>/dev/null || true
 cp "$RESOURCES/GPL-3.0-KOTOR-High-Resolution-Menus.txt" "$PKG/licenses/" 2>/dev/null || true
 
-(cd "$PKG" && find . -type f ! -name SHA256SUMS | sed 's|^\./||' | LC_ALL=C sort | while IFS= read -r f; do shasum -a 256 "$f"; done > SHA256SUMS)
+# One shasum for every file (handoff item 199; one a file until 1.6.1), the same lines in the same
+# order: paths without ./, sorted bytewise.
+(cd "$PKG" && find . -type f ! -name SHA256SUMS | sed 's|^\./||' | LC_ALL=C sort | tr '\n' '\0' | xargs -0 shasum -a 256 > SHA256SUMS)
 print -r -- "$(wc -l < "$PKG/SHA256SUMS" | tr -d ' ') files hashed"
 
 step "KMRP Installer.app (the window over kmrp-mac.sh, macos/installer-app)"

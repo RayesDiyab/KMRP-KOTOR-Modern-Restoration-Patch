@@ -38,12 +38,25 @@ the build of 2026-10-08: 216,600,987 bytes with every object (32,135 objects), 1
 like this (3,865 objects; 59,285 of the sets' 64,482 files left to the module); 45 sets are
 rebuilt whole, 20 in part and 1280x1080, outside the blend, is stored whole.
 
+Since 1.6.1 a set's entries leave out what the module never takes from a set, as Windows' pack
+does (tools/build_native_assets.py, whose two lists these are): the 73 screens Live Adaptive
+Layout makes at run time from the game's file or a mod's (LIVE_LAYOUTS, read from
+kmrp-livelayout-table.h; Windows since 2026-10-30, handoff item 191 A), and the seven HUD files the
+game never loads with KMRP's sets (UNLOADED_HUD; Windows since 2026-12-05, handoff item 158). The
+module deletes the blend helper's copies of both (assets.cpp, BuildSet). layouts.zip still holds
+them: it is the build's record of every size, which measure_list_rows.py and the tests read.
+
 Since 2026-11-03, with --texture-pack (the game's swpc_tex_gui.erf, which macos/build.sh has), the
 fonts' sources, one set per style under the private names Windows' art pack gives them
 (tools/build_native_assets.py): kmrfogNN.tga and .txi the game's own atlases, kmrfhoNN.tga and
 .txi HD Font (assets/hd-original-fonts, whose fnt_galahad14 is made from the game's letters at
-every build, never committed), kmrfhdNN.txi the retired HD font's metrics, every style's size
-reference. NN is the place in FONT_RESREFS, which is fonts.cpp's kNames. Without it the group is
+every build, never committed), and kmrf50NN.txi, kmrf51NN, kmrf53NN, kmrf54NN and kmrf57NN HD
+Font's TXI for Windows-1250, 1251, 1253, 1254 and 1257 with the same atlas
+(assets/hd-original-fonts/cpNNNN; tools/hd_font_sizes.py, CODE_PAGE_PREFIX; handoff item 155),
+which fonts.cpp picks by the game's dialog.tlk. Every style's size reference is a table in fonts.cpp
+(kFontSizeReference, tools/hd_font_sizes.py's FONT_SIZE_REFERENCE); until 2026-12-08 the group
+also carried kmrfhdNN.txi, the retired HD font's metrics, for it (handoff item 150). NN is the
+place in FONT_RESREFS, which is fonts.cpp's kNames. Without it the group is
 empty and the module keeps the sets' fonts, with the sizes by their metrics alone.
 
     python macos/tools/make_kmrp_assets.py --package DIR --out FILE [--helper KMRP-GUIBLEND]
@@ -70,6 +83,9 @@ HD_BAKE_SCALE = 6.0
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 from kmrp_pack import write_pack  # noqa: E402
+# The names no set carries (above): Windows' two lists, so the platforms cannot drift apart.
+from build_native_assets import LIVE_LAYOUTS, UNLOADED_HUD  # noqa: E402
+NOT_IN_SETS = LIVE_LAYOUTS | UNLOADED_HUD
 
 
 def fail(message: str) -> None:
@@ -80,6 +96,7 @@ def font_sources(texture_pack: Path) -> list[tuple[str, bytes]]:
     """The fonts' sources by their private names, as tools/build_native_assets.py packs them."""
     import build_original_fonts
     from build_scaled_fonts import FONT_RESREFS
+    from hd_font_sizes import CODE_PAGE_PREFIX
     made = ("fnt_galahad14",)      # no font to draw it from: the game's own letters, enlarged
     files: list[tuple[str, bytes]] = []
     with tempfile.TemporaryDirectory() as work:
@@ -92,7 +109,13 @@ def font_sources(texture_pack: Path) -> list[tuple[str, bytes]]:
             for extension in (".tga", ".txi"):
                 files.append((f"kmrfog{index:02d}{extension}", (originals / f"kmrfog{index:02d}{extension}").read_bytes()))
                 files.append((f"kmrfho{index:02d}{extension}", (hd / (name + extension)).read_bytes()))
-            files.append((f"kmrfhd{index:02d}.txi", (ROOT / "assets/hd-fonts" / (name + ".txi")).read_bytes()))
+            # HD Font's TXI for the other code pages, the same atlas (handoff item 155; Windows'
+            # pack the same, tools/hd_font_sizes.py hd_original_code_page): fnt_galahad14, the
+            # game's own letters, holds Windows-1252 alone, so its TXI is the same in every one.
+            for encoding, prefix in CODE_PAGE_PREFIX.items():
+                txi = enlarged / (name + ".txi") if name in made else \
+                    ROOT / "assets/hd-original-fonts" / encoding / (name + ".txi")
+                files.append((f"{prefix}{index:02d}.txi", txi.read_bytes()))
     return files
 
 
@@ -114,6 +137,8 @@ def rebuilt_names(helper: Path, table: Path, size: str, files: dict[str, bytes],
         fail(f"{size}: the helper failed: {done.stderr.strip()}")
     same, different = set(), 0
     for path in out.iterdir():
+        if path.name.lower() in NOT_IN_SETS:
+            continue                # no set carries it: the module deletes the helper's copy
         if path.name not in files:
             fail(f"{size}: the helper wrote {path.name}, which the set does not have")
         if path.read_bytes() == files[path.name]:
@@ -212,6 +237,8 @@ def main() -> int:
         width, height = map(int, size.split("x"))
         entries = []
         for name, data in files.items():
+            if name.lower() in NOT_IN_SETS:
+                continue            # made at run time (LIVE_LAYOUTS) or never loaded (UNLOADED_HUD)
             files_all += 1
             if name in made.get(size, ()):
                 key = hashlib.sha256(data).digest()

@@ -26,10 +26,16 @@
 
 #include "engine.h"
 #include "pad.h"
+#include "pictures.h"
 #include "preload.h"
 #include "prompts.h"
 #include "remap.h"
 #include "state.h"
+
+// The one rule for a glyph's size (handoff item 186), Windows' header as it is.
+#define __thiscall
+#include "../../../src/controller-native/K1GlyphSize.h"
+#undef __thiscall
 
 #include <ApplicationServices/ApplicationServices.h>
 #include <dlfcn.h>
@@ -77,8 +83,6 @@ using AddPanelFn = void (*)(void* manager, void* panel, int flags, int sound);
 using ExistsFn = int (*)(void* manager, void* panel);
 using SetActiveFn = void (*)(void* panel, void* control, int sound);
 using HandleFn = void (*)(void* panel, int event, int value);
-using SetExtentFn = void (*)(void* control, const int* rect);
-using SetFillImageFn = void (*)(void* params, const void* resref, int force);
 using DeletingDtorFn = void (*)(void* object);
 
 template <typename T> T Fn(std::uintptr_t address) { return reinterpret_cast<T>(address); }
@@ -112,7 +116,7 @@ const std::size_t kPanelGff = 0x40, kPanelFlags = 0x5c;
 const std::size_t kCtlExtent = 0x08, kCtlId = 0x74, kCtlFlags = 0x68;
 const std::uint8_t kCtlVisible = 0x02;
 const std::size_t kLabelFillParams = 0x88 + 0x18;   // the label's border params
-const std::size_t kVtSetExtent = 0x10, kVtDeletingDtor = 0x08;
+const std::size_t kVtDeletingDtor = 0x08;
 const int kEventA = 0x27, kEventB = 0x28;
 
 bool LooksLikePointer(const void* p) {
@@ -188,14 +192,11 @@ void ShowControl(void* control, bool visible) {
     flags = visible ? (flags | kCtlVisible) : (flags & ~kCtlVisible);
 }
 
-void SetExtent(void* control, const int* rect) {
-    reinterpret_cast<SetExtentFn>(*reinterpret_cast<std::uintptr_t*>(VtableOf(control) + kVtSetExtent))(control, rect);
-}
-
+// A label's picture by name: one of the controller patch's pictures as its drawing for the
+// label's size (pictures.cpp; handoff item 191 C), anything else as it is, and nothing done
+// where the label shows that picture already (Windows' setFill).
 void SetFill(void* label, const char* resref) {
-    char name[32] = {};
-    std::snprintf(name, sizeof name, "%s", resref);
-    Fn<SetFillImageFn>(kSetFillImage)(static_cast<char*>(label) + kLabelFillParams, name, 1);
+    pictures::Set(static_cast<char*>(label) + kLabelFillParams, resref);
 }
 
 // The manager's Update removes the panel and calls its deleting destructor. Never delete a
@@ -289,6 +290,18 @@ void Refresh() {
     Note("refreshed");
 }
 
+// The tag of the screen's control `i` in kmrplayout.gui, in the order g_owned keeps them.
+void LayoutTag(int i, char (&tag)[24]) {
+    static const char* const kTags[kFixed] = {"LBL_TITLE", "BTN_BACK", "LBL_XBOX", "LBL_PS", "LBL_SWITCH",
+                                              "LBL_DECK", "LBL_KBM", "LBL_PAD", "LBL_DIAGRAM", "LBL_HELP"};
+    const int row = i - kFixed;
+    if (i < kFixed) std::snprintf(tag, sizeof tag, "%s", kTags[i]);
+    else if (row < kRows) std::snprintf(tag, sizeof tag, "GLYPH_%02d", row);
+    else if (row < 2 * kRows) std::snprintf(tag, sizeof tag, "TEXT_%02d", row - kRows);
+    else if (i == kBackGlyph) std::snprintf(tag, sizeof tag, "GLYPH_BACK");
+    else std::snprintf(tag, sizeof tag, "DECO_%02d", row - 2 * kRows);
+}
+
 void Open(void* manager, void* owner) {
     void* panel = ::operator new(kPanelSize, std::nothrow);
     if (!panel) return;
@@ -307,18 +320,11 @@ void Open(void* manager, void* owner) {
     char resref[32] = {};
     Fn<ResRefFn>(kResRefCtor)(resref, "kmrplayout");
     Fn<LoadFn>(kStartLoad)(panel, resref);
-    static const char* const kTags[kFixed] = {"LBL_TITLE", "BTN_BACK", "LBL_XBOX", "LBL_PS", "LBL_SWITCH",
-                                              "LBL_DECK", "LBL_KBM", "LBL_PAD", "LBL_DIAGRAM", "LBL_HELP"};
     bool complete = true;
     void* backButton = nullptr;
     for (int i = 0; i < kControls; ++i) {
         char tag[24] = {};
-        const int row = i - kFixed;
-        if (i < kFixed) std::snprintf(tag, sizeof tag, "%s", kTags[i]);
-        else if (row < kRows) std::snprintf(tag, sizeof tag, "GLYPH_%02d", row);
-        else if (row < 2 * kRows) std::snprintf(tag, sizeof tag, "TEXT_%02d", row - kRows);
-        else if (i == kBackGlyph) std::snprintf(tag, sizeof tag, "GLYPH_BACK");
-        else std::snprintf(tag, sizeof tag, "DECO_%02d", row - 2 * kRows);
+        LayoutTag(i, tag);
         void* control = Bind(panel, tag, i == 1);
         if (!control) { complete = false; break; }
         g_owned[g_ownedCount++] = control;
@@ -363,9 +369,36 @@ void UpdateEntryBadges() {
 // The A beside a confirmation box's focused button (Exit Game, Solo Mode, overwrite and delete
 // save all use CSWGuiMessageBox and confirm.gui). Its buttons shrink to their captions, so the
 // badge is a label of its own, LBL_KMRPA, moved each frame to the left of whichever button has
-// the focus: a disc the button's height, a quarter of that clear of its left edge.
+// the focus, a quarter of the button's height clear of its left edge.
 struct ConfirmBadge { void* panel; void* label; char family; bool shown; };
 ConfirmBadge g_confirmBadges[8] = {};
+
+// The family's A for `element` (left, top, width, height: a button, or one line of text), sized
+// by the one rule (K1GlyphSize.h; handoff item 186) and drawn at that size with no rim
+// (pictures::GlyphFit; Windows' fitA, K1ControllerLayout.cpp): `rect` its box, `tenths` its share
+// of the element's height, 80% but for a conversation reply's A, which is as tall as its line
+// (kDialogueTenths). Until 1.6.1 each A here was a square label of a size of its own (the
+// button's height, or a line and a quarter) wearing kmr?cnfa, whose A fills 0.86 of it.
+bool FitA(const int* element, int rect[4], char drawn[17], int tenths = KmrpGlyphSize::kTenths) {
+    char resref[16] = {};
+    std::snprintf(resref, sizeof resref, "kmr%ccnfa", prompts::FamilyLetter());
+    return pictures::GlyphFit(resref, element, 0, tenths, rect, drawn) != 0;
+}
+
+// `label` at `rect` wearing `drawn`, set only when it shows another picture (Windows' showA).
+void ShowA(void* label, const int* rect, const char* drawn) {
+    text::SetExtentIfChanged(label, rect);
+    pictures::SetDrawn(static_cast<char*>(label) + kLabelFillParams, drawn);
+}
+
+// Where the A cannot be drawn (no kmrp-glyphs.bin): the square label of before, at `rect`,
+// wearing kmr?cnfa, which the build still carries.
+void ShowSquareA(void* label, const int* rect) {
+    text::SetExtentIfChanged(label, rect);
+    char resref[16] = {};
+    std::snprintf(resref, sizeof resref, "kmr%ccnfa", prompts::FamilyLetter());
+    SetFill(label, resref);
+}
 
 void UpdateConfirmBadges() {
     const bool pad = device::PadInUse();
@@ -379,16 +412,20 @@ void UpdateConfirmBadges() {
             if (b.shown) { ShowControl(b.label, false); b.shown = false; }
             continue;
         }
+        // The A sized from the button (FitA), a quarter of the button's height clear of its left
+        // edge.
         const int* r = reinterpret_cast<const int*>(static_cast<char*>(active) + kCtlExtent);
-        const int size = r[3];
-        const int rect[4] = {r[0] - size - size / 4, r[1], size, size};
-        SetExtent(b.label, rect);
-        if (family != b.family) {
-            char resref[32];
-            std::snprintf(resref, sizeof resref, "kmr%ccnfa", family);
-            SetFill(b.label, resref);
-            b.family = family;
+        int rect[4] = {};
+        char drawn[17] = {};
+        if (FitA(r, rect, drawn)) {
+            rect[0] = r[0] - r[3] / 4 - rect[2];
+            ShowA(b.label, rect, drawn);
+        } else {
+            const int size = r[3];
+            const int square[4] = {r[0] - size - size / 4, r[1], size, size};
+            ShowSquareA(b.label, square);
         }
+        b.family = family;
         if (!b.shown) { ShowControl(b.label, true); b.shown = true; }
     }
 }
@@ -445,6 +482,24 @@ bool LastLine(void* text, ReplyLine& out) {
     return out.width > 0;
 }
 
+// The middle of a string's letters as a share of its line, and the line's height
+// (kmrp-layout/text_fit.cpp, KmrpCaptionLetters; Windows' K1CaptionInk::Letters), found through
+// KMRP's module as overlays.cpp finds it: a patch's module is loaded local. Null without KMRP.
+using CaptionLettersFn = int (*)(void* object, double* middle, int* line);
+CaptionLettersFn CaptionLetters() {
+    static CaptionLettersFn letters = nullptr;
+    if (letters) return letters;
+    Dl_info self;
+    if (!dladdr(reinterpret_cast<const void*>(&CaptionLetters), &self) || !self.dli_fname) return nullptr;
+    std::string path(self.dli_fname);
+    path = path.substr(0, path.rfind('/') + 1) + "kmrp.dylib";
+    if (void* const module = dlopen(path.c_str(), RTLD_NOLOAD | RTLD_LAZY)) {
+        letters = reinterpret_cast<CaptionLettersFn>(dlsym(module, "KmrpCaptionLetters"));
+        dlclose(module);
+    }
+    return letters;
+}
+
 // ---------------------------------------------------------------- dialogue A
 
 // An A at the end of the highlighted reply's text, shown only while replies can be picked
@@ -493,35 +548,55 @@ void UpdateDialogBadges() {
             if (count <= 0) b.loggedCount = 0;
             continue;
         }
-        // One text line: the shortest row.
-        int line = 0;
-        for (int i = 0; i < count; ++i) {
-            if (!Readable(rows[i], 0x18)) continue;
-            const int h = At<int>(rows[i], kCtlExtent + 12);
-            if (h > 0 && (line == 0 || h < line)) line = h;
-        }
         const int* listRect = reinterpret_cast<const int*>(list + kCtlExtent);
         const int* r = reinterpret_cast<const int*>(static_cast<char*>(rows[highlight]) + kCtlExtent);
-        if (line <= 0) line = r[3];
-        const int size = line + line / 4;
         const int scrollbar = listRect[2] > r[2] ? listRect[2] - r[2] : 0;
         const int textStart = listRect[0] + r[0] + scrollbar;
         const int* panelRect = reinterpret_cast<const int*>(static_cast<char*>(b.panel) + kCtlExtent);
+        void* const text = static_cast<char*>(rows[highlight]) + kLabelText;
         ReplyLine last{};
-        const bool measured = LastLine(static_cast<char*>(rows[highlight]) + kLabelText, last);
-        int left = textStart + last.width + size / 2;
-        if (left + size > panelRect[2]) left = panelRect[2] - size;
-        if (left < 0) left = 0;
+        const bool measured = LastLine(text, last);
+        // The A belongs to the reply's last line and is sized from that one line, not from the
+        // reply's rows (handoff item 186; Windows, 2026-12-08: a reply of several lines has an A
+        // only as big as its last line). A reply of n lines is n lines of the font, centred in its
+        // row, so its last line starts n - 1 lines below the block's top. Until 1.6.1 the A was a
+        // line and a quarter of the shortest row, with kmr?cnfa's rim round it.
         const int lines = measured ? last.lines : 1;
-        const int lineHeight = measured && last.lineHeight > 0 ? last.lineHeight : line;
+        const int lineHeight = measured && last.lineHeight > 0 ? last.lineHeight : r[3];
         const int block = lines * lineHeight;
         const int lastLineTop = r[1] + (r[3] > block ? (r[3] - block) / 2 : 0) + (lines - 1) * lineHeight;
-        const int centre = lastLineTop + lineHeight * 5 / 8;
-        int top = listRect[1] + centre - size / 2;
-        if (top + size > panelRect[3]) top = panelRect[3] - size;
-        if (top < 0) top = 0;
+        // On the middle of that line's letters, read from the font's own picture as the badges on
+        // buttons read it (KMRP's KmrpCaptionLetters); where it cannot be read, 5/8 of the line
+        // down, where this font's capital tops and baseline put it.
+        double share = 5.0 / 8.0;
+        if (measured) {
+            double read = 0.0;
+            int fontLine = 0;
+            void* const object = At<void*>(text, kTextObject);
+            if (const CaptionLettersFn letters = CaptionLetters())
+                if (object && letters(object, &read, &fontLine) && read > 0.0 && read < 1.0) share = read;
+        }
+        const int centre = lastLineTop + static_cast<int>(share * lineHeight + 0.5);
+        // 100% of the line, not 80% (KmrpGlyphSize::kDialogueTenths). Without the glyph's
+        // outlines, the square of before.
+        const int element[4] = {0, listRect[1] + centre - lineHeight / 2, 0, lineHeight};
+        int rect[4] = {};
+        char drawn[17] = {};
+        const bool fitted = measured && FitA(element, rect, drawn, KmrpGlyphSize::kDialogueTenths);
+        if (!fitted) {
+            const int size = lineHeight + lineHeight / 4;
+            rect[1] = listRect[1] + centre - size / 2;
+            rect[2] = rect[3] = size;
+        }
+        // Half a line past the text, inside the panel, since the engine does not draw a panel's
+        // children outside it.
+        int left = textStart + last.width + lineHeight / 2;
+        if (left + rect[2] > panelRect[2]) left = panelRect[2] - rect[2];
+        if (left < 0) left = 0;
+        rect[0] = left;
+        if (rect[1] + rect[3] > panelRect[3]) rect[1] = panelRect[3] - rect[3];
+        if (rect[1] < 0) rect[1] = 0;
         const bool inList = centre >= 0 && centre <= listRect[3];
-        const int rect[4] = {left, top, size, size};
         if (b.loggedCount != count) {
             LogDialogGeometry(b.panel, list, count, highlight, rect, last);
             b.loggedCount = count;
@@ -530,13 +605,9 @@ void UpdateDialogBadges() {
             if (b.shown) { ShowControl(b.label, false); b.shown = false; }
             continue;
         }
-        SetExtent(b.label, rect);
-        if (family != b.family) {
-            char resref[32];
-            std::snprintf(resref, sizeof resref, "kmr%ccnfa", family);
-            SetFill(b.label, resref);
-            b.family = family;
-        }
+        if (fitted) ShowA(b.label, rect, drawn);
+        else ShowSquareA(b.label, rect);
+        b.family = family;
         if (!b.shown) { ShowControl(b.label, true); b.shown = true; }
     }
 }
@@ -584,16 +655,19 @@ bool UpdateSummaryBadge(void* panel, const int* ok) {
             if (b.shown) { ShowControl(b.label, false); b.shown = false; }
             return false;
         }
-        const int size = ok[3];
-        const int rect[4] = {ok[0] - size - size / 4, ok[1], size, size};
-        SetExtentIfChanged(b.label, rect);
-        const char family = prompts::FamilyLetter();
-        if (family != b.family) {
-            char resref[32];
-            std::snprintf(resref, sizeof resref, "kmr%ccnfa", family);
-            SetFill(b.label, resref);
-            b.family = family;
+        // The A sized from OK (FitA), a quarter of OK's height clear of its left edge, as the
+        // confirmation boxes place theirs.
+        int rect[4] = {};
+        char drawn[17] = {};
+        if (FitA(ok, rect, drawn)) {
+            rect[0] = ok[0] - ok[3] / 4 - rect[2];
+            ShowA(b.label, rect, drawn);
+        } else {
+            const int size = ok[3];
+            const int square[4] = {ok[0] - size - size / 4, ok[1], size, size};
+            ShowSquareA(b.label, square);
         }
+        b.family = prompts::FamilyLetter();
         if (!b.shown) { ShowControl(b.label, true); b.shown = true; }
         return true;
     }
@@ -672,7 +746,7 @@ const std::uintptr_t kSetCornerImage = 0x1004a1656UL, kSetEdgeImage = 0x1004a170
 const std::uintptr_t kSetText = 0x1004a3714UL, kSetTextColour = 0x1004a380eUL;
 const std::size_t kLabelTextParams = 0x130, kButtonTextParams = 0x1d8, kButtonText = 0x1b8;
 const std::size_t kTextColour = 0x28;
-const std::size_t kButtonBorder = 0xc0, kBorderAlpha = 0x0c, kBorderColour = 0x10, kBorderFill = 0x3d;
+const std::size_t kButtonBorder = 0xc0, kBorderAlpha = 0x0c, kBorderColour = 0x10;
 const std::size_t kCtlEventValue = 0x70;   // what CSWGuiControl::HandleInputEvent was last given
 const std::uint8_t kCtlSelectable = 0x08;
 const int kEventX = 0x29, kEventY = 0x2a;
@@ -772,12 +846,13 @@ void SetColour(void* control, const float* rgb, bool button = false) {
     if (now[0] == rgb[0] && now[1] == rgb[1] && now[2] == rgb[2]) return;
     Fn<SetColourFn>(kSetTextColour)(params, rgb);
 }
-// A fill by name, unless it already shows that picture.
+// A fill by name, unless it already shows that picture. The controller patch draws its pictures at
+// the size they are shown and gives the border the drawing's own name, so the fill is compared as
+// the picture it stands for and set as the drawing for this border (pictures::Set; Windows'
+// setFill): compared by the bare name, the drawing never matched, the carried texture went back
+// on, and the sweep drew over it again, every frame (seen on Windows, 2026-10-28).
 void SetFillParams(void* params, const char* resref) {
-    char name[32] = {};
-    std::snprintf(name, sizeof name, "%s", resref);
-    if (!strncasecmp(static_cast<const char*>(params) + kBorderFill, name, 16)) return;
-    Fn<SetFillImageFn>(kSetFillImage)(params, name, 1);
+    pictures::Set(params, resref);
 }
 void LabelFill(void* label, const char* resref) { SetFillParams(static_cast<char*>(label) + kLabelFillParams, resref); }
 float& FillAlpha(void* label) { return At<float>(label, kLabelFillParams + kBorderAlpha); }
@@ -796,6 +871,23 @@ int* RectOf(void* control) { return &At<int>(control, kCtlExtent); }
 void Place(void* control, int left, int top, int width, int height) {
     const int r[4] = {left, top, width > 1 ? width : 1, height > 1 ? height : 1};
     text::SetExtentIfChanged(control, r);
+}
+// `label` showing `picture`, one of the patch's pictures of one glyph, sized by the one rule for
+// the element at `top`, `height` tall (K1GlyphSize.h; handoff item 186): its own box, `left` its
+// left edge, and the glyph drawn at that size (pictures::GlyphFit; Windows' fitPicture). Where it
+// cannot be, the picture on a square `fallback` wide, as before 1.6.1. The width it takes.
+int FitPicture(void* label, const char* picture, int left, int top, int height, int fallback) {
+    const int element[4] = {left, top, 0, height};
+    int r[4] = {};
+    char drawn[17] = {};
+    if (pictures::GlyphFit(picture, element, 0, KmrpGlyphSize::kTenths, r, drawn)) {
+        text::SetExtentIfChanged(label, r);
+        pictures::SetDrawn(static_cast<char*>(label) + kLabelFillParams, drawn);
+        return r[2];
+    }
+    Place(label, left, top + (height - fallback) / 2, fallback, fallback);
+    SetFillParams(static_cast<char*>(label) + kLabelFillParams, picture);
+    return fallback;
 }
 // The scale KMRP's text fit is asked to draw a string at (kmrp-layout/text_fit.cpp,
 // KmrpTextRequestedScale, found through KMRP's module as overlays.cpp finds it: a patch's module is
@@ -1140,8 +1232,9 @@ void LayoutDrawing(void* focus, char family) {
 // The table, while remapping, in the drawing's place: between the heading's hairline and the help
 // line, centred on the screen as the footer is. A row is as tall as a one-line caption box where
 // there is room, less on short screens, since the heads, the ten actions, the five that stay and
-// half a row between them must fit. The name column is as wide as the widest name, measured in
-// the screen's own font.
+// half a row between them must fit. A row's picture is sized from the row by the one rule
+// (FitPicture); the dot and the padlock follow four fifths of a row at the drawing's proportions of
+// it. The name column is as wide as the widest name, measured in the screen's own font.
 void LayoutTable(void* focus, char family) {
     const int* headLine = RectOf(Deco(4));
     const int helpH = g_rm.help[3];
@@ -1164,7 +1257,6 @@ void LayoutTable(void* focus, char family) {
     const int nameX = left + pad, buttonX = nameX + nameW + colGap;
     const int lineH = std::max(1, headLine[3]);
     auto name = [&](void* c, int x, int w, int y) { Place(c, x, y + (rowH - boxH) / 2, w, boxH); };
-    auto picture = [&](void* c, int y) { Place(c, buttonX, y + (rowH - pic) / 2, pic, pic); };
     name(g_rm.head[0], nameX, nameW, tableTop);
     name(g_rm.head[1], buttonX, buttonW, tableTop);
     Place(g_rm.line[0], left, tableTop + rowH - lineH / 2, width, lineH);
@@ -1180,16 +1272,13 @@ void LayoutTable(void* focus, char family) {
         Place(g_rm.frame[a], left, y, width, rowH);
         name(g_rm.actionText[a], nameX, nameW, y);
         SetColour(g_rm.actionText[a], faded ? dim : none ? kOrange : focus == g_rm.frame[a] ? kYellow : g_rm.cyan);
-        if (none) {
-            LabelFill(g_rm.actionGlyph[a], kAsk);
-        } else {
-            char resref[32];
-            std::snprintf(resref, sizeof resref, "kmr%crm%s", family, KmrpRemap::GlyphCodes[button]);
-            LabelFill(g_rm.actionGlyph[a], resref);
-        }
-        picture(g_rm.actionGlyph[a], y);
+        // The row's picture sized from the row by the one rule (FitPicture; handoff item 186), the
+        // question mark too.
+        char resref[32] = {};
+        if (!none) std::snprintf(resref, sizeof resref, "kmr%crm%s", family, KmrpRemap::GlyphCodes[button]);
+        const int shown = FitPicture(g_rm.actionGlyph[a], none ? kAsk : resref, buttonX, y, rowH, pic);
         FillAlpha(g_rm.actionGlyph[a]) = faded ? 0.35f : 1.0f;
-        Place(g_rm.dot[a], buttonX + pic + pad, y + (rowH - dot) / 2, dot, dot);
+        Place(g_rm.dot[a], buttonX + shown + pad, y + (rowH - dot) / 2, dot, dot);
         ShowControl(g_rm.dot[a], !none && button != a);
     }
     // The rows that stay, under a line half a row down: grey, each with its padlock.
@@ -1202,10 +1291,9 @@ void LayoutTable(void* focus, char family) {
         SetColour(g_rm.stayText[s], listening ? dimGrey : kGrey);
         char resref[32];
         std::snprintf(resref, sizeof resref, "kmr%clyt%02d", family, kStay[s].row);
-        LabelFill(g_rm.stayGlyph[s], resref);
-        picture(g_rm.stayGlyph[s], y);
+        const int shown = FitPicture(g_rm.stayGlyph[s], resref, buttonX, y, rowH, pic);
         FillAlpha(g_rm.stayGlyph[s]) = listening ? 0.35f : 1.0f;
-        Place(locks[s], buttonX + pic + pad, y + (rowH - lock) / 2, lock, lock);
+        Place(locks[s], buttonX + shown + pad, y + (rowH - lock) / 2, lock, lock);
     }
 }
 
@@ -1267,7 +1355,7 @@ void LayoutRemap() {
     }
     const int bh = g_rm.back[3];
     const int middle = g_rm.back[0] + g_rm.back[2] / 2;
-    const int gx = g_rm.backGlyph[0] - g_rm.back[0], gy = g_rm.backGlyph[1] - g_rm.back[1], gs = g_rm.backGlyph[2];
+    const int gx = g_rm.backGlyph[0] - g_rm.back[0], gs = g_rm.backGlyph[2];
     void* const backButton = g_owned[1];
     void* const backGlyph = g_owned[kBackGlyph];
     // Default's box is the view's: the footer under it keeps the view's buttons.
@@ -1297,12 +1385,13 @@ void LayoutRemap() {
         const int x = first + slot * (fw + gap);
         Place(footer[i].button, x, g_rm.back[1], fw, bh);
         InsetButtonText(footer[i].button, clear);
-        Place(footer[i].glyph, x + gx, g_rm.back[1] + gy, gs, gs);
-        if (footer[i].code) {
-            char resref[32];
-            std::snprintf(resref, sizeof resref, "kmr%crm%s", family, footer[i].code);
-            LabelFill(footer[i].glyph, resref);
-        }
+        // Each glyph sized from its button by the one rule (FitPicture; handoff item 186), where
+        // the file puts the glyph across. Until 1.6.1 the file's GLYPH_BACK square, 28 of Back's
+        // 40 units, with the picture's rim inside it.
+        char resref[32];
+        if (footer[i].code) std::snprintf(resref, sizeof resref, "kmr%crm%s", family, footer[i].code);
+        else std::snprintf(resref, sizeof resref, "kmr%clytbk", family);
+        FitPicture(footer[i].glyph, resref, x + gx, g_rm.back[1], bh, gs);
     }
     // Save while the layout cannot be saved, Remap while no pad answers, and Default while the
     // layout already is the default: grey, the glyph faint.
@@ -1336,11 +1425,10 @@ void LayoutRemap() {
         Place(g_rm.listenLine, left, top + pad + titleH + helpH / 4, width, helpH);
         char resref[32];
         std::snprintf(resref, sizeof resref, "kmr%clyt%02d", family, kRowBack);
-        LabelFill(g_rm.listenGlyph, resref);
         const int by = top + height - pad - bh;
         Place(g_rm.listenCancel, middle - fw / 2, by, fw, bh);
         InsetButtonText(g_rm.listenCancel, clear);
-        Place(g_rm.listenGlyph, middle - fw / 2 + gx, by + gy, gs, gs);
+        FitPicture(g_rm.listenGlyph, resref, middle - fw / 2 + gx, by, bh, gs);
     }
     // Unsaved changes: the screen dimmed, a box in its middle, its two buttons Back's width.
     {
@@ -1359,13 +1447,11 @@ void LayoutRemap() {
         Place(g_rm.cancel, panel[2] / 2 + bw / 4, by, bw, bh);
         InsetButtonText(g_rm.discard, clear);
         InsetButtonText(g_rm.cancel, clear);
-        Place(g_rm.discardGlyph, panel[2] / 2 - bw / 4 - bw + gx, by + gy, gs, gs);
-        Place(g_rm.cancelGlyph, panel[2] / 2 + bw / 4 + gx, by + gy, gs, gs);
         char resref[32];
         std::snprintf(resref, sizeof resref, "kmr%crma", family);
-        LabelFill(g_rm.discardGlyph, resref);
+        FitPicture(g_rm.discardGlyph, resref, panel[2] / 2 - bw / 4 - bw + gx, by, bh, gs);
         std::snprintf(resref, sizeof resref, "kmr%crmb", family);
-        LabelFill(g_rm.cancelGlyph, resref);
+        FitPicture(g_rm.cancelGlyph, resref, panel[2] / 2 + bw / 4 + gx, by, bh, gs);
         // The same box asks before the view's Default replaces the saved layout.
         const bool asking = g_mode == Mode::Default;
         SetControlText(g_rm.unsavedTitle, asking ? "Default Layout" : "Unsaved Changes");
@@ -1718,7 +1804,99 @@ void ReleaseGff(void* panel) {
     }
 }
 
-void Frame(void* manager) {
+// The screen's pictures drawn in the background before it is opened (Windows' probeLayoutPictures,
+// K1ControllerLayout.cpp; handoff item 191 C): as the game starts, and after the resolution
+// changes, without delaying the change. Their sizes are what the layout file the game loads now
+// gives them, so the screen is made as Open makes it, kmrplayout loaded and every control bound,
+// but never added to the manager or shown; the panel's own picture and each control's are queued
+// for the patch's own thread (pictures::QueuePanel, QueueControl), and the copy taken apart as
+// Destroy takes the screen apart. Done again only for another size, and tried again later when the
+// layout file is not there.
+//
+// When, by events and not by time (Windows, 2026-10-28): when the size changes, the screens up are
+// noted; once the game has made them again for the new size (the panels up, or their sizes, differ)
+// and they have held for a frame, and a whole frame has gone by in which the patch drew no picture
+// on the game thread (pictures::Settled), the copy is made. As the game starts, from the first such
+// frame with a screen up. Windows has an option to turn it off (layout-predraw); the Mac has no
+// options file for the controller patch, so it is always on.
+enum class Predraw { Start, Rebuild, Drawn, Done };
+Predraw g_predraw = Predraw::Start;
+int g_seenWidth = 0, g_seenHeight = 0;
+unsigned long long g_panelsAtChange = 0, g_panelsLastFrame = 0;
+// CSWGuiManager: its panels and their count (Windows +0x88, +0x8C), its viewport's width and height
+// (16 bits each).
+const std::size_t kManagerPanels = 0xd8, kManagerPanelCount = 0xe0;
+const std::size_t kManagerWidth = 0xa4, kManagerHeight = 0xa6;
+
+// The screens up, as one number: each panel and its size.
+static unsigned long long PanelSignature(void* manager, int& count) {
+    void** const panels = At<void**>(manager, kManagerPanels);
+    count = At<int>(manager, kManagerPanelCount);
+    if (!LooksLikePointer(panels) || count < 0 || count > 64) { count = 0; return 0; }
+    unsigned long long h = 1469598103934665603ull;
+    for (int i = 0; i < count; ++i) {
+        void* const p = panels[i];
+        const bool live = LooksLikePointer(p);
+        const unsigned long long parts[3] = {reinterpret_cast<std::uintptr_t>(p),
+                                             live ? static_cast<unsigned>(At<int>(p, kCtlExtent + 8)) : 0u,
+                                             live ? static_cast<unsigned>(At<int>(p, kCtlExtent + 12)) : 0u};
+        for (unsigned long long v : parts) h = (h ^ v) * 1099511628211ull;
+    }
+    return h;
+}
+
+static void ProbeLayoutPictures(void* manager) {
+    const int width = At<std::int16_t>(manager, kManagerWidth), height = At<std::int16_t>(manager, kManagerHeight);
+    if (width <= 0 || height <= 0) return;
+    int panelCount = 0;
+    const unsigned long long panels = PanelSignature(manager, panelCount);
+    const bool held = panels == g_panelsLastFrame;
+    g_panelsLastFrame = panels;
+    if (width != g_seenWidth || height != g_seenHeight) {
+        g_predraw = g_seenWidth == 0 ? Predraw::Drawn : Predraw::Rebuild;
+        g_panelsAtChange = panels;
+        g_seenWidth = width;
+        g_seenHeight = height;
+        return;
+    }
+    if (g_predraw == Predraw::Rebuild) {
+        if (panels == g_panelsAtChange) return;   // not made again yet
+        g_predraw = Predraw::Drawn;
+    }
+    if (g_predraw != Predraw::Drawn || g_current || g_pending || panelCount == 0) return;
+    if (!held || !pictures::Settled()) return;
+    void* const probe = ::operator new(kPanelSize, std::nothrow);
+    if (!probe) return;
+    std::memset(probe, 0, kPanelSize);
+    Fn<PanelCtorFn>(kPanelCtor)(probe, manager);
+    char resref[32] = {};
+    Fn<ResRefFn>(kResRefCtor)(resref, "kmrplayout");
+    Fn<LoadFn>(kStartLoad)(probe, resref);
+    void* copies[kControls] = {};
+    const bool theScreen = pictures::QueuePanel(probe);
+    for (int i = 0; theScreen && i < kControls; ++i) {
+        char tag[24] = {};
+        LayoutTag(i, tag);
+        copies[i] = Bind(probe, tag, i == 1);
+        if (copies[i]) pictures::QueueControl(copies[i]);
+    }
+    Fn<PanelFn>(kStopLoad)(probe);
+    void** const array = At<void**>(probe, kPanelControls);
+    for (int i = 0; LooksLikePointer(array) && i < At<int>(probe, kPanelControlCount); ++i) array[i] = nullptr;
+    for (void* c : copies) DestroyControl(c);
+    Fn<PanelFn>(kPanelDtor)(probe);
+    ::operator delete(probe);
+    if (theScreen) {
+        g_predraw = Predraw::Done;
+        Note("pictures queued");
+    } else {
+        g_predraw = Predraw::Rebuild;   // tried again when the screens change
+        g_panelsAtChange = panels;
+    }
+}
+
+static void FrameInBatch(void* manager) {
+    if (LooksLikePointer(manager)) ProbeLayoutPictures(manager);
     if (g_pending) {
         void* owner = g_pending;
         g_pending = nullptr;
@@ -1739,6 +1917,13 @@ void Frame(void* manager) {
         Refresh();
         RemapFrame();
     }
+}
+
+void Frame(void* manager) {
+    // The pictures this frame draws are listed for the game once, at the end (pictures.cpp).
+    pictures::Begin();
+    FrameInBatch(manager);
+    pictures::End();
 }
 
 }  // namespace layout

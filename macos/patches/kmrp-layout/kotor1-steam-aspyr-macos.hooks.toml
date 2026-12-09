@@ -268,3 +268,93 @@ original_bytes = [0xf3, 0x0f, 0x10, 0x43, 0x2c]
 [[hooks.parameters]]
 source = "rbx"
 type = "pointer"
+
+# The female talk table, dialogF.tlk, for a female player (issue 129; talk_table.cpp, Windows'
+# K1TalkTableGender.cpp). The handlers ask the option female-talk-table; off, they return at
+# once. No hook here is a byte hook: an option cannot take one away on the Mac (talk_table.cpp).
+#
+# CTlkTable::FetchInternal (0x10036dab6), where it reads the gender byte: rdi the table, rbp its
+# frame. mov al, [rdi+0x78]; cmp al, 1 (the jbe after it reads the replayed compare). Nothing
+# jumps into these bytes. Stands in for Windows' removed stores at 0x0041E566 and its three
+# kin; the Mac has one, Fetch's at 0x10036e3c4.
+[[hooks]]
+address = 0x10036db1f
+type = "detour"
+function = "KmrpTalkFetchRead"
+original_bytes = [0x8a, 0x47, 0x78, 0x3c, 0x01]
+[[hooks.parameters]]
+source = "rdi"
+type = "pointer"
+[[hooks.parameters]]
+source = "rbp"
+type = "pointer"
+
+# The same routine's exit, which every path reaches (the target of six jumps, at its first byte
+# only): rbp its frame, the table at [rbp-0x68]. lea rdi, [rbp-0xa8]. Puts the player's gender
+# back after Fetch's store and after the fallback to the male file (Windows 0x0041E305).
+[[hooks]]
+address = 0x10036db4e
+type = "detour"
+function = "KmrpTalkFetchDone"
+original_bytes = [0x48, 0x8d, 0xbd, 0x58, 0xff, 0xff, 0xff]
+[[hooks.parameters]]
+source = "rbp"
+type = "pointer"
+
+# CSWSCreatureStats::ReadStatsFromGff (0x10040a21a), after Gender is stored at +0x94: r15 the
+# stats, IsPC at +0x9c. movzx r8d, byte [r15+0xb8] (Windows 0x005AFF3C).
+[[hooks]]
+address = 0x10040a4a6
+type = "detour"
+function = "KmrpTalkGenderStats"
+original_bytes = [0x45, 0x0f, 0xb6, 0x87, 0xb8, 0x00, 0x00, 0x00]
+[[hooks.parameters]]
+source = "r15"
+type = "pointer"
+
+# The class selection's pick (0x100337084): rbx the chosen character's creature, just stored at
+# the panel's +0x88. mov edi, 0x2ca8, CSWGuiMainCharGen's size (Windows 0x006DBA14, push 0x22DC).
+[[hooks]]
+address = 0x1003370e7
+type = "detour"
+function = "KmrpTalkGenderPicked"
+original_bytes = [0xbf, 0xa8, 0x2c, 0x00, 0x00]
+[[hooks.parameters]]
+source = "rbx"
+type = "pointer"
+
+# CSWGuiQuickOrCustomPanel::HandleInputEvent (0x1002889ea), the choice cancelled: after the
+# conditional cancel call, movzx eax, word [r15+0x5c], the target of the je at 0x100288a53 at
+# its first byte only (Windows 0x006F07DF).
+[[hooks]]
+address = 0x100288a5a
+type = "detour"
+function = "KmrpTalkGenderCleared"
+original_bytes = [0x41, 0x0f, 0xb7, 0x47, 0x5c]
+
+# The Abilities step's "Points Remaining" (talk_table.cpp; Windows' K1TranslatedLabels.cpp). The
+# panel's constructor (0x1003475e0), after the string is built at [rbp-0x68] and before the label
+# takes it: rbp the frame. lea rdi, [r14+0xbc0]; a return address, not a branch target (Windows
+# 0x006F83AF).
+[[hooks]]
+address = 0x100348505
+type = "detour"
+function = "KmrpAbilityPointsLabel"
+original_bytes = [0x49, 0x8d, 0xbe, 0xc0, 0x0b, 0x00, 0x00]
+[[hooks.parameters]]
+source = "rbp"
+type = "pointer"
+
+# The credits' scrolling text, a space put before its leading newlines (text_fit.cpp,
+# KmrpCreditsText; issue 103, Windows 0x0068F53B). CSWGuiInGameCredits::Show (0x1002ab7ea), after
+# the padded text is built in the CExoString at [rbp-0xa0] and before CSWGuiTextParams::SetText
+# (call 0x1004a3714 at 0x1002ab9aa) takes it. lea rdi, [r12+0x550]: nothing relative, not a branch
+# target (the routine's jumps land at 0x1002ab903, 0x1002ab943 and 0x1002ab9cd).
+[[hooks]]
+address = 0x1002ab99b
+type = "detour"
+function = "KmrpCreditsText"
+original_bytes = [0x49, 0x8d, 0xbc, 0x24, 0x50, 0x05, 0x00, 0x00]
+[[hooks.parameters]]
+source = "rbp-0xA0"
+type = "pointer"

@@ -23,6 +23,7 @@
   itself. Its arguments are the size, the depth, whether windowed, and 1.
 */
 #include "assets.h"
+#include "fonts.h"
 
 #include <OpenGL/OpenGL.h>
 #include <OpenGL/gl.h>
@@ -58,24 +59,35 @@ const auto ReInitAurora = reinterpret_cast<int (*)(int, int, int, int, int)>(0x1
 // coordinates: every label garbled (measured 2026-10-04, 1512x982 to 1024x768, as on Windows,
 // whose ReloadFontMetrics this is).
 //
-// 0x1001f866a is the engine's own TXI load (texture, name): on a texture that already has the
-// object it parses into it in place, and frees it when the TXI gave no glyph coordinates, so only
-// fonts keep one. The name it is given when a texture is created is the text at +0xbc
-// (0x1001f9d67). The engine's textures are the array at 0x100635b58, 0x100635b60 of them, which
-// the lookup by name walks (0x1001f9700); 0x100635b88 is the queue of textures just created.
+// 0x1001f866a is the engine's own TXI load (texture, name), which fonts::ReloadInfo calls (handoff
+// item 159, crash audit C-07, Windows' K1RuntimeResolution.cpp the same since 2026-12-06): on a
+// texture that already has the object it parsed into it in place, as this did until then, and
+// freed it when the TXI gave no glyph coordinates, so the next text drawn read freed glyph
+// arrays; ReloadInfo gives the load a fresh object and swaps it in only when it read glyphs. Only
+// fonts keep the object at all. The name it is given when a texture is created is the text at
+// +0xbc (0x1001f9d67). The engine's textures are the array at 0x100635b58, 0x100635b60 of them,
+// which the lookup by name walks (0x1001f9700); 0x100635b88 is the queue of textures just created.
+//
+// The texture's TXI-loaded flag is cleared first (fonts::ForgetTxi), so the load always looks the
+// new size's .txi up (handoff item 164): this runs before the renderer is started again, so no
+// picture has been loaded for the new size yet to clear it, and KMRP's own reload after a change
+// of Text Size (fonts::Reload without pictures) loads the TXI with no picture after it and leaves
+// the flag set. With it set the load only parses the TXI it kept, without its corners, and
+// ReloadInfo then only rescales: the new size's atlas, whose cells stand elsewhere at every size
+// since item 187, would be drawn with the old size's corners.
 void ReloadFontMetrics() {
     void** const textures = *reinterpret_cast<void***>(0x100635b58);
     const int count = *reinterpret_cast<const int*>(0x100635b60);
     if (!textures || count <= 0 || count > 0x100000) return;
-    const auto loadTxi = reinterpret_cast<void (*)(void*, const char*)>(0x1001f866a);
-    int reloaded = 0;
+    int reloaded = 0, kept = 0;
     for (int i = 0; i < count; i++) {
         void* const texture = textures[i];
         if (!texture || !*reinterpret_cast<void**>(static_cast<char*>(texture) + 0x48)) continue;
-        loadTxi(texture, static_cast<const char*>(texture) + 0xbc);
-        reloaded++;
+        kmrp::fonts::ForgetTxi(texture);
+        ++(kmrp::fonts::ReloadInfo(texture) ? reloaded : kept);
     }
     fprintf(stderr, "[KMRP] font metrics read again for %d of %d textures\n", reloaded, count);
+    if (kept) fprintf(stderr, "[KMRP] font metrics kept as they were for %d of %d textures (no glyphs read)\n", kept, count);
 }
 
 // Fullscreen, Aspyr draws into a surface of the mode's size and lets the window server scale it
@@ -98,6 +110,32 @@ void SizeSurface(int width, int height) {
     const CGLError error = CGLSetParameter(context, kCGLCPSurfaceBackingSize, size);
     if (error) fprintf(stderr, "[KMRP] the %dx%d surface was refused (%d)\n", width, height, static_cast<int>(error));
     else fprintf(stderr, "[KMRP] surface sized %dx%d\n", width, height);
+}
+
+// The rectangle the pointer is held in, in game pixels: the port's ClipCursor (0x10003e17d, which
+// sets it through 0x1000265d7 or 0x100028e72 on the main thread) keeps it at 0x100678280 (left,
+// top) and 0x100678288 (width, height), and every mouse position is clamped to it once it is in
+// game pixels (0x100028581, from 0x10002684b). It is set to the game's size when the window is
+// set up (0x100024c24) and was not after a change of resolution in the Mac App Store's game:
+// started at 1512x982 and changed to 3024x1964, the pointer reached only the top-left quarter
+// and nothing outside it could be clicked; from a larger size to a smaller one the rectangle was
+// only too large, which nothing notices (the maintainer, 2026-12-08). Aspyr's window object had
+// its new ratio already there (2.000 before and after). A rectangle that covers the old screen
+// from its corner is the whole screen, so it is given the new size; one placed anywhere else is
+// a clip of the game's own and is left. Written here on the game's thread as two 8-byte stores,
+// as 0x100028e72 does on the main one; positions read meanwhile are clamped to one or the other.
+void RefreshMouseClip(int width, int height) {
+    int* const clip = reinterpret_cast<int*>(0x100678280UL);
+    const int left = clip[0], top = clip[1], clipWidth = clip[2], clipHeight = clip[3];
+    if (left != 0 || top != 0 || clipWidth <= 0 || clipHeight <= 0) {
+        fprintf(stderr, "[KMRP] mouse clip %d,%d %dx%d left as it is at %dx%d\n", left, top, clipWidth, clipHeight,
+                width, height);
+        return;
+    }
+    if (clipWidth == width && clipHeight == height) return;
+    const long long size = (static_cast<long long>(static_cast<unsigned>(height)) << 32) | static_cast<unsigned>(width);
+    *reinterpret_cast<volatile long long*>(clip + 2) = size;
+    fprintf(stderr, "[KMRP] mouse clip %dx%d -> %dx%d\n", clipWidth, clipHeight, width, height);
 }
 
 // The mouse after a switch. Aspyr's window object keeps the game's size (+0x18, +0x1c) and, as
@@ -128,6 +166,7 @@ void RefreshMouseScale(int width, int height) {
     computeScale(window);
     fprintf(stderr, "[KMRP] mouse scale %dx%d %.3f,%.3f -> %dx%d %.3f,%.3f\n", wasWidth, wasHeight, beforeX, beforeY,
             width, height, *reinterpret_cast<double*>(window + 0x8), *reinterpret_cast<double*>(window + 0x10));
+    RefreshMouseClip(width, height);
 }
 
 // Anti-aliasing off while the game draws 3840x2160 pixels or more.

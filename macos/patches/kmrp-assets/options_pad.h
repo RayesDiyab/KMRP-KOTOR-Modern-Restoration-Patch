@@ -14,11 +14,9 @@
 // from a GUI frame, is the answer for the run.
 //
 // A page's buttons that the pad presses by itself (B Close, Y Default, X the HUD page's other tab)
-// show its glyph beside their caption while the pad is in use: a label of the page wearing
-// kmr<family>rm<code>, the controller patch's glyph art. Windows puts Default and Close on the
-// pixels of Graphics Options' own Y and B with pictures the controller draws at run time
-// (KmrpBadgeGlyphK1); the Mac's controller patch carries its pictures made
-// (macos/README.md), so the glyph stands beside the caption as Windows' other glyphs do.
+// show its glyph beside their caption while the pad is in use: a label of the page wearing the
+// glyph the controller patch draws at the label's size (KmrpGlyphFitK1, since 1.6.1), or where it
+// cannot, kmr<family>rm<code>, the glyph art the controller patch carries.
 #pragma once
 
 #include <cstddef>
@@ -27,6 +25,12 @@
 #include <cstring>
 #include <dlfcn.h>
 #include <string>
+
+// The one rule for a glyph's size (handoff item 186), Windows' header as it is. Its rectangle's
+// helper is Windows' calling convention, which this file does not use.
+#define __thiscall
+#include "../../../src/controller-native/K1GlyphSize.h"
+#undef __thiscall
 
 namespace kmrp {
 namespace pad {
@@ -39,6 +43,13 @@ struct Api {
     void (*skip)(void*, int) = nullptr;
     void (*entryBadge)(void*, int) = nullptr;
     int (*confirmHeld)() = nullptr;
+    // Since 1.6.1: a glyph sized by the one rule and drawn at that size (KmrpGlyphFitK1,
+    // kmrp-controller/pictures.cpp; K1GlyphSize.h, handoff item 186).
+    int (*fitGlyph)(const char*, const int*, int, int*, char*) = nullptr;
+    // And a picture of the patch's set on a border as its drawing for the border's size
+    // (KmrpSetPictureK1; Windows' setPicture).
+    void (*setPicture)(void*, const char*) = nullptr;
+    void (*batch)(int) = nullptr;
 };
 
 // The module beside this one by its file name, if it is loaded, or null. `anchor` is any function
@@ -64,6 +75,9 @@ inline const Api& Controller() {
             api.skip = reinterpret_cast<void (*)(void*, int)>(dlsym(module, "KmrpPadFocusSkipK1"));
             api.entryBadge = reinterpret_cast<void (*)(void*, int)>(dlsym(module, "KmrpPaintGraphicsEntryPromptK1"));
             api.confirmHeld = reinterpret_cast<int (*)()>(dlsym(module, "KmrpControllerConfirmHeldK1"));
+            api.fitGlyph = reinterpret_cast<int (*)(const char*, const int*, int, int*, char*)>(dlsym(module, "KmrpGlyphFitK1"));
+            api.setPicture = reinterpret_cast<void (*)(void*, const char*)>(dlsym(module, "KmrpSetPictureK1"));
+            api.batch = reinterpret_cast<void (*)(int)>(dlsym(module, "KmrpPictureBatchK1"));
         }
     }
     return api;
@@ -79,6 +93,12 @@ inline void EntryBadge(void* button, bool shown) {
     if (a.entryBadge && button) a.entryBadge(button, shown ? 1 : 0);
 }
 inline bool ConfirmHeld() { const Api& a = Controller(); return a.confirmHeld && a.confirmHeld() != 0; }
+// Several pictures set between Batch(true) and Batch(false) are made known to the game with one
+// listing of the folder, and their fills set then (KmrpPictureBatchK1; Windows' Batch).
+inline void Batch(bool begin) {
+    const Api& a = Controller();
+    if (a.batch) a.batch(begin ? 1 : 0);
+}
 
 template <typename T> T& Field(void* base, std::size_t offset) {
     return *reinterpret_cast<T*>(static_cast<char*>(base) + offset);
@@ -94,14 +114,20 @@ const std::size_t kButtonText = 0x1B8, kButtonBorder = 0xC0, kBorderCorner = 0x5
 const std::size_t kExtent = 0x08, kFlags = 0x68;
 const std::uint8_t kVisible = 2;
 const std::size_t kVtSetExtent = 0x10;
-// The glyph's share of the height a settings screen's badge is drawn in, and of the square a
-// glyph label's picture fills (K1OptionsPad.h, kBadgeGlyphShare and kSquareGlyphFill).
-const double kBadgeGlyphShare = 0.9375, kSquareGlyphFill = 0.86;
 
 // CSWGuiText::GetIdealWidthAndHeight (0x1004A3E48; Windows 0x00414F10), which returns the rect in
 // rax and rdx; CSWGuiBorderParams::SetFillImage (0x1004A17C2; Windows 0x00414C00).
 inline Box MeasureText(void* text) { return reinterpret_cast<Box (*)(void*)>(0x1004a3e48UL)(text); }
+// A border's picture by name. With the controller patch, one of its pictures is set as its drawing
+// for the border's size, and nothing is done where the border shows it already (KmrpSetPictureK1,
+// since 1.6.1; Windows' SetPicture): set by bare name, the HUD page's preview showed a texture
+// the build no longer needs to carry until the patch's sweep drew it the next frame.
 inline void SetFill(void* params, const char* name) {
+    const Api& a = Controller();
+    if (a.setPicture) {
+        a.setPicture(params, name);
+        return;
+    }
     char resref[16] = {};
     std::strncpy(resref, name, sizeof resref);
     reinterpret_cast<void (*)(void*, const void*, int)>(0x1004a17c2UL)(params, resref, 1);
@@ -141,38 +167,65 @@ struct Glyph {
     int shown = -1;
 };
 
-// Beside the caption's left, a quarter of its size apart, kept inside the button; as tall as a
-// settings screen's badge on a button of this size. Only what changed is written.
+// Beside the caption's left, placed as the controller patch places Graphics Options' own badges
+// (overlays.cpp, Show), so the page's Y, X and B are that screen's: sized by the one rule from the
+// button's whole rectangle (KmrpGlyphFitK1, K1GlyphSize.h; handoff item 186) and drawn at that size, a
+// quarter of that area's height from the caption, at least an eighth inside the fill, on the
+// middle of the caption's letters (K1OptionsPad.h, Update). Until 1.6.1 a square picture 0.9375 of
+// the fill over 0.86. Where the controller patch cannot draw the glyph, its carried square
+// picture kmr<family>rm<code>, as tall as the one rule makes a square picture of one glyph
+// (SquarePictureSide). Only what changed is written; without the controller patch nothing is shown.
 inline void Update(Glyph& g, bool pad, char family) {
     if (!g.label || !g.button) return;
-    const bool show = pad && (Field<std::uint8_t>(g.button, kFlags) & kVisible) != 0;
+    const Api& api = Controller();
+    bool show = pad && (Field<std::uint8_t>(g.button, kFlags) & kVisible) != 0;
     if (show) {
         const Box measured = MeasureText(static_cast<char*>(g.button) + kButtonText);
         const Box button = Field<Box>(g.button, kExtent);
         void* const string = Field<void*>(static_cast<char*>(g.button) + kButtonText, 0x18);
         const int drawnTop = string ? Field<int>(string, 0x0c) : 0;
-        if (std::memcmp(&button, &g.placedFor, sizeof button) || measured.width != g.caption || drawnTop != g.drawnTop) {
-            g.drawnTop = drawnTop;
+        if (std::memcmp(&button, &g.placedFor, sizeof button) || measured.width != g.caption || drawnTop != g.drawnTop ||
+            family != g.family) {
             char* const border = static_cast<char*>(g.button) + kButtonBorder;
             const int inset = Field<void*>(border, kBorderCorner) ? Field<int>(border, 0) : 0;
-            const int area = button.height - 2 * inset;
-            int size = static_cast<int>(area * kBadgeGlyphShare / kSquareGlyphFill + 0.5);
-            if (size > button.height - 2) size = button.height - 2;
-            if (size < 1) size = 1;
-            int left = button.left + (button.width - measured.width) / 2 - size - size / 4;
-            if (left < button.left + 2) left = button.left + 2;
-            const int letters = LettersMiddle(g.button);
-            SetExtent(g.label, Box{left, letters >= 0 ? letters - size / 2 : button.top + (button.height - size) / 2, size, size});
-            g.placedFor = button;
-            g.caption = measured.width;
-        }
-        if (family != g.family) {
-            char resref[16] = {};
-            std::snprintf(resref, sizeof resref, "kmr%crm%c", family, g.code);
-            SetFill(static_cast<char*>(g.label) + kLabelParams, resref);
-            std::uint8_t& fill = Field<std::uint8_t>(g.label, kLabelParams + kParamsFlags);
-            fill = static_cast<std::uint8_t>((fill & ~3u) | 2u);   // stretched over the label
-            g.family = family;
+            const int element[4] = {button.left + inset, button.top + inset, button.width - 2 * inset, button.height - 2 * inset};
+            const char name[2] = {static_cast<char>(g.code - 'a' + 'A'), '\0'};
+            int glyph[4] = {};
+            char drawn[17] = {};
+            // Sized from the button's whole rectangle, not the fill inside its border: the
+            // maintainer's rule is 80% of the button itself (2026-12-08, after seeing these glyphs
+            // at 80% of the fill, as Windows' K1OptionsPad.h has them); no wider than the fill,
+            // placed as before.
+            const int sized[4] = {element[0], button.top, element[2], button.height};
+            const bool fitted = api.fitGlyph && sized[2] > 0 && sized[3] > 0 &&
+                                api.fitGlyph(name, sized, sized[2], glyph, drawn) != 0;
+            if (!fitted && sized[3] > 0) {
+                const int side = KmrpGlyphSize::SquarePictureSide(sized[3]);
+                glyph[0] = sized[0];
+                glyph[1] = sized[1] + (sized[3] - side) / 2;
+                glyph[2] = glyph[3] = side;
+                std::snprintf(drawn, sizeof drawn, "kmr%crm%c", family, g.code);
+            }
+            if (glyph[2] > 0 && glyph[3] > 0) {
+                const Box text = Field<Box>(static_cast<char*>(g.button) + kButtonText, kExtent);
+                const int middle = text.width > 0 ? text.left + text.width / 2 : button.left + button.width / 2;
+                const int gap = element[3] / 4, air = element[3] / 8;
+                int x = middle - measured.width / 2 - gap - glyph[2];
+                const int first = element[0], last = first + element[2];
+                if (x + glyph[2] > last - air) x = last - air - glyph[2];
+                if (x < first + air) x = first + air;
+                const int letters = LettersMiddle(g.button);
+                SetExtent(g.label, Box{x, letters >= 0 ? letters - glyph[3] / 2 : glyph[1], glyph[2], glyph[3]});
+                SetFill(static_cast<char*>(g.label) + kLabelParams, drawn);
+                std::uint8_t& fill = Field<std::uint8_t>(g.label, kLabelParams + kParamsFlags);
+                fill = static_cast<std::uint8_t>((fill & ~3u) | 2u);   // stretched over the label, its own size
+                g.placedFor = button;
+                g.caption = measured.width;
+                g.drawnTop = drawnTop;
+                g.family = family;
+            } else {
+                show = false;
+            }
         }
     }
     if (int(show) != g.shown) {

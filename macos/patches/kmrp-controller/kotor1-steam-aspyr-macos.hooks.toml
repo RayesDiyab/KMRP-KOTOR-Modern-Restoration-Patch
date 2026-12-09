@@ -441,6 +441,36 @@ original_bytes = [0x31, 0xdb, 0x41, 0xbf, 0x00, 0x00, 0x80, 0x3f]
 source = "r14"
 type = "pointer"
 
+# CSWGuiTargetActionMenu::DoTargetAction (0x100231938; Windows 0x00689610), twice (xbox_hud.cpp,
+# KmrpTargetRowUse and KmrpTargetRowUsed; Windows' two in tools/build_controller_kpatch.py): a
+# joined entry, Stealth or a mine, is used with the target's kind "no target", so it is not an
+# attack. The first is the combat-mode test after the entry was found usable (r15 the entry, r12
+# the menu); its flags are made by the stolen instruction itself, after the handler. The second is
+# after the entry's routine (r12 the menu). Every way from the first passes the second. No jump
+# lands in either's stolen bytes, and they hold nothing position-dependent.
+#   100231a32  test byte ptr [rax + 0x604], 1        (Windows 0x006896E9)
+#   100231be9  imul rax, r13, 0x910                  (Windows 0x0068979B)
+[[hooks]]
+address = 0x100231a32
+type = "detour"
+function = "KmrpTargetRowUse"
+original_bytes = [0xf6, 0x80, 0x04, 0x06, 0x00, 0x00, 0x01]
+[[hooks.parameters]]
+source = "r15"
+type = "pointer"
+[[hooks.parameters]]
+source = "r12"
+type = "pointer"
+
+[[hooks]]
+address = 0x100231be9
+type = "detour"
+function = "KmrpTargetRowUsed"
+original_bytes = [0x49, 0x69, 0xc5, 0x10, 0x09, 0x00, 0x00]
+[[hooks.parameters]]
+source = "r12"
+type = "pointer"
+
 # Swoop racing and the gun turret (minigame.cpp, KmrpMiniGameAxis; Windows NativeMiniGameAxisK1 at
 # CSWMiniGame::UpdateAxis's entry, 0x00670FB0). The Mac has a third call of UpdateAxis, Aspyr's, for
 # its own stick layer, so these are the two calls the keys' vectors go to, just before each. The

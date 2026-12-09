@@ -19,7 +19,9 @@ Everything below was measured on a 14" MacBook Pro (M5, macOS 27.0, 1512x982 poi
 not tested is said where it matters and collected under *Coverage*. The document describes
 the build as of 2026-10-08, and the 1.6 port of 2026-11-03 where a passage says so; the record
 of that port, each handoff item's state, its audit and its playtest, is
-[`PORT-1.6.md`](PORT-1.6.md). Where a design was replaced, the passage says from when to when
+[`PORT-1.6.md`](PORT-1.6.md). The 1.6.1 port of 2026-12-08 (handoff items 145 to 202) is
+recorded item by item in
+[`docs/macos-handoff-1.6-to-1.6.1.md`](../docs/macos-handoff-1.6-to-1.6.1.md). Where a design was replaced, the passage says from when to when
 it held, and keeps what was measured then.
 
 ## The build this describes
@@ -164,7 +166,7 @@ replaces), and runs the script:
 | The app | `kmrp-mac.sh` |
 | --- | --- |
 | at launch and after every run | `status --brief`: `install.info`, or the game and its build, without hashing every installed file (a full status takes seconds once KMRP is installed) |
-| **Start Patching** | `install --yes --resolution current` (the size macOS is set to; `native` and `--size WxH` are the script's alone since 2026-10-07, section 5), with `--no-map-notes` when *Area Map Marker Fixes* is off, `--no-hd-icons` when *HD Item Icons* is off (since 2026-10-08), `--no-controller` when *Native Controller Support* is off, `--high-fps` or `--no-high-fps` as *High FPS Fix* is set (always one of them, since 2026-10-08), `--debug-logs` when *Debug Logs* is on (Advanced Settings, as on Windows), `--game` when one was chosen with **Browse** |
+| **Start Patching** | `install --yes --resolution current` (the size macOS is set to; `native` and `--size WxH` are the script's alone since 2026-10-07, section 5), with `--no-map-notes` when *Area Map Marker Fixes* is off, `--no-hd-icons` when *HD Item Icons* is off (since 2026-10-08), `--no-female-talk-table` when *dialogF.tlk Support* is off (since 1.6.1, handoff item 184), `--no-controller` when *Native Controller Support* is off, `--high-fps` or `--no-high-fps` as *High FPS Fix* is set (always one of them, since 2026-10-08), `--debug-logs` when *Debug Logs* is on (Advanced Settings, as on Windows), `--game` when one was chosen with **Browse** |
 | **Restore Original** | `uninstall --yes` (and `--game`) |
 | **Apply New Settings** (since 2026-11-13, Windows' of 2026-11-10) | `apply-settings --yes` with the same options as Start Patching. Shown beside Restore Original, which narrows to half the row, when Advanced Settings differs from what `status --brief` says the install has (its `map_notes=`, `hd_icons=`, `marked_empty=`, `controller=`, `high_fps=` and `debug_logs=`); step 4 then lists each change ("High FPS Fix: On → Off"). Not for an install for KotOR Patch Manager or one that did not finish |
 
@@ -209,10 +211,12 @@ lines move the progress fill.
 `docs/windows-changes-from-macos.md`, item 11; rendered at 1/12 of the header's
 pixels on a background queue every 62 ms and resampled with vImage), the four-step card
 with the step and state art from `src/patcher/icons`, the pill buttons with the primary's
-progress fill, the Advanced Settings view with its five toggles (*Native Controller Support*, *Area Map
+progress fill, the Advanced Settings view with its toggles (five until 2026-11-03: *Native Controller Support*, *Area Map
 Marker Fixes*, *HD Item Icons* and *High FPS Fix* since 2026-10-08, *Debug Logs*), which are
 tiles, three to a row, since that evening as on Windows (full-width rows until then; seen in
-the app's own snapshot), and the footer. *High FPS Fix* is on unless the player says
+the app's own snapshot), and the footer. Since then *Marked Empty Containers* (2026-11-03) and,
+in 1.6.1, *dialogF.tlk Support* (handoff item 184) make seven tiles: the third row scrolls in the
+view (`installer-app/main.m`). *High FPS Fix* is on unless the player says
 otherwise where the main display reports 62 Hz or more (`NSScreen.maximumFramesPerSecond`,
 Windows' rule), and its tile then says "Display supports 120 Hz" in green. Its icon is the
 Mac's own, shared with the disk image: the crest over "KMRP" (`tools/make_package_art.py`;
@@ -325,8 +329,8 @@ controller became a patch of its own.
 | `MacOS/patches/k1-stray-bug-fixes-patch.dylib`, `k1widescreenpatch.dylib`, `kmrp.dylib` | added | each patch's module, taken out of its `.kpatch` (`binaries/macos_x86_64.dylib`) under the name KPM gives it, the patch's id. `kmrp.dylib` held the menu set for every resolution and the artwork until 2026-11-03; they are in the art pack (next row) since. KMRP's two modules are signed ad hoc by the build and verified here |
 | `MacOS/patches/kmrp-assets.pack` | added (since 2026-11-03), in an install for KPM too | KMRP's art pack: the artwork, the bundled third-party art, every resolution's menu set, the blend table and the fonts' sources, in Windows' pack format (`tools/kmrp_pack.py`), written by `tools/make_kmrp_assets.py` at build time and read by `patches/kmrp-assets/assets.cpp`, which refuses a pack of another build. Beside the module however the module got there, since KPM's Apply replaces modules and leaves the rest of the folder. 64.6 MB in the package of 2026-11-03 (`PORT-1.6.md`, items 72 and 73). Uninstall keeps it while KMRP's module remains (one KotOR Patch Manager installed) and removes it when nothing of KMRP's does |
 | `MacOS/patches/kmrp-controller.dylib` | added unless `--no-controller` | the controller patch's module, with its own files and SDL 3.4.16 inside (section 7a) |
-| `MacOS/patch_config.toml` | added | KPM's hook list, written at build time by KPM's own KPatchCore: the four patches' 111 hooks (16, 45, 24 and 26), or with `--no-controller` the three patches' 85 (`engine/patch_config.controller-off.toml`); counted in the package built on 2026-10-08. With *High FPS Fix* on, the list with that patch's 26 hooks after them: `engine/patch_config.high-fps.toml` (137) or `engine/patch_config.controller-off.high-fps.toml` (111) |
-| `MacOS/configs/kmrp.ini` | section `[Patch Options]` written | `map-notes`, `hd-icons` (since 2026-10-08: off, the module leaves the bundled HD icon pack out of the artwork it gives the game, `LinkArtwork`), `marked-empty` (since 2026-11-03: K1 Marked Empty Containers, `--no-marked-empty` turns it off; handoff item 75) and `debug-logs` as `1` or `0`, where a KotOR Patch Manager with patch options records them (LaneDibello/Kotor-Patch-Manager#310) and `kmrp.dylib` reads them. Anything else in the file is kept; uninstall takes the section out, and deletes the file and the folder when nothing else is left. Not written by an install for KPM, where the options are KPM's to choose |
+| `MacOS/patch_config.toml` | added | KPM's hook list, written at build time by KPM's own KPatchCore: the seven patches' 190 hooks (Stray Bug Fixes 25, Widescreen 45, Shader Fixes 28, MP3 Playback Fix 2, Anti-Crash Prophylactics 12, KMRP 46, the controller 32), or with `--no-controller` 158 (`engine/patch_config.controller-off.toml`); counted in the package built on 2026-12-09. With *High FPS Fix* on, the list with that patch's 26 hooks after them: `engine/patch_config.high-fps.toml` (216) or `engine/patch_config.controller-off.high-fps.toml` (184). (The package of 2026-10-08 had four patches and 111 hooks, 85 without the controller, 137 and 111 with High FPS Fix.) |
+| `MacOS/configs/kmrp.ini` | section `[Patch Options]` written | `map-notes`, `hd-icons` (since 2026-10-08: off, the module leaves the bundled HD icon pack out of the artwork it gives the game, `LinkArtwork`), `marked-empty` (since 2026-11-03: K1 Marked Empty Containers, `--no-marked-empty` turns it off; handoff item 75), `female-talk-table` (since 1.6.1: the talk table's gender kept at the player's, for a translation's `dialogf.tlk`; `--no-female-talk-table` turns it off; handoff items 181 and 184) and `debug-logs` as `1` or `0`, where a KotOR Patch Manager with patch options records them (LaneDibello/Kotor-Patch-Manager#310) and `kmrp.dylib` reads them. Anything else in the file is kept; uninstall takes the section out, and deletes the file and the folder when nothing else is left. Not written by an install for KPM, where the options are KPM's to choose |
 | `MacOS/configs/kmrp-controller.ini` | section `[Patch Options]` written, unless `--no-controller` | `debug-logs` only: the patch's other option, `xbox-hud`, is left to `Style` under `[Hud]` in the player's settings file (below) |
 | `MacOS/configs/k1widescreenpatch.ini` | section `[Patch Options]` written | `gui-mode=gui-files`, the widescreen patch's GUI mode option ("GUI files", since FTD's patch has it). `kmrp.dylib` asks the patch for that mode itself (`K1Widescreen_UseGuiFileLayouts`); the file is so that KotOR Patch Manager shows the mode KMRP runs in and keeps it when it applies again. A widescreen patch from before the option ignores it. Kept and removed like `kmrp.ini` |
 | `MacOS/KOTOR_Exe.backup.<yyyyMMdd_HHmmss>` and its `.json` | added | the untouched game in KotOR Patch Manager's format (`BackupManager`, `BackupInfo`), made before the load command, from which KPM's Apply starts (since 2026-10-01, as Windows' `WriteKpmBackup`) |
@@ -721,6 +725,7 @@ sources' comments and, against the Windows sites, in `WINDOWS-PARITY.md`.
 | `granted_popup.cpp` | the granted popup's rows: text inset `row/8`, hex grown `row/7`, pitch `row + row/11`, OK and panel fitted, centred (2026-09-30) | the fill's call to `AddControls` (`0x10028ea4f`) and the row's text-rect call in `CSWGuiInGameSkillEntry::SetExtent` (`0x10022f321`), through the near page's fourth and fifth thunks | `GrantedPopupFilledK1` at `0x006CE0B0`, `GrantedRowTextK1` at `0x006AB9D5` (since the same evening; `docs/windows-changes-from-macos.md`, item 10) |
 | `dialogue_replies.cpp` | the dialogue reply list stretched to its panel (K7; 2026-09-30, when the widescreen patch dropped its hook) | `CSWGuiDialogCinematic::SetExtent`'s width copy (`0x100244d7d`), through the near page's sixth thunk | `.klb` |
 | `listbox_padding.cpp` | `PADDING` a gutter on the scrollbar's side | five reads zeroed in `OrganizeControls`, and stubs for its row block (`0x1004a8838`) and the single-row layout (`0x1004a937a`) | gold v11, v12 (`.klb`, `.kgs`) |
+| | every other "too tall" test by the row height alone (handoff item 168) | 17 reads of `PADDING` zeroed: `IsOversized` inlined eight times (`HandleInputEvent`, `HandleLMouseDown`, `HandleMouseCapturedMovement`), `CSWGuiListBox::Draw`, five in `FixMessageLabel`, three `SetDescription`s (options, store, quick-or-custom); written with the widescreen patch too | the nine sites of `src/engine/windows-sites.json` (2026-12-07) |
 | `area_map.cpp` | canvas and marker overlay | the map screen's two rect constants, `0x100571390`, `0x1005713a0` | `ResolutionPatch` map fields |
 | | marker positions | stubs for the three world-to-map calls in `CSWGuiMapHider::Draw` | the `.kui` wrappers |
 | | marker sizes `×min(s, 127/16)` | 14 sites in `Draw`, the `mm_barrow` rect, a private copy of `lbl_mapcircle`'s | `MarkerSizeSites`, `MarkerOffsetSites` |
@@ -888,7 +893,7 @@ Windows' own headers (`K1TextFitPolicy.h`, `K1TextOptionsPolicy.h`) and the icon
 
 | | Where | What |
 | --- | --- | --- |
-| The fit | `kmrp-layout/text_fit.cpp` | Each `CAurGUIStringInternal` is fitted to its box at its draw. Six hooks as on Windows, plus `CSWGuiControl`'s destructor: the string's constructor's end `0x1001bbe49`, destructor `0x1001bbea0`, `GetIdealPixelHeight` `0x1001bc412`, `WrapStrings` `0x1001bc644`, draw `0x1001bcb04`, `CSWGuiListBox::Draw` `0x1004a99d4`, control `0x1004a5510`. Also the pause notice under the menu row and the conversation's panel. The Container's fit has no Mac counterpart: its widening is made in the sets |
+| The fit | `kmrp-layout/text_fit.cpp` | Each `CAurGUIStringInternal` is fitted to its box at its draw. Six hooks as on Windows, plus `CSWGuiControl`'s destructor: the string's constructor's end `0x1001bbe49`, destructor `0x1001bbea0`, `GetIdealPixelHeight` `0x1001bc412`, `WrapStrings` `0x1001bc644`, draw `0x1001bcb04`, `CSWGuiListBox::Draw` `0x1004a99d4`, control `0x1004a5510`; and the credits' scrolling text `0x1002ab99b` (`KmrpCreditsText`, issue 103). A caption on art is placed again at its draw when its art changes (`ArtFollows`, issue 130). Also the pause notice under the menu row and the conversation's panel. The Container's fit has no Mac counterpart: its widening is made in the sets |
 | The rows | `kmrp-layout/text_rows.cpp` | Rows grow with their text, the item, skill and feat icons with the menu text size, stack counts at (52, 54) of the 56 px art; the granted popup grows with its rows up to 1.5 times. Icon Size: the skill row's and chart row's `SetExtent` swapped in their vtables, and the row heights at `0x100570efc`, `0x10022f257`, `0x10022f60f` |
 | Letters | `kmrp-layout/caption_ink.cpp` | Each font's letters read as the game uploads it (`0x1001f90d9`); a centred text's letters go on its box's middle, or on the art behind a control with none of its own. Windows' `K1CaptionInk.h` is written against `windows.h` and the 32-bit layout, so the Mac has its own copy. The controller's badges read it through `KmrpCaptionLetters` |
 | Fonts | `kmrp-assets/fonts.cpp` | The bank's group (0, 3) holds the sources under Windows' private names (`make_kmrp_assets.py --texture-pack`). `fonts::Prepare`, as each view of a set is made, links the style's fonts at the sizes in use over the set's, made once in the cache's `fonts` folder, HD Font's atlas fitted to one texel a pixel. Every font is finished at the TXI loader's return (`KmrpFontMetricsLoaded`, `0x1001f887a`; item 55), which replaces `ScaleOverrideFonts`. Without the group the set's fonts stay and the sizes work by metrics alone |
@@ -1061,7 +1066,7 @@ whatever interface is loaded and takes nothing from another patch.
 | | |
 | --- | --- |
 | The module | `macos/patches/kmrp-controller/` with two shared sources, `kmrp-layout/text.cpp` and `options.cpp` (compiled with `KMRP_CONTROLLER_PATCH`, which reads `configs/kmrp-controller.ini`) |
-| Its files | `macos/tools/make_controller_assets.py`: the steps of Windows' `tools/build_controller_assets.py` run on the Mac game's own layouts (`build-inputs/vanilla-gui`, extracted by the build), packed with zlib into the section `__KMRPC,__assets`: 17 layout files, the badge and cue art of four controller families, the Xbox-style HUD's art, SDL. 1,014 files, 9.5 MB |
+| Its files | `macos/tools/make_controller_assets.py`: the steps of Windows' `tools/build_controller_assets.py` run on the Mac game's own layouts (`build-inputs/vanilla-gui`, extracted by the build), packed with zlib into the section `__KMRPC,__assets`: the Controller Layout screen (`kmrplayout.gui`), `kmrp-glyphs.bin`, from which the module draws every badge, cue and HUD picture at the size it is shown, and SDL. 3 files, 2.9 MB (measured 2026-12-08). Until 1.6.1 it carried every picture made at build time instead (1,130 files, 8.3 MB; handoff item 191 C). Until 1.6.1 it also carried the 16 screens the controller's cues go on, made from the game's own; the module now adds the cues at run time to the file the game would load, a mod's or the game's own (`standalone.cpp`, `CueScreens`; handoff item 191 B) |
 | Unpacked to | `~/Library/Caches/KMRP-Controller/<build>/files`, once; each run registers a folder of links, `run-<pid>`, with the game's resource manager (`standalone.cpp`) |
 | Beside KMRP | the run's folder has no layout file, so KMRP's layouts load (they hold the same added controls); the art is still this patch's own |
 | Search order | registered at `0x10026c73e`, the instruction after KMRP's patch registers its menu set, so this patch's art is found first; registered again after the resolution is changed in the game (`RegisterAgain`), since KMRP then adds another set; after a picture is drawn into the folder it is listed anew in place (`ListAgain`: the same alias added again rebuilds its table), where until 2026-11-03 each picture added the folder again under a new alias |
@@ -1174,19 +1179,14 @@ https://github.com/RayesDiyab/KOTOR-KMRP-Font-Converter next to this checkout as
 "KOTOR-KMRP Font Converter", or set `KMRP_FONT_CONVERTER`. (Its commit, 861e11c, says no build
 reads the fonts: this one imports their tools.)
 
-**Before a release build, make the font sets afresh** (2 min 40 s on this Mac), as
-`build_kmrp.ps1` expects them on Windows:
-
-```sh
-python tools/build_font_scale_sets.py "<game>/Contents/Assets/TexturePacks/swpc_tex_gui.erf" build/fonts
-```
-
-`build/fonts` is a cache outside git that the script only adds to, so a folder made before the
-font tools changed keeps its old atlases. Without the folder, `build.sh` warns and gives every
-resolution the shared 3.0 atlas (measured: 57.5 MB of art pack instead of 65.1 MB, an 800x600
-`dialogfont10x10.tga` of 1024x1024 instead of 256x256). Found on 2026-11-03: the cache in the
-maintainer's workspace was from 2026-09-29, before the font work of 2026-10-18 to 2026-11-01,
-and every 1.6 package built before then had those older atlases.
+**No font sets to make since 2026-12-08** (handoff item 150). Until then a release build first
+ran `tools/build_font_scale_sets.py` into `build/fonts`, a cache outside git, and `build.sh`
+passed it with `--font-scale-sets`, together with `assets/hd-fonts`; a stale cache shipped old
+atlases (found on 2026-11-03: every 1.6 package built before then had them). Windows deleted
+the old HD font, those tools and both arguments on 2026-12-06. Each set now carries KMRP Original
+HD's 18 TXI files at its size and no atlas (`tools/hd_font_sizes.py`, `shared_font_txi`), and
+the module draws every font itself (`kmrp-assets/fonts.cpp`), its sizes from `kFontSizeReference`.
+A `build/fonts` left from before is no longer read.
 
 | Option | What |
 | --- | --- |
@@ -1238,13 +1238,14 @@ Steps, in the order `build.sh` runs them:
    and, once the art pack is written, `kmrp-prepare`, x86_64 alone as the module, ad-hoc
    signed: the module's `assets.cpp` with the helpers and the pack's decoder, built for that
    pack, which the installer runs to make the cache (since 2026-11-03);
-5. `prepare_universal_resources.py` exactly as `build_kmrp.ps1` runs it, with the
-   per-resolution fonts of `build/fonts` (`tools/build_font_scale_sets.py`) when they are
-   there (`--reuse-resources` keeps the previous output). *Corrected 2026-09-29:* this step
-   never passed the fonts, so a build without `--reuse-resources` would have shipped the
-   shared 3.0 atlas at every size. The packages built until then reused resources built by
-   hand with them, and a rebuild with them matched those in 69 of 70 files, the 70th being
-   the item icons that had changed;
+5. `prepare_universal_resources.py` exactly as `build_kmrp.ps1` runs it, with
+   `--controller-art` (`--reuse-resources` keeps the previous output). Until 2026-12-08 it
+   also passed the old HD font, `assets/hd-fonts`, and the per-resolution fonts of
+   `build/fonts` (`--font-scale-sets`), both gone since Windows deleted that font (handoff
+   item 150). *Corrected 2026-09-29:* this step never passed the fonts until then, so a build
+   without `--reuse-resources` would have shipped the shared 3.0 atlas at every size. The
+   packages built until then reused resources built by hand with them, and a rebuild with them
+   matched those in 69 of 70 files, the 70th being the item icons that had changed;
 6. the artwork, filtered as in section 8; the pool (`layouts.zip`) and `gui-blend.bin`, of
    which the package keeps the table and `sizes.txt`, the list of sizes with a set;
 7. the list rows' check: `measure_list_rows.py --check` stops the build when the committed

@@ -28,6 +28,7 @@ std::vector<uint8_t> Join(std::initializer_list<std::vector<uint8_t>> parts);
 // The groups, one function per source file.
 void AddResolutionSizes(std::vector<Group>& groups, int height);  // resolution_sizes.cpp
 void AddListboxPadding(std::vector<Group>& groups);                // listbox_padding.cpp
+void AddListboxFit(std::vector<Group>& groups);                    // listbox_padding.cpp: the "too tall" tests
 // area_map.cpp. nearPage is a page within reach of a 5-byte call from the game's code, holding
 // AreaMapPage(height); 0 when none could be placed, which leaves the map's positions vanilla.
 void AddAreaMap(std::vector<Group>& groups, int width, int height, uintptr_t nearPage);

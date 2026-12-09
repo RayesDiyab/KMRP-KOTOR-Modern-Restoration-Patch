@@ -386,6 +386,14 @@ def main() -> int:
             listing = [x for x in disassemble(found[address][1], address) if x != "nop"]
             if listing != [what]:
                 failures.append(f"{height}: {address:#x} disassembles as {listing}")
+        # The other "too tall" tests (listbox_padding.cpp, AddListboxFit): each PADDING load a zero.
+        fit = [(address, value) for group, address, _, value in sites if group == "list fit tests"]
+        if len(fit) != 17:
+            failures.append(f"{height}: {len(fit)} list fit test sites, not 17")
+        for address, value in fit:
+            listing = [x for x in disassemble(value, address) if x != "nop"]
+            if listing not in (["xor eax, eax"], ["xor ecx, ecx"], ["xor edx, edx"], ["xor edi, edi"], ["mov dl, 0"]):
+                failures.append(f"{height}: {address:#x} disassembles as {listing}")
         for name, (_, _, site, length) in STUB_LISTINGS.items():
             value = found[site][1]
             if value[:6] != bytes.fromhex("ff2500000000") or value[14:] != b"\xcc" * (length - 14):

@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -45,6 +46,12 @@ TOOLS = ROOT / "macos/tools"
 # rebuilds whole; one outside the blend, stored whole; and a size with no set, blended from the
 # nearest. Since 2026-10-08 the bank leaves out what the module's blend helper writes exactly.
 SIZES = ((1512, 982), (1920, 1080), (1280, 1080), (1800, 1169))
+# What no set carries since 1.6.1 (handoff items 191 A and 158), as Windows' pack: Live Adaptive
+# Layout's screens, laid out at run time into the folder the game is shown, and the HUD files the
+# game never loads with KMRP's sets. make_kmrp_assets.py takes both lists from the same module.
+sys.path.insert(0, str(ROOT / "tools"))
+from build_native_assets import LIVE_LAYOUTS, UNLOADED_HUD  # noqa: E402
+NOT_IN_SETS = LIVE_LAYOUTS | UNLOADED_HUD
 
 DRIVER = r"""
 #include "assets.h"
@@ -96,6 +103,10 @@ def reference(source: Path, tools: Path, assets: Path, out: Path, width: int, he
             str(out / "blend"), str(set_dir))
         for made in (out / "blend").iterdir():
             shutil.copy2(made, set_dir / made.name)
+    # The module keeps none of these in a set (assets.cpp, BuildSet), whatever layouts.zip holds.
+    for path in list(set_dir.iterdir()):
+        if path.name.lower() in NOT_IN_SETS:
+            path.unlink()
     reserved = out / "reserved.txt"
     reserved.write_text("".join(f"{name}\n" for name in [*files, *(p.name for p in set_dir.iterdir())]))
     files.update({p.name: digest(p) for p in set_dir.iterdir()})
@@ -113,6 +124,35 @@ def main() -> int:
         return 2
     source, bank, erf = (Path(a).resolve() for a in sys.argv[1:])
     failures: list[str] = []
+    # assets.cpp's kUnloadedHud is the build's UNLOADED_HUD, as Test-NativeAssetsBank holds
+    # Windows' copy to it (handoff item 158).
+    block = re.search(r"kUnloadedHud\[\] = \{(.*?)\};", (PART / "assets.cpp").read_text(encoding="utf-8"), re.S)
+    in_module = set(re.findall(r'"([^"]+)"', block[1])) if block else set()
+    if in_module != UNLOADED_HUD:
+        failures.append(f"assets.cpp's kUnloadedHud is not the build's UNLOADED_HUD: {sorted(in_module)}")
+    else:
+        print(f"     assets.cpp's {len(in_module)} unloaded HUD files are the build's")
+    # Every style's size is reckoned from one reference height per font: fonts.cpp's table
+    # (kFontSizeReference, since 2026-12-08; handoff item 150) must be the build's
+    # (tools/hd_font_sizes.py, FONT_SIZE_REFERENCE), in the same order, as Test-NativeAssetsBank
+    # holds Windows' copy to it.
+    sys.path.insert(0, str(ROOT / "tools"))
+    import hd_font_sizes
+    table = re.search(r"kFontSizeReference\[18\] = \{([^}]*)\}", (PART / "fonts.cpp").read_text(encoding="utf-8"))
+    in_module = [float(v) for v in re.findall(r"[0-9.]+", table[1])] if table else []
+    if in_module != list(hd_font_sizes.FONT_SIZE_REFERENCE.values()):
+        failures.append(f"fonts.cpp's font size references are not the build's: {in_module}")
+    else:
+        print("     fonts.cpp's 18 font size references are the build's")
+    # HD Font's TXI prefix for each code page (fonts.cpp, kCodePageFonts; handoff item 155) must be
+    # the build's (hd_font_sizes.CODE_PAGE_PREFIX, which make_kmrp_assets.py packs them under), as
+    # Test-NativeAssetsBank holds Windows' copy to it.
+    block = re.search(r"kCodePageFonts\[\] = \{(.*?)\};", (PART / "fonts.cpp").read_text(encoding="utf-8"), re.S)
+    in_module = {f"cp{page}": prefix for page, prefix in re.findall(r'\{\s*(\d+),\s*"(\w+)"\s*\}', block[1])} if block else {}
+    if in_module != hd_font_sizes.CODE_PAGE_PREFIX:
+        failures.append(f"fonts.cpp's code page font prefixes are not the build's: {in_module}")
+    else:
+        print("     fonts.cpp's code page font prefixes are the build's")
     with tempfile.TemporaryDirectory(prefix="kmrp-assets-test-") as tmp:
         tmp = Path(tmp)
         tools = tmp / "tools"
@@ -191,12 +231,19 @@ def main() -> int:
             again = prepare(width, height)
             if again and {p.name: p.stat().st_mtime_ns for p in set_dir.iterdir()} != before:
                 failures.append(f"{size}: a second run rewrote the set")
-            # Live Adaptive Layout: its screens in the view are the size's own, not links to the set.
+            # Live Adaptive Layout: the set holds none of its screens (since 1.6.1, handoff item
+            # 191 A) nor the HUD files the game never loads (item 158), and the view has every
+            # screen, laid out for the size: files of its own, not links into the set.
             viewed = Path(again["set"]) if again else view
-            live = [p for p in viewed.iterdir() if p.suffix == ".gui" and not p.samefile(set_dir / p.name)] \
-                if (set_dir / "optionsmain.gui").exists() else []
-            if len(live) < 60:
-                failures.append(f"{size}: {len(live)} screens laid out at run time")
+            kept = sorted(p.name for p in set_dir.iterdir() if p.name.lower() in NOT_IN_SETS)
+            if kept:
+                failures.append(f"{size}: the set holds {len(kept)} files no set should: {kept[:5]}")
+            live = [p for p in viewed.iterdir() if p.name.lower() in LIVE_LAYOUTS and p.is_file() and not p.is_symlink()
+                    and not (set_dir / p.name).exists()]
+            if len(live) != len(LIVE_LAYOUTS):
+                missing_live = sorted(LIVE_LAYOUTS - {p.name.lower() for p in live})
+                failures.append(f"{size}: {len(live)} of {len(LIVE_LAYOUTS)} screens laid out at run time; "
+                                f"not: {missing_live[:5]}")
             print(f"     {size}: {len(got)} files, as the installer made them (set from {chosen})")
 
         # 3. The player's override comes first (2026-10-12, as Windows' 1.5.1): a file there is
@@ -214,8 +261,14 @@ def main() -> int:
             same, other = bundled[0], bundled[1]
             other_kind = Path(other).with_suffix(".tga" if other.lower().endswith(".tpc") else ".tpc").name
             own = next(n for n in sorted(art_before) if n not in lower_bundled and n.endswith((".tga", ".tpc")))
-            layout = next(n for n in sorted(set_before) if n.endswith(".gui"))
-            font = next(n for n in sorted(set_before) if n.endswith(".txi") and (n[:-4] + ".tga") in set_before)
+            # A layout of the set's own: a Live Adaptive Layout screen is laid out from the player's
+            # file instead, and no set holds it (above).
+            layout = next(n for n in sorted(set_before) if n.endswith(".gui") and n not in LIVE_LAYOUTS)
+            # A font's TXI: since 2026-12-08 a set carries the 18 fonts' TXI files and no atlas
+            # (handoff item 150; until then the .tga with each, which this looked for).
+            font = "dialogfont16x16.txi"
+            if font not in set_before:
+                failures.append(f"the set has no {font}")
             font_texture = font[:-4] + ".tpc"       # the other format than the set's .tga
             for name in (same, other_kind, own, layout, font_texture):
                 (assets / "override" / name).write_bytes(b"the player's")

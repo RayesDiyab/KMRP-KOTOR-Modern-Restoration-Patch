@@ -25,6 +25,9 @@ using FontInfoFn = char* (*)(void* font);
 
 bool LooksLikePointer(const void* p);
 bool Readable(const void* p, std::size_t size);
+// For a loop that reads a byte at a time: when the byte at p is readable, the end of its page, up
+// to which every byte is; else null. One probe a page instead of one a byte (handoff item 192).
+const char* ReadableUpTo(const void* p);
 
 struct Font { const char* upperLeft; const char* lowerRight; float texels, spacing; int lineHeight; };
 bool FontOf(void* object, Font& out);

@@ -81,8 +81,9 @@ int FittingWidth(void* label, int cap, FitCache& cache, float& height) {
     const char* string = At<const char*>(object, text::kObjString);
     std::uint64_t hash = 1469598103934665603ULL;
     bool ended = false;
+    const char* readable = string;   // the end of the pages probed so far: one probe a page
     for (int i = 0; i < 4096; ++i) {
-        if (!text::Readable(string + i, 1)) return 0;
+        if (string + i >= readable && !(readable = text::ReadableUpTo(string + i))) return 0;
         const unsigned char c = string[i];
         hash = (hash ^ c) * 1099511628211ULL;
         if (!c) { ended = true; break; }

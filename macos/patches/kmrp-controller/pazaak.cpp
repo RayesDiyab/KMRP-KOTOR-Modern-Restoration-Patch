@@ -41,8 +41,7 @@
       the folder listed anew in place (standalone::ListAgain), as Windows lists its folder anew
       (K1WriteDrawnTexture).
 
-  What differs from Windows in kind: the LT and RT glyphs are the carried kmr?rmlt and kmr?rmrt
-  (Windows draws them; handoff item 101), and the table's picture is brought in by Bind on first
+  What differs from Windows in kind: the table's picture is brought in by Bind on first
   need rather than preloaded (KmrpQueueTexturePreloadK1 has no Mac counterpart: handoff item 112 is
   not ported), so the first side deck of a session can show the game's own screen for a frame or two.
 
@@ -68,13 +67,15 @@
 #include "layout.h"
 #include "overlays.h"
 #include "pad.h"
+#include "pictures.h"
 #include "prompts.h"
 #include "standalone.h"
 
-// The picture's pure half, shared with Windows. Its rectangle's helper is Windows' calling
-// convention, which this file does not use.
+// The picture's pure half, shared with Windows, and the one rule for a glyph's size (handoff item
+// 186). Their rectangle's helper is Windows' calling convention, which this file does not use.
 #define __thiscall
 #include "../../../src/controller-native/K1ClassSelectArt.h"
+#include "../../../src/controller-native/K1GlyphSize.h"
 #undef __thiscall
 
 #include <algorithm>
@@ -1036,19 +1037,31 @@ void InstallSetup(void* panel) {
 }
 
 // A trigger glyph `height` tall with its far edge at `edge` (its right edge for LT, which stands
-// left of its arrow, its left edge for RT), on the line `middle`. Windows draws the glyph at the
-// size; here the carried square picture is stretched over a label of that size.
-void TriggerGlyph(void* label, const char* code, float edge, bool rightEdge, float middle, float height, Box& at, char& drawnFor) {
+// left of its arrow, its left edge for RT), on the line `middle`: the glyph (`glyph`, "LT" or
+// "RT") drawn at that height and as wide as its proportions make it (pictures::GlyphPicture;
+// Windows' SetupTriggerGlyphK1, handoff item 191 C). Without the glyph's outlines, the carried
+// square picture (kmr?rm`code`) stretched over a square label of that size, as before 1.6.1.
+void TriggerGlyph(void* label, const char* glyph, const char* code, float edge, bool rightEdge, float middle, float height,
+                  Box& at, char& drawnFor) {
     if (!label) return;
     const int size = static_cast<int>(std::lround(height));
     const Box asked{rightEdge ? static_cast<int>(std::lround(edge)) - size : static_cast<int>(std::lround(edge)),
                     static_cast<int>(std::lround(middle - height / 2)), size, size};
     const char family = prompts::FamilyLetter();
     if (!Same(at, asked) || drawnFor != family) {
-        char name[kResRefBytes] = {};
-        std::snprintf(name, sizeof name, "kmr%crm%s", family, code);
-        SetBox(label, asked);
-        SetFill(Part(label, kLabelBorder), name);
+        int rect[4] = {static_cast<int>(std::lround(edge - height / 2)), asked.top, size, size};
+        char drawn[17] = {};
+        if (pictures::GlyphPicture(glyph, rect, drawn)) {
+            // Its far edge at `edge`: the picture is as wide as the glyph's proportions make it.
+            rect[0] = rightEdge ? static_cast<int>(std::lround(edge)) - rect[2] : static_cast<int>(std::lround(edge));
+            SetBox(label, Box{rect[0], rect[1], rect[2], rect[3]});
+            pictures::SetDrawn(Part(label, kLabelBorder), drawn);
+        } else {
+            char name[kResRefBytes] = {};
+            std::snprintf(name, sizeof name, "kmr%crm%s", family, code);
+            SetBox(label, asked);
+            SetFill(Part(label, kLabelBorder), name);
+        }
         at = asked;
         drawnFor = family;
     }
@@ -1192,11 +1205,18 @@ void UpdateSetup() {
         }
     }
     // The trigger glyphs beyond the cyan arrows: LT left of "Available Cards", RT right of "Chosen
-    // Cards" (the arrow 13 x 0.9 units long, 4 units from the text, 3 more to the glyph).
-    const float glyphH = 18.0f * u;
+    // Cards" (the arrow 13 x 0.9 units long, 4 units from the text, 3 more to the glyph). Each
+    // glyph sized by the one rule from one line of the title it stands beside (K1GlyphSize.h;
+    // handoff item 186): 80% of the title's line. Until 1.6.1 18 units of the panel's height over
+    // 480, whatever the title's font; still that where the font cannot be read.
+    int titleLine = 0;
+    text::LabelTextWidth(ltext, titleLine);
+    const float glyphH = titleLine > 0 ? static_cast<float>(KmrpGlyphSize::Height(titleLine)) : 18.0f * u;
     const float arrowLen = 13.0f * 0.9f * u;
-    if (ltLeft > 0) TriggerGlyph(g.lt, "lt", ltLeft - 4.0f * u - arrowLen - 3.0f * u, true, avMid, glyphH, g.ltAt, g.ltFor);
-    if (rtRight > 0) TriggerGlyph(g.rt, "rt", rtRight + 4.0f * u + arrowLen + 3.0f * u, false, chMid, glyphH, g.rtAt, g.rtFor);
+    if (ltLeft > 0)
+        TriggerGlyph(g.lt, "LT", "lt", ltLeft - 4.0f * u - arrowLen - 3.0f * u, true, avMid, glyphH, g.ltAt, g.ltFor);
+    if (rtRight > 0)
+        TriggerGlyph(g.rt, "RT", "rt", rtRight + 4.0f * u + arrowLen + 3.0f * u, false, chMid, glyphH, g.rtAt, g.rtFor);
     // The picture, drawn again only when what it shows has changed.
     std::uint32_t key = 2166136261u;
     for (int v : {L.panel.left, L.panel.top, L.panel.width, L.panel.height, ltLeft, rtRight, static_cast<int>(L.leftR),

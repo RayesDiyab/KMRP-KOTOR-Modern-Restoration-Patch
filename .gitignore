@@ -223,3 +223,6 @@ src/installer-linux/obj/
 .github/agents/
 .github/hooks/
 .github/skills/
+
+# Local reference material, never committed
+ignored/

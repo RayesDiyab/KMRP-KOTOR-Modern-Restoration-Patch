@@ -18,9 +18,13 @@
   until then only a button of another shape than the made one, by more than a fiftieth, had a
   label, and the others kept the texture as their fill):
 
-    - in the made-for proportions and as large as fits the button's fill area both ways
-      (UniformBadge), so the glyph is as round as it was drawn and a row taller than its
-      fellows has no larger badge;
+    - since 1.6.1 the label is the glyph's own box and the glyph is drawn on it at exactly its
+      size (pictures.cpp; handoff items 191 C and 186, Windows 2026-12-08): 80% of the
+      button's whole rectangle, or of one caption line where the caption wraps (K1GlyphSize.h), as wide
+      as the glyph's proportions make it and no wider than the fill. Until then, and still
+      where a glyph's outlines are missing, the carried badge texture in the made-for
+      proportions and as large as fits the fill area both ways (UniformBadge), so a row taller
+      than its fellows has no larger badge;
     - placed so the glyph stands a quarter of the badge's height from the caption as the
       caption is drawn now, measured from the caption's own font, on the side it has in its
       texture, and kept inside the button;
@@ -47,7 +51,14 @@
 #include "../kmrp-layout/text.h"
 #include "engine.h"
 #include "pad.h"
+#include "pictures.h"
 
+// The one rule for a glyph's size (handoff item 186), Windows' header as it is.
+#define __thiscall
+#include "../../../src/controller-native/K1GlyphSize.h"
+#undef __thiscall
+
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -63,8 +74,8 @@ using engine::At;
 using text::LooksLikePointer;
 using text::Readable;
 
-// The last five are the glyph and its box (issue 68), which Windows' run-time drawing reads; the Mac
-// carries its textures (handoff item 101) and uses the first five.
+// The last five are the glyph and its box (issue 68): the glyph each badge is drawn from at its size
+// (pictures.cpp; handoff item 191 C), and where the build placed it, for the unchanged game.
 struct BadgeShape {
     const char* resref; short width, height, glyph, glyphWidth;
     const char* glyphName; int boxLeft, boxTop, boxWidth, boxHeight;
@@ -121,12 +132,12 @@ float ScaleOf(void* object) {
 const std::size_t kTextString = 0x18, kStringTop = 0x0c, kStringHeight = 0x14, kStringLines = 0x50, kStringAlign = 0x5e;
 
 const std::size_t kCtlExtent = 0x08, kCtlPanel = 0x50, kCtlFlags = 0x68, kCtlId = 0x74;
-const std::uint8_t kCtlVisible = 0x02;
+const std::uint8_t kCtlVisible = 0x02, kCtlEnabled = 0x08;
 const std::size_t kVtDeletingDtor = 0x08, kVtSetExtent = 0x10;
 const std::size_t kPanelControls = 0x30, kPanelControlCount = 0x38, kPanelGff = 0x40;
 const std::uintptr_t kBasePanelVtable = 0x1005b3730UL;
 const std::size_t kLabelSize = 0x198, kLabelBorder = 0x88;
-const std::size_t kBorderParams = 0x18, kParamsStyle = 0x1c, kParamsCorner = 0x58;
+const std::size_t kBorderParams = 0x18, kParamsStyle = 0x1c;
 const std::size_t kButtonBorder = 0xa8, kButtonHilight = 0x130, kButtonText = 0x1b8;
 const std::size_t kTextExtent = 0x08, kTextAlignment = 0x64;
 
@@ -168,11 +179,13 @@ bool SetExtent(void* control, const Rect& rect) {
     return true;
 }
 
-// How far inside a button one of its borders draws its fill (prompts.cpp, FillInset).
-int FillInset(void* button, std::size_t border) {
-    char* const params = static_cast<char*>(button) + border + kBorderParams;
-    return At<void*>(params, kParamsCorner) ? At<int>(params, 0) : 0;
-}
+// How far inside a button one of its borders draws its fill: prompts.cpp's reading, which
+// pictures.cpp shares (handoff item 174). With DIMENSION 0 and a corner image the inset is the
+// corner's own size, as CSWGuiBorder::Draw (0x1004A1E40) insets it; until 2026-12-08 this took 0
+// there and the badge's area was the whole button. The game's own layouts have no such border on a
+// badged button (tools/build_controller_prompt_textures.py refuses one), so only another interface
+// patch's layout sees a change.
+int FillInset(void* button, std::size_t border) { return pictures::FillInset(button, border + kBorderParams); }
 
 // The one place a badge's size on screen is decided (Windows' K1UniformBadge): its texture was
 // made for an area `madeWidth` by `madeHeight` and is drawn in those proportions, as large as
@@ -460,19 +473,65 @@ bool Show(void* panel, void* button, const char* resref) {
     // interface every badge stands beside its caption.
     const bool whereMade = asMade && width == shape->width && height == shape->height;
 
+    // The glyph itself, drawn at exactly the size it is shown (handoff items 191 C and 186;
+    // Windows' ShowK1BadgeOverlay since 2026-12-08): the label is the glyph's own box, 80% of the
+    // element's height (K1GlyphSize.h), as wide as the glyph's proportions make it and no wider
+    // than the fill. The element is the button's whole rectangle, or one line of the caption where
+    // the engine has broken it into lines, and the glyph then stands on its last. The rectangle,
+    // not the fill inside the border: the maintainer's rule is 80% of the button itself
+    // (2026-12-08, after seeing the glyphs at 80% of the fill, much smaller than the button's
+    // art); Windows' K1XboxControls.cpp and K1OptionsPad.h take the fill area. Without the
+    // glyph's outlines, the carried badge texture fitted to the fill as before (UniformBadge below): the
+    // fallback while the build still carries the textures.
+    const KmrpGlyph* glyph = nullptr;
+    std::string glyphName;
+    if (shape->glyphName && resref[3]) {
+        glyphName = std::string(1, resref[3]) + "/" + shape->glyphName;
+        glyph = pictures::Glyph(glyphName.c_str());
+        if (glyph && (glyph->width == 0 || glyph->height == 0)) glyph = nullptr;
+    }
+
     Overlay* const entry = Make(panel, button);
     if (!entry) return false;
 
-    // One factor for width and height, the largest at which the badge fits the area both ways;
-    // and in the middle of its button, top to bottom.
+    // The fill area's height: what the distances below are shares of.
+    const int area = height;
     Rect wanted;
-    UniformBadge(width, height, shape->width, shape->height, wanted.width, wanted.height);
-    height = wanted.height;
-    wanted.top = at.top + (at.height - height) / 2;
-    const int centred = (width - wanted.width) / 2;
-    const int glyph = centred + wanted.width * shape->glyph / 1000, reach = height / 2 + height / 8;
-    const bool fits = glyph - reach >= 0 && glyph + reach <= width;
-    wanted.left = at.left + inset + (fits ? centred : shape->glyph < 500 ? 0 : width - wanted.width);
+    int glyphLeft = 0, glyphRight = 0;
+    bool byLastLine = false;
+    if (glyph) {
+        int element = at.height;
+        if (CaptionLines(button) > 1 && line > 0 && line < element) {
+            element = line;
+            byLastLine = true;
+        }
+        const KmrpRect fitted = KmrpGlyphSize::Fit(0, 0, element, glyph->width, glyph->height, width);
+        wanted.width = fitted.width;
+        wanted.height = fitted.height;
+        wanted.top = at.top + (at.height - wanted.height) / 2;
+        if (whereMade) {
+            // In the unchanged game, across where the art has it: the middle of the glyph's box in
+            // the texture as the build placed it.
+            const double middle = at.left + inset + (shape->boxLeft + shape->boxWidth / 2.0) * width / 100000.0;
+            wanted.left = static_cast<int>(std::lround(middle - wanted.width / 2.0));
+        } else {
+            wanted.left = at.left + inset + (width - wanted.width) / 2;
+        }
+        glyphRight = wanted.width;
+    } else {
+        // One factor for width and height, the largest at which the badge fits the area both
+        // ways; and in the middle of its button, top to bottom.
+        UniformBadge(width, height, shape->width, shape->height, wanted.width, wanted.height);
+        height = wanted.height;
+        wanted.top = at.top + (at.height - height) / 2;
+        const int centred = (width - wanted.width) / 2;
+        const int glyph = centred + wanted.width * shape->glyph / 1000, reach = height / 2 + height / 8;
+        const bool fits = glyph - reach >= 0 && glyph + reach <= width;
+        wanted.left = at.left + inset + (fits ? centred : shape->glyph < 500 ? 0 : width - wanted.width);
+        glyphLeft = wanted.width * (shape->glyph - shape->glyphWidth / 2) / 1000;
+        glyphRight = wanted.width * (shape->glyph + shape->glyphWidth / 2) / 1000;
+    }
+    const int unit = glyph ? area : height;
 
     if (whereMade && entry->textMoved) {
         TextSetExtent(caption, &entry->textWas);     // the caption where the screen had it
@@ -484,9 +543,7 @@ bool Show(void* panel, void* button, const char* resref) {
         // is not the button's.
         const int buttonMiddle = at.top + at.height / 2;
         const bool offMiddle = (alignment & 16) == 0 || std::abs(text.top + text.height / 2 - buttonMiddle) > 1;
-        const int gap = height / 4, air = height / 8;
-        const int glyphLeft = wanted.width * (shape->glyph - shape->glyphWidth / 2) / 1000;
-        const int glyphRight = wanted.width * (shape->glyph + shape->glyphWidth / 2) / 1000;
+        const int gap = unit / 4, air = unit / 8;
         Rect placed = text;
         if (line > 0 && offMiddle && text.height > 0 && line < at.height)
             placed = {text.left, at.top + (at.height - line) / 2, text.width, line};
@@ -533,7 +590,8 @@ bool Show(void* panel, void* button, const char* resref) {
         // On the middle of the caption's letters, not of its line (Windows, 2026-10-28, on the Map
         // screen's two rows: "make the glyphs be centered to the vertical middle of the button
         // text"). KMRP's draw moves a centred caption's letters onto its box, so without this the
-        // two part as the text grows. Not kept inside the button, which would undo the move.
+        // two part as the text grows. Not kept inside the button, which would undo the move. A
+        // glyph sized by one line stands on the last line's letters.
         double letters = 0.0;
         int fontLine = 0;
         void* const string = At<void*>(caption, kTextString);
@@ -546,22 +604,38 @@ bool Show(void* panel, void* button, const char* resref) {
             int blockTop = At<int>(string, kStringTop);
             if (vertical == 0x10u) blockTop += (At<int>(string, kStringHeight) - all) / 2;
             else if (vertical == 0x20u) blockTop += At<int>(string, kStringHeight) - all;
-            wanted.top = static_cast<int>(blockTop + (lines - 1) * fontLine / 2.0 + letters * fontLine + 0.5) - wanted.height / 2;
+            const double lineAt = byLastLine ? (lines - 1) * static_cast<double>(fontLine) : (lines - 1) * fontLine / 2.0;
+            wanted.top = static_cast<int>(blockTop + lineAt + letters * fontLine + 0.5) - wanted.height / 2;
         }
         wanted.left = left;
     }
 
-    // A label that changes size takes its texture again: one made before the resolution was
-    // changed in the game went on drawing it at the old size, unstretched (seen 2026-10-07).
-    const bool resized = SetExtent(entry->label, wanted);
     char* const params = static_cast<char*>(entry->label) + kLabelBorder + kBorderParams;
-    std::uint8_t& style = At<std::uint8_t>(params, kParamsStyle);
-    style = static_cast<std::uint8_t>((style & ~3) | 2);
-    char name[32] = {};
-    for (int i = 0; i < 16 && resref[i]; ++i) name[i] = resref[i];
-    if (resized || !entry->shown || std::memcmp(entry->resref, name, 17) != 0) {
-        SetFillImage(params, name, 1);
-        std::memcpy(entry->resref, name, 17);
+    if (glyph) {
+        // Drawn at the label's size, one texel a pixel. Where it cannot be the button keeps the
+        // badge texture on its fill, as made (prompts.cpp, SetPromptFill).
+        char drawn[17] = {};
+        if (!pictures::GlyphTexture(glyphName.c_str(), *glyph, wanted.width, wanted.height, drawn)) {
+            Hide(button);
+            return false;
+        }
+        SetExtent(entry->label, wanted);
+        std::uint8_t& style = At<std::uint8_t>(params, kParamsStyle);
+        style = static_cast<std::uint8_t>((style & ~3) | 2);
+        pictures::SetDrawn(params, drawn);
+        std::memcpy(entry->resref, drawn, 17);
+    } else {
+        // A label that changes size takes its texture again: one made before the resolution was
+        // changed in the game went on drawing it at the old size, unstretched (seen 2026-10-07).
+        const bool resized = SetExtent(entry->label, wanted);
+        std::uint8_t& style = At<std::uint8_t>(params, kParamsStyle);
+        style = static_cast<std::uint8_t>((style & ~3) | 2);
+        char name[32] = {};
+        for (int i = 0; i < 16 && resref[i]; ++i) name[i] = resref[i];
+        if (resized || !entry->shown || std::memcmp(entry->resref, name, 17) != 0) {
+            SetFillImage(params, name, 1);
+            std::memcpy(entry->resref, name, 17);
+        }
     }
     entry->shown = true;
     std::uint8_t& flags = At<std::uint8_t>(entry->label, kCtlFlags);
@@ -608,13 +682,34 @@ Rect OwnRect(void* button) {
 
 // How wide the button has to be for badge and caption: three quarters of the badge's height at
 // each end, the glyph, a third of the badge's height, the caption in its own lines.
-int WidthNeeded(void* button, const Backed& backed, int lines) {
+// The plain badge's glyph in `family` drawn at its size (handoff items 191 C and 186): sized by the
+// one rule from the button's own height, or from one caption line where the caption is broken
+// into lines (K1BackedWidthNeeded). Null without its outlines, and the carried texture is drawn.
+const KmrpGlyph* BackedGlyph(const BadgeShape& shape, char family, std::string& name) {
+    if (!shape.glyphName || !family) return nullptr;
+    name = std::string(1, family) + "/" + shape.glyphName;
+    const KmrpGlyph* const glyph = pictures::Glyph(name.c_str());
+    return glyph && glyph->width && glyph->height ? glyph : nullptr;
+}
+
+int BackedElement(void* button, int height, int lines) {
+    int line = 0;
+    if (lines > 1 && MeasureCaption(button, line) > 0 && line > 0 && line < height) return line;
+    return height;
+}
+
+// How wide the button has to be for badge and caption: three quarters of the badge's height at
+// each end, the glyph, a third of the badge's height, the caption in its own lines.
+int WidthNeeded(void* button, const Backed& backed, int lines, char family) {
     const BadgeShape* const shape = ShapeOf(backed.plain);
     const Rect own = OwnRect(button);
     const int caption = MeasureWrapped(button, lines);
     if (!shape || caption <= 0 || own.height <= 0) return 0;
     const int tall = own.height * 28 / backed.height;
-    const int glyph = tall * shape->width * shape->glyphWidth / (shape->height * 1000);
+    std::string name;
+    int glyph = tall * shape->width * shape->glyphWidth / (shape->height * 1000);
+    if (const KmrpGlyph* const drawn = BackedGlyph(*shape, family, name))
+        glyph = KmrpGlyphSize::Fit(0, 0, BackedElement(button, own.height, lines), drawn->width, drawn->height).width;
     return 2 * (tall * 3 / 4) + glyph + tall / 3 + caption + 2;
 }
 
@@ -635,7 +730,7 @@ bool ShowBacked(void* panel, void* button, const char* resref) {
     const int lines = known && known->lines ? known->lines : CaptionLines(button);
     int tall = (own.height * 28 + backed->height / 2) / backed->height;
     if (tall < 8) tall = 8;
-    int needed = WidthNeeded(button, *backed, lines);
+    int needed = WidthNeeded(button, *backed, lines, resref[3]);
     // Both buttons get the wider of the two needs, so the two badges stand under each other.
     if (LooksLikePointer(panel)) {
         void* const levelUp = static_cast<char*>(panel) + kLevelUp;
@@ -644,7 +739,7 @@ bool ShowBacked(void* panel, void* button, const char* resref) {
         if (other) {
             const Overlay* const theirs = Find(other);
             const int width = WidthNeeded(other, button == levelUp ? kBacked[1] : kBacked[0],
-                                          theirs && theirs->lines ? theirs->lines : CaptionLines(other));
+                                          theirs && theirs->lines ? theirs->lines : CaptionLines(other), resref[3]);
             if (width > needed) needed = width;
         }
     }
@@ -663,39 +758,65 @@ bool ShowBacked(void* panel, void* button, const char* resref) {
     entry->buttonWas = own;
     entry->grownTo = grown;
 
-    // The badge on its label: as tall as `tall`, in the button's middle line, at the button's
-    // left end with the caption beside it, or outside the button on the left.
+    // The badge on its label: in the button's middle line, at the button's left end with the
+    // caption beside it, or outside the button on the left; its distances shares of `tall`. The
+    // glyph drawn at its size, 80% of the button's own height or of one caption line (handoff item
+    // 186), or else the plain badge's texture as tall as `tall`.
     const Rect at = At<Rect>(button, kCtlExtent);
+    std::string glyphName;
+    const KmrpGlyph* const glyph = BackedGlyph(*shape, resref[3], glyphName);
     Rect wanted;
-    wanted.height = tall < at.height ? tall : at.height;
+    int glyphLeft = 0, glyphRight = 0;
+    if (glyph) {
+        const KmrpRect fitted = KmrpGlyphSize::Fit(0, 0, BackedElement(button, at.height, lines), glyph->width, glyph->height);
+        wanted.width = fitted.width;
+        wanted.height = fitted.height;
+        glyphRight = wanted.width;
+    } else {
+        wanted.height = tall < at.height ? tall : at.height;
+        wanted.width = (wanted.height * shape->width + shape->height / 2) / shape->height;
+        glyphLeft = wanted.width * (shape->glyph - shape->glyphWidth / 2) / 1000;
+        glyphRight = wanted.width * (shape->glyph + shape->glyphWidth / 2) / 1000;
+    }
     wanted.top = at.top + (at.height - wanted.height) / 2;
-    wanted.width = (wanted.height * shape->width + shape->height / 2) / shape->height;
-    const int glyphLeft = wanted.width * (shape->glyph - shape->glyphWidth / 2) / 1000;
-    const int glyphRight = wanted.width * (shape->glyph + shape->glyphWidth / 2) / 1000;
+    const int unit = tall < at.height ? tall : at.height;
     char* const caption = static_cast<char*>(button) + kButtonText;
     if (outside) {
-        wanted.left = at.left - wanted.height / 4 - glyphRight;
+        wanted.left = at.left - unit / 4 - glyphRight;
     } else {
-        wanted.left = at.left + wanted.height * 3 / 4 - glyphLeft;
+        wanted.left = at.left + unit * 3 / 4 - glyphLeft;
         const Rect whole = entry->textMoved ? entry->textWas : At<Rect>(caption, kTextExtent);
-        const int from = wanted.left + glyphRight + wanted.height / 3;
-        const Rect beside = {from, whole.top, (at.left + at.width - wanted.height * 3 / 4) - from, whole.height};
+        const int from = wanted.left + glyphRight + unit / 3;
+        const Rect beside = {from, whole.top, (at.left + at.width - unit * 3 / 4) - from, whole.height};
         if (beside.width > 0) {
             if (!entry->textMoved) { entry->textWas = whole; entry->textMoved = true; }
             TextSetExtent(caption, &beside);
         }
     }
-    // A label that changes size takes its texture again: one made before the resolution was
-    // changed in the game went on drawing it at the old size, unstretched (seen 2026-10-07).
-    const bool resized = SetExtent(entry->label, wanted);
     char* const params = static_cast<char*>(entry->label) + kLabelBorder + kBorderParams;
-    std::uint8_t& style = At<std::uint8_t>(params, kParamsStyle);
-    style = static_cast<std::uint8_t>((style & ~3) | 2);
-    if (resized || !entry->shown || std::memcmp(entry->resref, plain, 17) != 0) {
-        char name[32] = {};
-        std::memcpy(name, plain, 17);
-        SetFillImage(params, name, 1);
-        std::memcpy(entry->resref, plain, 17);
+    if (glyph) {
+        char drawn[17] = {};
+        if (!pictures::GlyphTexture(glyphName.c_str(), *glyph, wanted.width, wanted.height, drawn)) {
+            Hide(button);
+            return false;
+        }
+        SetExtent(entry->label, wanted);
+        std::uint8_t& style = At<std::uint8_t>(params, kParamsStyle);
+        style = static_cast<std::uint8_t>((style & ~3) | 2);
+        pictures::SetDrawn(params, drawn);
+        std::memcpy(entry->resref, drawn, 17);
+    } else {
+        // A label that changes size takes its texture again: one made before the resolution was
+        // changed in the game went on drawing it at the old size, unstretched (seen 2026-10-07).
+        const bool resized = SetExtent(entry->label, wanted);
+        std::uint8_t& style = At<std::uint8_t>(params, kParamsStyle);
+        style = static_cast<std::uint8_t>((style & ~3) | 2);
+        if (resized || !entry->shown || std::memcmp(entry->resref, plain, 17) != 0) {
+            char name[32] = {};
+            std::memcpy(name, plain, 17);
+            SetFillImage(params, name, 1);
+            std::memcpy(entry->resref, plain, 17);
+        }
     }
     entry->shown = true;
     entry->tall = tall;
@@ -717,8 +838,22 @@ std::uint32_t Signature(void* button) {
     char* const object = At<char*>(static_cast<char*>(button) + kButtonText, text::kTextObject);
     if (Readable(object, 0x60)) {
         const char* const string = At<const char*>(object, text::kObjString);
-        for (int i = 0; i < 96 && Readable(string + i, 1) && string[i]; ++i)
+        // One probe per page, not per letter (handoff item 192): each probe is a trap, under
+        // Rosetta on Apple Silicon too, and this runs every frame for every watched button.
+        // Protection is per page, so a readable letter means the rest of its page is. 4096 is the
+        // smallest page an x86_64 process is given, and the page a Rosetta process sees; a larger
+        // real page only means more probes than needed. The cap of 96 letters stays.
+        const std::uintptr_t kProbePage = 4096;
+        std::uintptr_t probedTo = 0;   // the end of the page last found readable
+        for (int i = 0; i < 96; ++i) {
+            const std::uintptr_t at = reinterpret_cast<std::uintptr_t>(string + i);
+            if (at >= probedTo) {
+                if (!Readable(string + i, 1)) break;
+                probedTo = (at | (kProbePage - 1)) + 1;
+            }
+            if (!string[i]) break;
             add(reinterpret_cast<const unsigned char*>(string + i), 1);
+        }
         // The caption's font as it is now: after the resolution is changed in the game the same
         // caption in the same rectangle is drawn from another size's font, and a badge placed
         // from the old one stood on the caption (seen 2026-10-07, 1512x982 to 3024x1964).
@@ -755,8 +890,16 @@ void Sync(void* panel) {
     for (Overlay& entry : g_overlays) {
         if (!entry.label || entry.panel != panel || !entry.shown) continue;
         std::uint8_t& flags = At<std::uint8_t>(entry.label, kCtlFlags);
-        const bool drawn = At<std::uint8_t>(entry.button, kCtlFlags) & kCtlVisible;
+        const std::uint8_t buttonFlags = At<std::uint8_t>(entry.button, kCtlFlags);
+        const bool drawn = buttonFlags & kCtlVisible;
         flags = drawn ? (flags | kCtlVisible) : (flags & ~kCtlVisible);
+        // Dim while the game has the button disabled (issue 110; SyncK1BadgeOverlays, Windows
+        // 2026-12-06): Aspyr's CSWGuiControl::SetEnabled (0x1004A5256; Windows 0x004176A0) keeps
+        // the state in bit 0x08 of this byte, the bit GetIsSelectable (0x1004A4FBC) reads, and the
+        // button's override (0x1004A5D4A) calls the same. Level-up's Back is disabled on its first
+        // screen, and its B was drawn at full brightness. The shade is Pazaak's (Dim), whose buttons
+        // are disabled the same way.
+        Dim(entry.button, (buttonFlags & kCtlEnabled) == 0);
     }
 }
 

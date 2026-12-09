@@ -119,6 +119,7 @@ struct List {
     std::uint64_t signature = 0;
     bool valid = false;
     bool busy = false;
+    int credits = -1;   // CreditsList, asked once: 1 or 0
 };
 struct State {
     std::map<void*, Stretched> stretched;
@@ -518,11 +519,27 @@ void GrantedBaseline(void* list) {
     all.granted.valid = true;
 }
 
+// The credits' list (CSWGuiInGameCredits +0x80, vtable 0x1005aad20, its constructor 0x1002aad20;
+// Windows +0x64, 0x007541F0) is left to the engine (issue 103, Windows' CreditsList). Its one row
+// is a label the engine keeps as tall as the list: a block shown still is set without padding and
+// centred in it, and a block that scrolls is padded with the row's height of empty lines (Show,
+// 0x1002ab7ea). Sized to its text like other label rows, the row was 66 px for "- BIOWARE -" at
+// 3440x1440 on Windows, so the block stood at the top of the screen (the unmodded game: the block
+// at mid height), and tens of thousands of pixels for a block that scrolls, which made the padding
+// a few lines. The engine also scales the credits with the screen itself. A list lives at one
+// address until it is destroyed (RowsForget), so this is asked once a list.
+bool CreditsList(void* list) {
+    const void* const panel = static_cast<const char*>(list) - 0x80;
+    return text::Readable(panel, sizeof(std::uintptr_t)) && At<std::uintptr_t>(const_cast<void*>(panel), 0) == 0x1005aad20UL;
+}
+
 void Rows(void* list) {
     if (!list || At<std::uintptr_t>(list, 0) != kListVtable) return;
     GrantedBaseline(list);
     State& all = TheState();
     auto& state = all.lists[list];
+    if (state.credits < 0) state.credits = CreditsList(list) ? 1 : 0;
+    if (state.credits) return;
     if (state.busy) return;
     void** rows = At<void**>(list, kListRows);
     const int count = At<int>(list, kListRowCount);

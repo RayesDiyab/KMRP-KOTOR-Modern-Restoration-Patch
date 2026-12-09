@@ -53,6 +53,13 @@ again.
   visible, list rows that stop growing, no blank first line in descriptions, a dialogue
   letterbox that works on any display with a reply list that fills it, and a minimap at the
   vanilla zoom. On a Retina Mac, the screen's full resolution if you choose it in the game.
+- **Three more KotOR Patch Manager patches, installed with KMRP**: FTD, J, Synchro and Vriff's
+  Shader Fixes (fog, grass fog, reflections, lightmaps, particle textures and bump mapping as
+  Aspyr's port lost them), the MP3 Playback Fix (loose `.mp3` music, as music mods ship it) and
+  KotOR Patch Manager's Anti-Crash Prophylactics (crashes and hangs from flawed mod models).
+- **HUD Size and Text Size**: **Options → Graphics → HUD Size** sizes each part of the HUD,
+  for the mouse and keyboard and for the controller; **Text Size and Font** sets the text's
+  size and its font.
 - **HD art**: JackInTheBox's HD Icon Pack, MadDerp's Party Portraits, KMRP's HD interface
   textures, and feat, power and skill icons enlarged to fit KMRP's rows. Item icons are
   sized to sit in their slots the way the game's own do.
@@ -123,8 +130,9 @@ other pads. The controls are KMRP's, the same as on Windows: the full list is on
   support, and High FPS Fix on or off**: the gear button beside **Start Patching** opens
   **Advanced Settings**, as on Windows, with a tile for each: *Native Controller Support*, *Area
   Map Marker Fixes*, *HD Item Icons*, *Marked Empty Containers* (ShaeMyName's: "(empty)" on a
-  container or corpse with nothing left in it), *High FPS Fix* and *Debug Logs*. The first four
-  are on unless you turn them off; *High FPS Fix* is on where your display runs above 60 Hz and off on a 60 Hz display,
+  container or corpse with nothing left in it), *dialogF.tlk Support* (for a translation with a
+  second talk table for a female player, such as the Polish or Russian one), *High FPS Fix* and
+  *Debug Logs*. The first five are on unless you turn them off; *High FPS Fix* is on where your display runs above 60 Hz and off on a 60 Hz display,
   until you set it yourself. The installer remembers your choice, and **Restore Defaults**
   puts every tile back. With *HD Item Icons* off the game shows its own
   item icons instead of JackInTheBox's HD Icon Pack; everything else stays. Without controller support the game has none: the Mac version of
@@ -133,7 +141,7 @@ other pads. The controls are KMRP's, the same as on Windows: the full list is on
   `"KMRP Installer.app/Contents/Resources/kmrp/kmrp-mac.sh" install`. On a Retina display it
   asks whether the game should start at the resolution macOS is set to or at the Retina
   size, then asks before it installs; add `--resolution current|native`, `--size 2560x1440`,
-  `--no-map-notes`, `--no-hd-icons`, `--no-marked-empty`, `--no-controller`, `--high-fps` or `--no-high-fps`,
+  `--no-map-notes`, `--no-hd-icons`, `--no-marked-empty`, `--no-female-talk-table`, `--no-controller`, `--high-fps` or `--no-high-fps`,
   `--keep-anti-aliasing`, `--debug-logs`, `--yes` or
   `--game "/path/to/Knights of the Old Republic.app"`. `uninstall` and `status` work the same
   way.
@@ -180,8 +188,10 @@ A file you changed after installing is left alone and listed in the log.
 - Next to `KOTOR_Exe`: `KotorPatcher.dylib`, `patch_config.toml`, KotOR Patch Manager's own
   record of the install (`kpm_install_state.json` and a copy of the untouched game,
   `KOTOR_Exe.backup.<date>`), `configs/` with each patch's options (`kmrp.ini`,
-  `kmrp-controller.ini`), and `patches/`, which holds up to five KotOR Patch Manager patches:
-  FTD's Widescreen Patch and Stray Bug Fixes, KMRP's own (`kmrp.dylib`, with KMRP's art pack
+  `kmrp-controller.ini`), and `patches/`, which holds the modules of up to eight KotOR Patch
+  Manager patches: FTD's Widescreen Patch and Stray Bug Fixes, the MP3 Playback Fix (Shader
+  Fixes and Anti-Crash Prophylactics have no module, only entries in `patch_config.toml`),
+  KMRP's own (`kmrp.dylib`, with KMRP's art pack
   beside it, `kmrp-assets.pack`: the interface for every resolution), while Native Controller
   Support is on the controller's
   (`kmrp-controller.dylib`, which also works in a game without KMRP), and while High FPS Fix
@@ -189,7 +199,8 @@ A file you changed after installing is left alone and listed in the log.
 - `swkotor.ini`: the resolution the game starts at, under `[Graphics Options]`, and on a 4K
   or larger display `Anti Aliasing=0`. Uninstall
   puts back what was there before, unless you have chosen another resolution in the game
-  since, which stays.
+  since, which stays. The settings you choose in the game are kept there too, under `[KMRP
+  HUD Size]` and the like, as on Windows; uninstall leaves them.
 - Aspyr's launcher is set to start the game full screen. Uninstall puts that back too,
   unless you changed it yourself afterwards. The Mac App Store's game is not set: its
   launcher starts at full screen by itself.

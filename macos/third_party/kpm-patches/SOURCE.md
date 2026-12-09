@@ -39,6 +39,7 @@ ourselves for kmrp"):
 | Folder | Change | Why |
 | --- | --- | --- |
 | `K1ShaderFixes/manifest.toml` | `id = "k1-shader-fixes"`, FTD's `k1_shader_fixes` | KotOR Patch Manager's rule for an id (`PatchValidator.IsValidPatchId`): lowercase letters, digits and hyphens. Its validator called the manifest invalid; nothing in KPM calls the validator yet, so FTD's id worked, but a KPM that does would refuse it |
+| `K1WidescreenPatch/mac_widescreen.cpp` (2026-12-08) | `MsgFits` leaves out the list's padding, the message's height may grow by up to it, and the panel may grow, but only when `EngineFitsByItem()` finds KMRP's change at `0x1003067db` (`xor edx, edx`); without KMRP every test is FTD's own | KMRP's layout part makes the engine's "too tall" tests, `FixMessageLabel`'s included, take the row height alone (KMRP handoff item 168). The engine then stops growing a message before padding plus row fits, so FTD's `GuiMode_FitMessageBox` returned at its first test and left such a popup unfitted. Worth offering FTD as a change in their branch |
 
 **Where they do not go.** K1 Shader Fixes is left out for the Mac App Store's game (`macos/build.sh`,
 the App Store step): most of its hooks write code into gaps of Steam's `KOTOR_Exe` around

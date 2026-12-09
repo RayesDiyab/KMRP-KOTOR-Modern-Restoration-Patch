@@ -169,6 +169,39 @@ update check in any case.
     and an empty folder not taken for it, and the command line's exit codes. Also checked
     read-only against a real Store install (version 2611.823.503.0). Not yet seen in either
     window.
+- **(macOS) 1.6.1's changes on the Mac** (2026-12-08; every item with its state in
+  [`docs/macos-handoff-1.6-to-1.6.1.md`](docs/macos-handoff-1.6-to-1.6.1.md), items 145 to 202).
+  Ported, built and run through `Test-MacAssets` and the Mac suite, all passing, and checked in
+  the Steam game at 1512x982 with a pad:
+  - **dialogF.tlk Support**, a seventh tile in Advanced Settings, on by default
+    (`--no-female-talk-table`): the talk table's gender is kept at the player's, at character
+    creation and from a loaded save, by six hooks of the Mac's own (`kmrp-layout/talk_table.cpp`);
+    the level-up Attributes step reads "Points Remaining" from the talk table's line 210. Seen
+    with test talk tables made from the English one, not with a translation.
+  - **Every controller picture drawn at the size it is shown** (`kmrp-controller/pictures.cpp`,
+    from `kmrp-glyphs.bin`): badges, cues, the Controller Layout (its 68 pictures drawn in the
+    background before it opens), the Xbox-style HUD's frames, Pazaak's LT and RT, the swoop
+    prompt (not seen in play); each glyph at 80% of its button's whole rectangle (not of the
+    fill inside its border) or of one line, the dialogue A at 100% of its line: on the HUD Size
+    page 36 pixels on 45-pixel buttons. The sets and the controller's bank no longer carry the
+    build-time pictures (the bank 1,130 files, 8.3 MB, to 3 files, 2.9 MB).
+  - **Live Adaptive Layout complete:** the sets without the 73 screens the module lays out, and
+    the controller's 16 cued screens made at run time on the file the game would load, a mod's
+    included.
+  - **Fonts:** KMRP Original HD in every translation's letters (the code page from the game's
+    `dialog.tlk`), every glyph on whole pixels, a font linked as a `.tpc` where the override has
+    one, and the font metrics read again after a change of resolution.
+  - **Windows' fixes of December:** B dimmed while Back is disabled, RB not changing the
+    character during a level-up, Pazaak's End Turn and Stand by the pad, the credits at the
+    game's size, the minimap's arrow, mines joined to the grenades and Stealth or a mine from the
+    target's row not an attack (these two built, not seen in play), the list fit tests' padding
+    (17 sites; FTD's message box fit made to agree, `third_party/kpm-patches/SOURCE.md`), the
+    granted popup, texture references given back, and the crash audit's C-02, C-07 and C-08.
+  - **The pointer after a change of resolution in the Mac App Store's game:** the rectangle
+    the pointer is held in kept the old size, so after a change from 1512x982 to 3024x1964 only
+    the top-left quarter of the screen could be clicked. KMRP now gives it the new size
+    (`kmrp-assets/resolution.cpp`, `RefreshMouseClip`); seen 3024x1964 to 2560x1600 and back.
+  - **Build:** the parts compiled in parallel and `make -j` (about four times faster).
 - **The female talk table, `dialogf.tlk`, on the original executables (issue 129).** The Polish
   translation and Allard's Russian one have a second talk table for the lines that change with
   the player's sex, and replaced `swkotor.exe` with the European build 514081 to read it, which

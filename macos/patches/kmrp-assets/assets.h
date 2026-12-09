@@ -34,6 +34,8 @@ std::string OverrideDirectory();
 
 // A font's source from the bank, by its private name (fonts.cpp).
 bool FontSource(const std::string& name, std::vector<unsigned char>& bytes);
+// Whether the bank has the fonts' group at all (a bank built without --texture-pack has not).
+bool HasFontSources();
 // The pack's blocks kept unpacked while files are read one at a time, let go.
 void ReleaseUnpacked();
 

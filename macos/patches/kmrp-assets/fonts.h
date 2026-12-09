@@ -22,6 +22,13 @@ bool Apply();
 // The fonts' metrics read again, each finished at the sizes in force, and with `images` their
 // pictures too; every string then measures again.
 void Reload(bool images);
+// One font texture's TXI read again without freeing the font information every font of its name
+// reads (crash audit C-07; Windows' KmrpFontInfo::Reload): rescaled where its TXI-loaded flag is
+// set, else read into a fresh object swapped in only when it read glyphs. Both of KMRP's reloads
+// go through it: Reload above and ReloadFontMetrics (resolution.cpp).
+bool ReloadInfo(void* texture);
+// The texture's TXI-loaded flag cleared, so its next load looks the .txi up again.
+void ForgetTxi(void* texture);
 bool IsFont(const char* name);
 // Every known panel laid out again at the fonts' new metrics (layout.cpp, KmrpReflowTextK1):
 // ResetFont through each control, then each control's SetExtent, which wraps its text anew.

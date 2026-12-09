@@ -2979,8 +2979,18 @@ void MsgRelayout(void* box, void* list, const int32_t* extent) {
     RebuildMessage(box);
 }
 
+// KMRP's layout patch zeroes the PADDING loads of the engine's own "too tall" tests (KMRP handoff
+// item 168), FixMessageLabel's first among them: movzx edx, byte [...] at 0x1003067db becomes
+// xor edx, edx. The engine then grows a message only until its row height fits, so this fit must
+// test the same, or it finds such a message "not fitting" and leaves the popup at the engine's
+// size. Without KMRP the byte is the load's own and the test keeps the padding, as before.
+bool EngineFitsByItem() {
+    return *reinterpret_cast<const uint8_t*>(0x1003067dbUL) == 0x31;
+}
+
 bool MsgFits(void* list) {
-    return MsgAt<uint8_t>(list, kListPad) + MsgAt<int32_t>(list, kListItem) <= MsgAt<int32_t>(list, kListInner);
+    const int32_t padding = EngineFitsByItem() ? 0 : MsgAt<uint8_t>(list, kListPad);
+    return padding + MsgAt<int32_t>(list, kListItem) <= MsgAt<int32_t>(list, kListInner);
 }
 
 int32_t MsgCentred(int32_t across, int32_t width) {
@@ -3054,8 +3064,10 @@ extern "C" void GuiMode_FitMessageBox(void* box) {
     message[2] = high;
     MsgRelayout(box, list, message);
 
+    // The text plus its padding: with the engine fitting by row height alone the message can be
+    // short of that by up to the padding, so it may grow here as well as shrink.
     const int32_t slack = MsgAt<int32_t>(list, kListInner) - (MsgAt<uint8_t>(list, kListPad) + MsgAt<int32_t>(list, kListItem));
-    if (slack > 0) {
+    if (slack != 0) {
         message[3] -= slack;
         MsgRelayout(box, list, message);
         if (!MsgFits(list)) {
@@ -3085,7 +3097,7 @@ extern "C" void GuiMode_FitMessageBox(void* box) {
     const int32_t height = bottom + MsgAt<int32_t>(box, kSavedMessageTop);
     panel[0] += (panel[2] - width) / 2;
     panel[2] = width;
-    if (height < panel[3]) {
+    if (height < panel[3] || (EngineFitsByItem() && height != panel[3])) {
         panel[1] += (panel[3] - height) / 2;
         panel[3] = height;
     }

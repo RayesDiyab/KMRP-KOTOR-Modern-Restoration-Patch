@@ -76,15 +76,18 @@
 #include "engine.h"
 #include "hud.h"
 #include "pad.h"
+#include "pictures.h"
 #include "prompts.h"
 #include "remap.h"
 #include "standalone.h"
 #include "state.h"
 
-// The rules of the HUD Size page, shared with Windows. Its rectangle's helper is Windows' calling
-// convention, which this file does not use.
+// The rules of the HUD Size page, shared with Windows, and the one rule for a glyph's size
+// (handoff item 186). Their rectangle's helper is Windows' calling convention, which this file
+// does not use.
 #define __thiscall
 #include "../../../src/controller-native/K1HudOptionsPolicy.h"
+#include "../../../src/controller-native/K1GlyphSize.h"
 #undef __thiscall
 
 #include <dlfcn.h>
@@ -156,6 +159,15 @@ const std::size_t kPartyBars[2] = {0x9c8, 0xb70};  // PB_VIT, PB_FORCE (Char::In
 const std::size_t kPartyVitalityFill = 0xb00;      // the vitality bar's fill parameters (0x9C8 + 0x138)
 const std::size_t kHudMarker = 0x72f0;             // the label UpdateIndicator draws the circle or arrow on
 const std::size_t kHudMapBorder = 0x7640;          // LBL_MAPBORDER
+// The player's arrow, LBL_ARROW (Windows +0x5F40), drawn in the map's rectangle and placed in it,
+// as its left and top in the rectangle. The HUD's constructor names it (0x100233805) and centres it
+// once (0x100233DB9 to 0x100233E0E: half of what the rectangle leaves either way), and nothing in
+// the engine moves or sizes it after: the map's drawing (0x100237A57) draws it as it stands. So
+// this layout sizes and centres it whenever it sizes the map (issue 66, handoff items 166 and 167),
+// at the game's share of the rectangle: LBL_ARROW 32 in LBL_MAPVIEW 120 in every one of its HUD
+// files (K1XboxHud.cpp, kArrowShare; KMRP's PC HUD, K1PcHudLayout.h, kPcArrowShare).
+const std::size_t kHudArrow = 0x7970;
+const double kArrowShare = 32.0 / 120.0;
 const std::size_t kHudMapWindow = 0x7b08;          // left, top, width, height (0x100237848's viewport)
 const std::size_t kHudMapWindowTop = 0x7b0c;
 const std::size_t kHudMapButton = 0x7b20;          // BTN_MINIMAP
@@ -212,7 +224,6 @@ const std::size_t kInGamePause = 0xe8;
 const std::uintptr_t kPauseVtable = 0x1005ad640UL;
 const std::size_t kPauseReason = 0x80, kPausePress = 0x218, kPauseButton = 0x3b0, kPauseSize = 0x5f8;
 
-const auto SetFillImage = reinterpret_cast<void (*)(void* params, const void* resref, int force)>(0x1004a17c2UL);
 const auto GetGameObject = reinterpret_cast<void* (*)(void* app, std::uint64_t id)>(0x10028bc78UL);
 const auto GetGuiString = reinterpret_cast<void (*)(String* out, void* app, std::uint64_t strref)>(0x10028c4baUL);
 const auto StringFromText = reinterpret_cast<void (*)(String* string, const char* text)>(0x10034cca8UL);
@@ -287,7 +298,8 @@ const int kLarge[3][2] = {{64, 64}, {32, 32}, {14, 56}};
 // The Xbox manual's six places (K1XboxHud.cpp says how they were found, issues #55 and #50): the
 // default action, the feats and skills, offensive Force powers, grenades or mines, the
 // character's own Force powers, and the medical and other usable items together. The feats and
-// the skills share a place, the grenades and the mines another.
+// the skills share a place, the grenades and the mines another (the target's grenades with the
+// character's mines joined to their end while it offers any, issue 113; the mines alone otherwise).
 const int kPlace[kSlots] = {1, 2, 3, 4, 5, 1, 3};
 const int kSharedTarget = 2;       // the grenade slot, of the seven
 const int kSharedPersonal = 6;     // the mines' slot
@@ -337,15 +349,29 @@ void Hide(void* control) { At<std::uint8_t>(control, kControlFlags) &= static_ca
 bool SameName(const char* a, const char* b) { return strncasecmp(a, b, 16) == 0; }
 
 // `name` must be kResRefBytes long: the engine copies all of a resource's name.
+// The controller patch draws its frames at the size they are shown and gives the border the
+// drawing's own name (pictures.cpp; handoff item 191 C): a fill that is that drawing stands for
+// the frame asked for (pictures::Logical), and a frame set again, after the game has written its
+// own over it, is set as the drawing for this border, not as the bare name, which the build need
+// not carry (pictures::Set; Windows' SetFill, K1XboxHud.cpp).
 void SetFill(void* params, const char* name) {
-    if (SameName(&At<char>(params, kParamsFill), name)) return;
-    SetFillImage(params, name, 1);
+    pictures::Set(params, name);
 }
 
 void SetFillName(void* params, const char* name) {
     char padded[kResRefBytes] = {};
     for (std::size_t i = 0; i < 16 && name[i]; ++i) padded[i] = name[i];
     SetFill(params, padded);
+}
+
+// A border's fill kept to be set again later, as the picture it stands for (pictures::Logical):
+// a drawing of one of the patch's pictures is kept as that picture's name, and so set again at the
+// size its border has then, not at the size it had when it was kept.
+void KeepFill(char out[kResRefBytes], void* params) {
+    char shown[kResRefBytes + 1] = {};
+    std::memcpy(shown, &At<char>(params, kParamsFill), 16);
+    std::memset(out, 0, kResRefBytes);
+    std::strncpy(out, pictures::Logical(shown), 16);
 }
 
 // A layout length on this screen, rounding half up, as build_xbox_hud.py rounds.
@@ -476,16 +502,18 @@ void CombatMessage(void* hud, void* client, int width) {
         SetTextColour(backText, Part(messageText, kTextColour));
         At<float>(backText, kTextOpacity) = At<float>(messageText, kTextOpacity);
         // The whole line centred: the two texts' widths, with the button between. Everything
-        // from the line's own height, as the pause notice is made: the picture a line and
-        // three eighths tall, nine sixteenths of a line between it and the words, and each
-        // text's width from its font, so that neither can break. Until 2026-10-08 the picture
-        // was 22 px and the gaps 9, right beside a 16 px font, and the widths were the
-        // engine's, to the nearest 10: at 3840x2160 the picture was a dot and "COMBAT MODE
-        // ENGAGED." stood on two lines (the maintainer saw it on a 4K television).
+        // from the line's own height, as the pause notice is made: the picture's glyph 80% of
+        // the line, nine sixteenths of a line between it and the words, and each text's width
+        // from its font, so that neither can break. Until 2026-10-08 the picture was 22 px and
+        // the gaps 9, right beside a 16 px font, and the widths were the engine's, to the
+        // nearest 10: at 3840x2160 the picture was a dot and "COMBAT MODE ENGAGED." stood on
+        // two lines (the maintainer saw it on a 4K television).
+        // The picture's glyph 80% of the line by the one rule (K1GlyphSize.h; handoff item 186),
+        // a square picture (SquarePictureSide); until 1.6.1 a line and three eighths.
         Measures measures;
         const bool measured = MeasuresOf(message, measures) && measures.lineHeight > 0;
         const int lineHeight = measured ? measures.lineHeight : 16;
-        const int size = measured ? lineHeight + lineHeight * 3 / 8 : kButtonSize;
+        const int size = measured ? KmrpGlyphSize::SquarePictureSide(lineHeight) : kButtonSize;
         const int gap = measured ? (lineHeight * 9 + 8) / 16 : kButtonGap;
         const int slack = measured ? lineHeight / 2 : 0;
         int first = LineWidth(message), second = LineWidth(back);
@@ -727,6 +755,7 @@ struct Layout {
     bool bubbleKept = false;
     int bubbleTop = 0;                 // the speech box's top in the Xbox layout, under the name bar
     Extent arrowMargin{};      // LBL_ARROW_MARGIN's rectangle as the layout has it
+    Extent arrow{};                    // LBL_ARROW's, as the engine or KMRP's PC HUD placed it
     bool arrowMarginKept = false;
     float spareAlpha = 1.0f;           // of LBL_MENUBG's fill, which the hooks draw with
     HudSizes sizes{};                  // the parts' sizes the Xbox layout was applied at
@@ -745,7 +774,7 @@ void Keep(void* hud) {
         kept.extent = At<Extent>(control, kControlExtent);
         for (int which = 0; which < 3; ++which)
             if (void* params = Dress(control, piece.kind, which))
-                std::memcpy(kept.art[which], &At<char>(params, kParamsFill), kResRefBytes);
+                KeepFill(kept.art[which], params);
         if (piece.kind == kLabel) {
             std::memcpy(kept.font, &At<char>(Part(control, kLabelTextParams), kTextFontName), kResRefBytes);
             kept.font[kResRefBytes - 1] = 0;
@@ -755,6 +784,7 @@ void Keep(void* hud) {
     g_layout.descriptionBottom = At<int>(hud, kHudDescriptionBottom);
     std::memcpy(g_layout.mapWindow, &At<int>(hud, kHudMapWindow), sizeof g_layout.mapWindow);
     std::memcpy(g_layout.menu, &At<int>(Part(hud, kHudTargetMenu), kMenuOrigin), sizeof g_layout.menu);
+    g_layout.arrow = At<Extent>(Part(hud, kHudArrow), kControlExtent);
 }
 
 Extent Placed(const Piece& piece, const Kept& kept, int width, int height) {
@@ -941,6 +971,9 @@ void ApplyXbox(void* hud, int width, int height) {
         map[1] = mapTop;
         map[2] = mapWidth;
         map[3] = mapHeight;
+        // The arrow at the game's share of the map, in its middle (kHudArrow).
+        const int arrow = std::max(1, sizes::Round(std::min(mapWidth, mapHeight) * kArrowShare));
+        SetExtent(Part(hud, kHudArrow), {(mapWidth - arrow) / 2, (mapHeight - arrow) / 2, arrow, arrow});
     }
     g_messageRow = {0, Scale(kMessageRow[0], height), width, Scale(kMessageRow[1], height)};
     // The pad's two cues on the HUD, labels the patch's own layout adds (they are missing when
@@ -951,7 +984,7 @@ void ApplyXbox(void* hud, int width, int height) {
         g_layout.cues = true;
         if (queueCue) g_layout.queueCue = At<Extent>(queueCue, kControlExtent);
         if (messageCue)
-            std::memcpy(g_layout.cueFill, &At<char>(messageCue, kLabelBorderParams + kParamsFill), kResRefBytes);
+            KeepFill(g_layout.cueFill, Part(messageCue, kLabelBorderParams));
     }
     if (queueCue)
         SetExtent(queueCue, Sized(sizes::XboxDisengage,
@@ -1074,6 +1107,9 @@ void RestorePc(void* hud, void* seen) {
     At<int>(hud, kHudDescriptionBottom) = g_layout.descriptionBottom;
     std::memcpy(&At<int>(hud, kHudMapWindow), g_layout.mapWindow, sizeof g_layout.mapWindow);
     std::memcpy(&At<int>(menu, kMenuOrigin), g_layout.menu, sizeof g_layout.menu);
+    // The PC layout's own arrow back; KMRP's PC HUD places it again at its next frame
+    // (pc_hud.cpp, after KmrpXboxHudOwnsK1 says no).
+    SetExtent(Part(hud, kHudArrow), g_layout.arrow);
     if (g_layout.cues) {
         if (void* cue = cues::Following(hud, kHudQueueButton)) SetExtent(cue, g_layout.queueCue);
         if (void* cue = cues::Following(hud, kHudMessage)) SetFill(Part(cue, kLabelBorderParams), g_layout.cueFill);
@@ -1207,8 +1243,13 @@ std::uint8_t g_pauseButtonFlags[2] = {};
 // leaves the old picture in it until PauseNotice sets the new one, and that box is still this
 // file's. The right trigger's picture, kmrprt_pause until 1.6, is no longer shown.
 bool PauseCarriesOurs(void* pause) {
+    char shown[kResRefBytes + 1] = {};
+    std::memcpy(shown, &At<char>(Part(Part(pause, kPauseButton), kButtonBorderParams), kParamsFill), 16);
+    // The picture it stands for: the button wears its drawing's own name, "kmz..."
+    // (pictures::Logical), which read as it is would fail this test and the box would never be
+    // put back (Windows' audit of 2026-10-28).
     char fill[kResRefBytes + 1] = {};
-    std::memcpy(fill, &At<char>(Part(Part(pause, kPauseButton), kButtonBorderParams), kParamsFill), 16);
+    std::strncpy(fill, pictures::Logical(shown), 16);
     if (strncasecmp(fill, "kmr", 3) != 0 || !fill[3] || strncasecmp(fill + 4, "rm", 2) != 0) return false;
     for (const char* code : KmrpRemap::GlyphCodes)
         if (strcasecmp(fill + 6, code) == 0) return true;
@@ -1377,11 +1418,13 @@ bool PauseNotice(void* pause, void* client, int room, int frameWidth) {
     if (!(pressNow && std::strcmp(pressNow, second) == 0)) SetText(press, second);
     Show(press);
 
-    // One line: the picture as tall as the line and three eighths more, nine sixteenths of the
-    // line between it and the words on either side, the line's height at the box's ends and a
-    // third of it above and below the picture. A label's rectangle is its words' width and
-    // half a line more on each side, so that the words, centred in it, cannot break.
-    const int glyph = lineHeight + lineHeight * 3 / 8;
+    // One line: the picture's glyph 80% of the line (as in the combat-mode message), nine
+    // sixteenths of the line between it and the words on either side, the line's height at the
+    // box's ends and a third of it above and below the picture. A label's rectangle is its
+    // words' width and half a line more on each side, so that the words, centred in it, cannot
+    // break. The picture's glyph 80% of the line by the one rule (K1GlyphSize.h; handoff item
+    // 186), a square picture (SquarePictureSide); until 1.6.1 a line and three eighths.
+    const int glyph = KmrpGlyphSize::SquarePictureSide(lineHeight);
     const int gap = (lineHeight * 9 + 8) / 16;
     const int end = lineHeight, edge = lineHeight / 3, slack = lineHeight / 2;
     const int firstWide = Wide(measures, first);
@@ -1568,6 +1611,21 @@ int TallestDescription(void* hud, void* menu, const char* usualEntry, String* no
 }
 
 // The first hook's work (K1XboxHud.cpp, KmrpXboxHudK1), before every draw of the HUD.
+// The HUD's own controls that wear one of the patch's pictures, each drawn at the size its border
+// fills now (pictures::Control; handoff item 191 C). The main interface's controls are members of
+// it, in no panel's list, so the GUI frame's sweep (prompts.cpp, pictures::Sweep) never sees
+// them. Windows finds them by reading the whole interface for control vtables
+// (K1SweepRuntimePictures), which the Mac does not port (handoff item 200): this file's table of
+// pieces names every one this layout moves or dresses, the mouldings, the target's frames and bar,
+// the action slots, the party's frames, portraits and bars, the minimap's frame and the combat
+// row. The two cues it places, beside the combat message and the queue button, too: the sweep
+// would reach them only a frame after this layout sizes them.
+void SweepPictures(void* hud) {
+    for (const Piece& piece : kPieces) pictures::Control(Part(hud, piece.offset));
+    if (void* cue = cues::Following(hud, kHudMessage)) pictures::Control(cue);
+    if (void* cue = cues::Following(hud, kHudQueueButton)) pictures::Control(cue);
+}
+
 void Frame(void* hud) {
     void* menu = Part(hud, kHudTargetMenu);
     void* manager = At<void*>(hud, kHudManager);
@@ -1952,7 +2010,8 @@ void Frame(void* hud) {
     }
 
     // The slots: each at its place in the row, the focused one large. Two pairs share a place
-    // (kPlace): the grenades and the mines (grenades while the target offers any), and the
+    // (kPlace): the grenades and the mines (the grenades, with the mines joined to their end, while
+    // the target offers any; ShapeLists), and the
     // target's feats and the character's skills (the feats, with the skills joined to their end,
     // while the target has any; the skills alone otherwise).
     bool occupied[kRowPlaces + 1] = {};
@@ -2063,8 +2122,10 @@ void Bars(void* menu) {
             if (SetupViewport(1.0f, 0, 0, slices.width, slices.height, kNoColouring, 0)) {
                 const Extent* const where[3] = {&slices.top, &slices.middle, &slices.bottom};
                 for (int i = 0; i < 3; ++i) {
-                    SetFill(fill, kFrameSlices[slices.hostile][i]);
+                    // Each slice a stamp, its picture drawn at the size it is drawn here
+                    // (pictures::Stamp; Windows' KmrpStampPictureK1): the rectangle first.
                     SetExtent(label, *where[i]);
+                    pictures::Stamp(label, kLabelBorderParams, kFrameSlices[slices.hostile][i]);
                     LabelDraw(label, 0.0f);
                     ClampBoundTexture();
                 }
@@ -2105,22 +2166,24 @@ void Bars(void* menu) {
                 }
             }
             if (SetupViewport(1.0f, 0, 0, first.width, first.height, kNoColouring, 0)) {
+                // Each frame a stamp of the spare label, its picture drawn at the size it is drawn
+                // here (pictures::Stamp; Windows' KmrpStampPictureK1): the rectangle first.
                 if (mapFrame.width > 0 && mapFrame.height > 0) {
-                    SetFill(frame, kMapFrame);
                     SetExtent(label, mapFrame);
+                    pictures::Stamp(label, kLabelBorderParams, kMapFrame);
                     LabelDraw(label, 0.0f);
                 }
                 if (first.empties > 0) {
-                    SetFill(frame, kSlotFrame);
                     At<float>(frame, kParamsAlpha) = 0.5f;
                     for (int i = 0; i < first.empties && i < kRowPlaces; ++i) {
                         SetExtent(label, first.empty[i]);
+                        pictures::Stamp(label, kLabelBorderParams, kSlotFrame);
                         LabelDraw(label, 0.0f);
                     }
                     At<float>(frame, kParamsAlpha) = 1.0f;
                 }
-                SetFill(frame, first.selected ? kSlotFrameSelected : kSlotFrame);
                 SetExtent(label, first.frame);
+                pictures::Stamp(label, kLabelBorderParams, first.selected ? kSlotFrameSelected : kSlotFrame);
                 LabelDraw(label, 0.0f);
                 SetFill(Part(button, kButtonBorderParams), first.icon);
                 SetExtent(button, first.picture);
@@ -2282,6 +2345,10 @@ void AddStealth(void* list, void* creature, void* client) {
     At<int>(entry, kEntryCount) = 1;
 }
 
+// How many of the target's grenades are its own, the mines joined after them; -1 while the lists
+// are the game's own. Read by KmrpTargetRowUse, below.
+int g_ownGrenades = -1;
+
 void ShapeLists(void* menu) {
     void* hud = At<void*>(menu, kMenuInterface);
     void* client = Client();
@@ -2290,12 +2357,63 @@ void ShapeLists(void* menu) {
     void* skills = Part(hud, kHudPersonalLists + 2 * kListStride);     // the other usable items, until joined
     JoinList(medical, skills);
     EmptyList(skills);
+    // The character's mines at the end of the target's grenades, while the target offers any
+    // (issue 113; Windows KmrpXboxHudListsK1). The two share the third place (kPlace), which shows
+    // the grenades then, so the mines could not be chosen in a fight. The Xbox manual's fourth icon
+    // is "for offensive items like grenades", and mines are those too. A joined mine keeps its
+    // routine and object, so DoTargetAction (0x100231938), which calls the chosen entry's routine
+    // on the entry's object with the character, lays it as the personal row does. Both lists are
+    // full here: the HUD's PopulateMenus (0x10023725E) fills the six personal lists before it calls
+    // the target menu's, and this runs after that one's loop and before any slot, the name label
+    // (0x100230CB4) or this file's Frame reads a list.
+    void* grenades = Part(menu, kMenuActionLists + kSharedTarget * kListStride);
+    g_ownGrenades = ListCount(grenades);
+    if (g_ownGrenades > 0)
+        JoinList(grenades, Part(hud, kHudPersonalLists + (kSharedPersonal - kTargetSlots) * kListStride));
     void* party = GetParty(client);
     void* creature = LooksLikePointer(party) ? GetPlayerCharacter(party) : nullptr;
     if (!StealthCapable(creature)) return;
     AddStealth(skills, creature, client);
     void* feats = Part(menu, kMenuActionLists + kFeatsSlot * kListStride);
     if (ListCount(feats) > 0) AddStealth(feats, creature, client);
+}
+
+// A joined entry used from the target's row, as from the character's own row (handoff item 163;
+// Windows KmrpTargetRowUseK1, docs/controller-xbox-hud.md, "A joined entry is not an attack").
+//
+// The target's row is used through DoTargetAction (0x100231938; Windows 0x00689610), r15 the
+// chosen entry and r12 the menu from 0x1002319CE on. After it has checked that the entry can be
+// used, it reads the kind of target (menu +0x223A, kMenuTargetKind): out of combat mode a hostile
+// (3) marks the use as an attack (0x100231A50) and shows "COMBAT MODE engaged" (dialog.tlk 48208,
+// 0x100231A67 to 0x100231AA8); after the entry's routine (0x100231BE7) the mark turns combat mode on
+// (0x100231C1F). The character's own row (DoPersonalAction, 0x100238EBA) does neither. So Stealth
+// or a mine chosen from the target's row while a hostile was targeted out of combat started a
+// fight, which ended the Stealth at once.
+//
+// Two hooks in that routine. The first, at the combat-mode test after the entry was found usable
+// (test byte [rax+0x604], 1 at 0x100231A32; Windows 0x006896E9), gives a joined entry the kind
+// "no target" (-1) for the routine's two tests; the second, after the entry's routine (imul rax,
+// r13, 0x910 at 0x100231BE9; Windows 0x0068979B), puts the kind back. Every way through the
+// routine from the first passes the second: from 0x100231A32 both branches meet at 0x100231BA6,
+// and nothing between returns. Nothing reads the kind in between but those two tests: the calls
+// between are given the client (0x10028C480, 0x10028C4E4), the character (0x10033E80A), the GUI
+// manager (0x10049DEA0) and the entry's routine. Entries the game made itself are never touched.
+void* g_retypedMenu = nullptr;
+signed char g_retypedKind = 0;
+
+bool JoinedEntry(void* menu, const char* entry) {
+    if (At<int>(const_cast<char*>(entry), kEntryId) == kStealthId) return true;   // only ever joined
+    if (g_ownGrenades < 0) return false;
+    void* grenades = Part(menu, kMenuActionLists + kSharedTarget * kListStride);
+    const char* first = At<char*>(grenades, 0);
+    const int count = ListCount(grenades);
+    return first && entry >= first + g_ownGrenades * kEntrySize && entry < first + count * kEntrySize;
+}
+
+void TargetRowUsed(void* menu) {
+    if (!g_retypedMenu) return;
+    if (g_retypedMenu == menu) At<signed char>(menu, kMenuTargetKind) = g_retypedKind;
+    g_retypedMenu = nullptr;
 }
 
 }  // namespace
@@ -2356,8 +2474,27 @@ extern "C" __attribute__((visibility("default"))) int KmrpXboxHudOwnsK1() {
 // from 0x100231173 on. Only while the Xbox layout is shown.
 extern "C" __attribute__((visibility("default"))) void KmrpXboxHudLists(void* menu) {
     using namespace kmrp::xboxhud;
+    g_ownGrenades = -1;
     if (!Enabled() || !g_layout.xbox || !kmrp::device::PadInUse() || !Readable(menu, kMenuFlags + 1)) return;
     ShapeLists(menu);
+}
+
+// CSWGuiTargetActionMenu::DoTargetAction, at its combat-mode test (0x100231A32; Windows 0x006896E9,
+// KmrpTargetRowUseK1): a joined entry, Stealth or a mine, is used with the kind "no target". r15 is
+// the entry, r12 the menu.
+extern "C" __attribute__((visibility("default"))) void KmrpTargetRowUse(void* entry, void* menu) {
+    using namespace kmrp::xboxhud;
+    if (g_retypedMenu) TargetRowUsed(g_retypedMenu);   // never left set; belt and braces
+    if (!LooksLikePointer(entry) || !LooksLikePointer(menu) || !JoinedEntry(menu, static_cast<const char*>(entry))) return;
+    g_retypedMenu = menu;
+    g_retypedKind = At<signed char>(menu, kMenuTargetKind);
+    At<signed char>(menu, kMenuTargetKind) = -1;
+}
+
+// DoTargetAction, after the entry's routine (0x100231BE9; Windows 0x0068979B, KmrpTargetRowUsedK1):
+// the kind back. r12 is the menu.
+extern "C" __attribute__((visibility("default"))) void KmrpTargetRowUsed(void* menu) {
+    kmrp::xboxhud::TargetRowUsed(menu);
 }
 
 // The HUD's map drawing, entry (0x100237848; Windows CSWGuiMainInterface::DrawMap, 0x0068AB10,
@@ -2366,7 +2503,11 @@ extern "C" __attribute__((visibility("default"))) void KmrpXboxHudLists(void* me
 extern "C" __attribute__((visibility("default"))) void KmrpXboxHud(void* hud) {
     using namespace kmrp::xboxhud;
     if (!Enabled() || VtableOf(hud) != kHudVtable) return;
+    // The pictures drawn while the HUD is laid out are listed for the game once, before it draws.
+    kmrp::pictures::Begin();
     Frame(hud);
+    SweepPictures(hud);
+    kmrp::pictures::End();
 }
 
 // The target menu's Draw, entry (0x100230EEE; Windows CSWGuiTargetActionMenu::Draw, 0x00685ED0,

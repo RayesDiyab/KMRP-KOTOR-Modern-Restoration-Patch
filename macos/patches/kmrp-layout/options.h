@@ -15,6 +15,9 @@ int PatchOption(const char* id, int fallback);
 bool MapNotesOption();
 bool HdIconsOption();   // the bundled HD icon pack: on unless turned off (since 2026-10-08)
 bool XboxHudOption();
+// dialogF.tlk Support (issue 129, talk_table.cpp): the talk table's gender kept at the player's
+// sex; on unless turned off, as on Windows.
+bool FemaleTalkTableOption();
 bool DebugLogs();
 
 }  // namespace kmrp

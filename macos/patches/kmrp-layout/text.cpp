@@ -29,15 +29,34 @@ bool LooksLikePointer(const void* p) {
     return v >= 0x100000 && v < 0x800000000000ULL;
 }
 
+// The page memory is protected by, as this x86_64 process sees it: 4 KB, under Rosetta too, where
+// the machine's own pages are 16 KB. A larger page is never taken, since a page that is too small
+// costs only a probe more, and one too large would call unprobed memory readable.
+std::size_t PageSize() {
+    const std::size_t page = vm_page_size;
+    return page && page <= 4096 ? page : 4096;
+}
+
+// Protection is per page, so the first and last byte are probed, and only the first when both
+// are on one page (handoff item 192): each probe is a Mach trap, under Rosetta a costly one, and
+// the loops below asked once a letter. The pages between the two were never probed either.
 bool Readable(const void* p, std::size_t size) {
     if (!LooksLikePointer(p) || size == 0) return false;
     unsigned char probe;
     mach_vm_size_t got = 0;
     const auto at = reinterpret_cast<mach_vm_address_t>(p);
-    return mach_vm_read_overwrite(mach_task_self(), at, 1, reinterpret_cast<mach_vm_address_t>(&probe), &got) ==
-               KERN_SUCCESS &&
-           mach_vm_read_overwrite(mach_task_self(), at + size - 1, 1, reinterpret_cast<mach_vm_address_t>(&probe),
-                                  &got) == KERN_SUCCESS;
+    if (mach_vm_read_overwrite(mach_task_self(), at, 1, reinterpret_cast<mach_vm_address_t>(&probe), &got) != KERN_SUCCESS)
+        return false;
+    const mach_vm_address_t last = at + size - 1;
+    if (last / PageSize() == at / PageSize()) return true;
+    return mach_vm_read_overwrite(mach_task_self(), last, 1, reinterpret_cast<mach_vm_address_t>(&probe), &got) ==
+           KERN_SUCCESS;
+}
+
+const char* ReadableUpTo(const void* p) {
+    if (!Readable(p, 1)) return nullptr;
+    const std::uintptr_t page = PageSize();
+    return reinterpret_cast<const char*>((reinterpret_cast<std::uintptr_t>(p) / page + 1) * page);
 }
 
 bool FontOf(void* object, Font& out) {
@@ -74,8 +93,10 @@ int LabelTextWidth(void* label, int& lineHeight) {
     if (!FontOf(object, font)) return 0;
     float width = 0.0f;
     int glyphs = 0;
+    const char* readable = string;   // the end of the pages probed so far
     for (int i = 0; i < 256; ++i) {
-        if (!Readable(string + i, 1) || string[i] == '\0') break;
+        if (string + i >= readable && !(readable = ReadableUpTo(string + i))) break;
+        if (string[i] == '\0') break;
         if (string[i] == '\n') continue;
         width += GlyphWidth(font, static_cast<unsigned char>(string[i]));
         ++glyphs;

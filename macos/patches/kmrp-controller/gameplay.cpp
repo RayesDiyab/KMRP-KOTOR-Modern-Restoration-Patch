@@ -50,6 +50,11 @@ namespace {
 
 using namespace engine;
 
+// CClientExoAppInternal's +8 (Windows +4) and its camera mode byte (+0x5B;
+// Windows +0x6D), 5 in free look: the router (0x1002FA0A0) and ProcessInput (0x1002F8226) test it.
+const std::size_t kInternalOptions = 0x08, kOptionsCameraMode = 0x5b;
+const std::uint8_t kCameraModeFreeLook = 5;
+
 // K1NativeJoystick.cpp's camera constants.
 const float kCameraSpeed = 1.0f;
 const float kCameraDeadzone = 0.12f;
@@ -71,9 +76,16 @@ bool HasTarget(void* internal) {
 
 // PerformPendingFreeLookExitK1: the router's own exit (0x06), whose handler tests the camera
 // mode itself; that test is what separates "leave free look" from "select the previous target".
+// So the same test is made here first (Windows 2026-12-07, handoff item 172): the router's 0x06
+// case (0x1002FA3BC, its test at 0x1002FA3C9; Windows 0x00621859) leaves free look only while
+// the camera mode byte, [internal+8]+0x5B (Windows [internal+4]+0x6D), is 5. In any other mode 0x06
+// selects the previous target, which a press could reach in a frame where the camera had already
+// left free look while the input class had not, so the press is dropped there.
 void PerformFreeLookExit(void* internal) {
     if (!TakeRequest(g_requests.freeLookExit)) return;
     if (At<int>(internal, kInternalInputClass) != kClassFreeLook) return;
+    void* const options = At<void*>(internal, kInternalOptions);
+    if (!options || At<std::uint8_t>(options, kOptionsCameraMode) != kCameraModeFreeLook) return;
     HandleInputEvent()(internal, kEventFreeLookExit, 1);
     ++g_count.freeLookExits;
     Log("R3: left free look");

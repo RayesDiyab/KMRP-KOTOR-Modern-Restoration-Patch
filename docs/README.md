@@ -107,6 +107,7 @@ Design and build documentation. Engine analysis lives one level over, in
 | [macos-handoff-1.5-to-1.6.md](macos-handoff-1.5-to-1.6.md) | **The Mac's handoff from 1.5 to 1.6, 2026-10-22 to 2026-11-13 (items 42 to 144):** every change from 1.5.0 to 1.6.0 the macOS build needed, 1.5.1's repairs included; the Mac's 1.6 port (`macos/PORT-1.6.md`) worked from it. Items after 1.6.0 moved to the 1.6.1 handoff. |
 | [macos-app-store.md](macos-app-store.md) | The Mac App Store edition of the game. |
 | [windows-handoff-2026-10-09.md](windows-handoff-2026-10-09.md) | Handoff from the Mac to Windows of that date. |
+| [windows-handoff-2026-12-08.md](windows-handoff-2026-12-08.md) | Handoff from the Mac to Windows of that date: the optimization list, checked (macOS handoff items 192 to 202). |
 | [macos-changes-from-windows.md](macos-changes-from-windows.md) | Retired 2026-10-22 for the file above; points to the old tracker in git history. |
 | [windows-changes-from-macos.md](windows-changes-from-macos.md) | The other direction: changes the macOS build made first. |
 | [macos-handoff-2026-10-09.md](macos-handoff-2026-10-09.md) | **Handoff to the Mac side, 2026-10-09:** the area map and the grown buttons after a change of resolution, the Xbox-style HUD on by default, HD icons and High FPS Fixes as options, frame rates through the game's own list, and what each asks of the Mac. Older than the 1.5 to 1.6 handoff above. |

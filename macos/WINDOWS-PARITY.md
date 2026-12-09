@@ -17,6 +17,9 @@ is [`docs/windows-changes-from-macos.md`](../docs/windows-changes-from-macos.md)
 **1.6 (2026-11-03):** the port of everything from 1.5 to 1.6, item by item with what was seen in play,
 is [`PORT-1.6.md`](PORT-1.6.md). Rows below added for 1.6 say the same in short.
 
+**1.6.1 (2026-12-08):** the port of everything from 1.6.0 to 1.6.1 (items 145 to 202), each with
+what was seen in play, is [`docs/macos-handoff-1.6-to-1.6.1.md`](../docs/macos-handoff-1.6-to-1.6.1.md).
+
 ## How the Mac build gets there
 
 **Who does what changed after this section was written** (state on 2026-10-08;

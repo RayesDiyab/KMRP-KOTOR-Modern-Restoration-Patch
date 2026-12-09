@@ -793,12 +793,15 @@ void ReloadFonts(bool images) {
     kmrp::fonts::Reload(images);
     kmrp::fonts::ReflowPanels();
 }
-// The HD atlases, for the sizes in use. Original Font keeps its atlas at every size, so its metrics
-// are all there is. Modded Font fits the override's fonts as KMRP's own. A failure leaves the text as it was, stretched and readable.
+// The atlases, for the sizes in use. Every style's since handoff item 187 (Windows 2026-12-08):
+// Original Font's are made at their drawn size on whole pixels too (fonts.cpp, K1AtlasAtSize.h);
+// until then it kept its atlas at every size, its metrics all there was, and this left it out.
+// Modded Font fits the override's fonts as KMRP's own. A failure leaves the text as it was,
+// stretched and readable.
 bool FitFonts() {
     Page& p = P();
     const Settings& live = kmrp::textfit::Live();
-    if (live.style == Original || p.fitted.values == live.sizing.values) return true;
+    if (p.fitted.values == live.sizing.values) return true;
     if (!kmrp::fonts::Apply()) return false;
     ReloadFonts(true);
     p.fitted = live.sizing;

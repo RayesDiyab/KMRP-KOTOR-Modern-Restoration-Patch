@@ -26,6 +26,7 @@
 #include "pad.h"
 #include "remap.h"
 #include "pazaak.h"
+#include "pictures.h"
 #include "xbox_hud.h"
 
 #include <mach/mach.h>
@@ -45,14 +46,12 @@ using LabelCtorFn = void (*)(void* label);
 using InitControlFn = void (*)(void* panel, void* control, void* tag, int add);
 using ExoStringCtorFn = void (*)(void* string, const char* text);
 using ExoStringDtorFn = void (*)(void* string);
-using SetFillImageFn = void (*)(void* params, const void* resref, int force);
 using DeletingDtorFn = void (*)(void* object);
 
 const auto LabelCtor = reinterpret_cast<LabelCtorFn>(0x1004a54aaUL);
 const auto InitControl = reinterpret_cast<InitControlFn>(0x10049e476UL);
 const auto ExoStringCtor = reinterpret_cast<ExoStringCtorFn>(0x10034cca8UL);
 const auto ExoStringDtor = reinterpret_cast<ExoStringDtorFn>(0x10034cdf2UL);
-const auto SetFillImage = reinterpret_cast<SetFillImageFn>(0x1004a17c2UL);
 
 const std::size_t kLabelSize = 0x198;
 const std::size_t kLabelBorderParams = 0x88 + 0x18, kParamsFill = 0x3d, kResRefBytes = 17;
@@ -250,22 +249,58 @@ void Adjust(void* panel, void* cue, const char* tag, void* beside) {
 }
 
 // BindOneCueK1: a label, bound by tag onto a panel that still has its .gui, hidden until the pad
-// is in use. A tag the .gui does not have leaves the label unreachable, and it is not freed: the
-// panel may hold it.
+// is in use.
+//
+// A cue never replaces a control (Windows 2026-12-07, handoff item 173). InitControl (0x10049E476;
+// Windows 0x0040B930) puts a control at the index its .gui gives it, over whatever is there, so a
+// cue whose ID another control already has would push that control out of the panel. The panel's
+// controls are copied before the bind: a control the label displaced goes back to its place and
+// the label is deleted. A tag the .gui does not have leaves the ID the constructor's -1 (the
+// control constructor, 0x1004A4802) and InitControl files nothing, so that label is deleted too;
+// until 2026-12-08 it was kept, unreachable. A label anywhere else is not freed: the panel may hold
+// it.
 void BindOne(void* panel, const char* tag, std::size_t follow, const char* reference, int action) {
     void* control = ::operator new(kLabelSize, std::nothrow);
     if (!control) return;
     std::memset(control, 0, kLabelSize);
     LabelCtor(control);
+
+    void* held[512];
+    int heldCount = 0;
+    {
+        void** const before = At<void**>(panel, kPanelControls);
+        const int count = At<int>(panel, kPanelControlCount);
+        if (LooksLikePointer(before) && count > 0) {
+            heldCount = count < 512 ? count : 512;
+            std::memcpy(held, before, static_cast<std::size_t>(heldCount) * sizeof(void*));
+        }
+    }
+
     void* name[2] = {nullptr, nullptr};   // CExoString: { char* data; length }
     ExoStringCtor(name, tag);
     InitControl(panel, control, name, 1);
     ExoStringDtor(name);
 
+    const auto discard = [control] {
+        const std::uintptr_t vtable = VtableOf(control);
+        if (vtable) reinterpret_cast<DeletingDtorFn>(*reinterpret_cast<std::uintptr_t*>(vtable + 8))(control);
+    };
     const int id = At<int>(control, kControlId);
     void** controls = At<void**>(panel, kPanelControls);
     const int count = At<int>(panel, kPanelControlCount);
-    if (!LooksLikePointer(controls) || id < 0 || id >= count || controls[id] != control) {
+    if (id < 0) {
+        ++g_count.rejected;   // not in this .gui (another mod's layout): the label is ours alone
+        discard();
+        return;
+    }
+    if (LooksLikePointer(controls) && id < count && controls[id] == control && id < heldCount && held[id] &&
+        held[id] != control) {
+        controls[id] = held[id];   // the ID collided: the game's control back in its place
+        ++g_count.rejected;
+        discard();
+        return;
+    }
+    if (!LooksLikePointer(controls) || id >= count || controls[id] != control) {
         ++g_count.rejected;
         return;
     }
@@ -317,15 +352,19 @@ void Install(void* panel) {
     }
 }
 
-// MatchCueFamilyK1: the .gui names the Xbox art; the pad's family letter goes in its place.
+// MatchCueFamilyK1: the .gui names the Xbox art; the pad's family letter goes in its place. A cue
+// shows its picture drawn at its size (pictures.cpp, handoff item 191 C), a "kmz" name, so the
+// fill is read as the picture it stands for and set as its drawing.
 void MatchFamily(void* label) {
     char* params = static_cast<char*>(label) + kLabelBorderParams;
+    char fill[kResRefBytes] = {};
+    std::memcpy(fill, params + kParamsFill, 16);
     char resref[32] = {};
-    std::memcpy(resref, params + kParamsFill, kResRefBytes);
+    std::strncpy(resref, pictures::Logical(fill), 16);
     const char wanted = prompts::FamilyLetter();
     if (std::strncmp(resref, "kmr", 3) != 0 || resref[3] == wanted) return;
     resref[3] = wanted;
-    SetFillImage(params, resref, 1);
+    pictures::Set(params, resref);
     ++g_count.recoloured;
 }
 
@@ -335,10 +374,10 @@ void ShowActionCue(void* label, int action) {
     char* params = static_cast<char*>(label) + kLabelBorderParams;
     char wanted[16];
     remap::Glyph(action, prompts::FamilyLetter(), wanted);
-    char resref[32] = {};
-    std::strncpy(resref, wanted, sizeof wanted);
-    if (strncasecmp(params + kParamsFill, resref, sizeof wanted) == 0) return;
-    SetFillImage(params, resref, 1);
+    char fill[kResRefBytes] = {};
+    std::memcpy(fill, params + kParamsFill, 16);
+    if (strncasecmp(pictures::Logical(fill), wanted, sizeof wanted) == 0) return;
+    pictures::Set(params, wanted);
     ++g_count.recoloured;
 }
 

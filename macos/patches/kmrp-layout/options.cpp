@@ -107,6 +107,11 @@ bool HdIconsOption() {
     return on;
 }
 
+bool FemaleTalkTableOption() {
+    static const bool on = PatchOption("female-talk-table", 1) != 0;
+    return on;
+}
+
 bool DebugLogs() {
     static const bool on = PatchOption("debug-logs", 0) != 0;
     return on;

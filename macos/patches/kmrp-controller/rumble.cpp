@@ -1050,12 +1050,22 @@ void Tick(void* owner, float dt, float& heavy, float& light) {
     const bool muted = frozen || RumblePaused() || engine::CurrentInputClass() == engine::kClassPCGUI;
     if (muted != g_wasMuted) Log(muted ? "muted" : "unmuted");
     g_wasMuted = muted;
-    PollHealth(creature, !muted);
-    if (Enhanced()) {
-        UpdateSabers(creature);
-        UpdatePersistent(creature);
+    // No engine call on the character while the engine's own update stands still (Windows
+    // 2026-12-06, docs/crash-audit-2026-12.md, C-08; handoff item 159). Those frames are the load
+    // screens and fades, in which the objects behind the creature pointer are torn down and made
+    // again, and the engine touches no player object in them; UpdateSabers asks the creature for
+    // its equipped items (0x1002977B4). Health is taken afresh afterwards, so a change across a load
+    // is no hit.
+    if (frozen) {
+        g_health.valid = false;
     } else {
-        StopStates("mode is not Enhanced");
+        PollHealth(creature, !muted);
+        if (Enhanced()) {
+            UpdateSabers(creature);
+            UpdatePersistent(creature);
+        } else {
+            StopStates("mode is not Enhanced");
+        }
     }
     Mix(heavy, light);   // also retires finished layers while muted
     LogOutput(heavy, light, dt, muted);

@@ -11,6 +11,7 @@
 //                         chain rows
 //   listbox_padding.cpp   PADDING in a list box as a gutter on the scrollbar's side only
 //                         (Windows gold v11 and v12)
+//                         and out of every other "too tall" test (Windows 2026-12-07)
 //   area_map.cpp          the area map's canvas, marker overlay, marker positions and sizes
 //   popup_fit.cpp         the message popup fitted to its contents
 //   granted_popup.cpp     the granted popup's rows: hex as tall as the text frame, text inset,
@@ -218,6 +219,7 @@ std::vector<Group> Groups(int width, int height, uintptr_t nearPage) {
     }});
     AddResolutionSizes(groups, height);
     AddListboxPadding(groups);
+    AddListboxFit(groups);
     AddAreaMap(groups, width, height, nearPage);
     AddPopupFit(groups, nearPage);
     AddGrantedPopup(groups, nearPage);

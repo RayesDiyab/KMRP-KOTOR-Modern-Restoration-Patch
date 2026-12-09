@@ -29,8 +29,15 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parents[2]
 BRAND = ROOT / "src" / "patcher" / "brand.png"
-FONT_BOLD = ROOT / "assets" / "fonts" / "Arimo-SemiBold.ttf"
-FONT_TEXT = ROOT / "assets" / "fonts" / "Arimo-Medium.ttf"
+# Arial, which every Mac has (macOS's Supplemental fonts). Until 2026-12-08 this was Arimo
+# SemiBold and Medium from assets/fonts, which Windows deleted on 2026-12-06 with the old HD font
+# (handoff item 150). Arimo is drawn to Arial's metrics, but SemiBold and Medium are between
+# Arial's two weights: compared at 2x on 2026-12-08, the bold line "Drag KMRP Installer..." is
+# about 2.5% wider (842 to 863 pixels) and heavier, the rest the same layout. The tagline is
+# fitted to the wordmark's width, so it is unchanged in width.
+SYSTEM_FONTS = Path("/System/Library/Fonts/Supplemental")
+FONT_BOLD = SYSTEM_FONTS / "Arial Bold.ttf"
+FONT_TEXT = SYSTEM_FONTS / "Arial.ttf"
 
 WIDTH, HEIGHT = 640, 460            # points; the build sets Finder's window to this
 WINDOW = (7, 12, 21)                # UiTheme.Window

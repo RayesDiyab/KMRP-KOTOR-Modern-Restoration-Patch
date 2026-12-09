@@ -172,7 +172,7 @@ def main() -> int:
                     settings.write_bytes(player_settings[:cut].rstrip(b"\n") + b"\n")
                     player_settings = settings.read_bytes()
             # High FPS Fix on in the first round and in the last, with and without the controller.
-            options = {"off": ["--no-controller", "--no-map-notes", "--no-hd-icons", "--no-marked-empty", "--high-fps"],
+            options = {"off": ["--no-controller", "--no-map-notes", "--no-hd-icons", "--no-marked-empty", "--no-female-talk-table", "--high-fps"],
                        "fresh": ["--high-fps"], "edit": ["--debug-logs"]}.get(mode, [])
             high_fps = "--high-fps" in options
             # A list of resolutions left beside KOTOR_Exe by an install of 2026-10-07, whose
@@ -277,7 +277,8 @@ def main() -> int:
                 failures.append(f"{size}: High FPS Fixes was delivered with High FPS Fix off")
             chosen = (0, 0) if mode == "off" else (1, 1 if mode == "edit" else 0)
             # hd-icons (since 2026-10-08) is on unless --no-hd-icons, which the "off" round passes.
-            section = "[Patch Options]\r\nmap-notes=%d\r\nhd-icons=%d\r\nmarked-empty=%d\r\ndebug-logs=%d\r\n" % (chosen[0], chosen[0], chosen[0], chosen[1])
+            # female-talk-table (since 1.6.1) likewise, with --no-female-talk-table.
+            section = "[Patch Options]\r\nmap-notes=%d\r\nhd-icons=%d\r\nmarked-empty=%d\r\nfemale-talk-table=%d\r\ndebug-logs=%d\r\n" % (chosen[0], chosen[0], chosen[0], chosen[0], chosen[1])
             controller_ini = macos_dir / "configs/kmrp-controller.ini"
             want_controller = ("[Patch Options]\r\ndebug-logs=%d\r\n" % chosen[1]).encode()
             if mode != "off" and (not controller_ini.is_file() or controller_ini.read_bytes() != want_controller):

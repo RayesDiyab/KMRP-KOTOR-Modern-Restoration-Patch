@@ -581,8 +581,11 @@ void AddShown(void* panel, const char* art, int element, const Rect& r, int styl
     p.pieces.push_back(piece);
 }
 void SetPreviewPictures() {
+    // One listing of the folder for every piece drawn at its size (K1HudOptions.cpp).
+    pad::Batch(true);
     for (const Shown& piece : P().pieces)
         if (piece.art[0]) pad::SetFill(static_cast<char*>(piece.label) + kLabelParams, piece.art);
+    pad::Batch(false);
 }
 // An image of every picture the page has shown, kept for the session: a border's image is made by
 // name when its fill is set and released when the page closes, so the game would load the
@@ -942,7 +945,10 @@ void EntryDescription(void* owner, Entry& e) {
 // Two textures a GUI frame, so no frame stalls: every texture the preview's mouse and keyboard HUD
 // shows, and the preview's screen, each from the engine's own reference to it, with a GL context
 // current (item 59; Windows' KmrpPreloadHudPagesK1, audit THR-1). The Xbox-style HUD's pictures
-// are not among them, as there.
+// are not among them, as there. Each reference is kept for the session (preloadedTextures) so the
+// texture stays loaded, and so is never released: AurTextureGetReference makes a new reference on
+// every call, and only one read for a picture's size and then dropped needs AurTextureRelease
+// (handoff item 171); there is none such in this file. Windows keeps its preload's the same way.
 void PreloadPage() {
     using namespace KmrpPcHud;
     Page& p = P();

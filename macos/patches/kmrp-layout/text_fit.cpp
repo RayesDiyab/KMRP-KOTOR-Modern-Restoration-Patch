@@ -149,10 +149,20 @@ struct StringState {
     // The middle, on screen, of the art its control is drawn on (ArtCaptions), or INT_MIN: its
     // letters go there instead of its box's middle.
     int artMiddle = INT_MIN;
+    // The panel and control ArtCaptions last placed it on art for, and the control's place in
+    // the panel's list (ArtFollows); no panel when it was not placed on art.
+    void* artPanel = nullptr;
+    void* artControl = nullptr;
+    int artIndex = -1;
 };
-// A stretched picture's light, read once it is uploaded, and where a control's art was found.
+// A stretched picture's light, read once it is uploaded, and where a control's art was found (the
+// picture's resref, NUL-ended).
 struct ArtPicture { std::string name; int width = 0, height = 0; std::vector<unsigned char> light; bool read = false; };
-struct ArtPlace { std::string name; Rect behind{}, control{}; int middle = INT_MIN; bool read = false; };
+struct ArtPlace { char name[17] = {}; Rect behind{}, control{}; int middle = INT_MIN; bool read = false; };
+// A text's hash as Apply made it for its key, handed to CentreLetters in the same draw (handoff
+// item 201): only when made, since Apply returns before hashing in Flow mode and while measuring,
+// and only for a text of at most CentreLetters' 4,096 letters, where the two hashes are the same.
+struct TextHash { const char* text = nullptr; std::uint64_t hash = 0; bool made = false; };
 struct PanelState { std::string resource; std::map<void*, std::string> controls; };
 struct PauseState {
     bool kept = false;
@@ -229,7 +239,7 @@ bool Font(void* object, Metrics& result) {
         std::isfinite(result.spacing) && std::fabs(result.spacing) < 65536 && std::isfinite(result.leading) &&
         std::fabs(result.leading) < 65536;
 }
-bool MakeKey(void* object, const StringState& state, const Metrics& font, Key& key) {
+bool MakeKey(void* object, const StringState& state, const Metrics& font, Key& key, TextHash* made = nullptr) {
     const char* text = At<const char*>(object, kStrText);
     if (!text || !*text) return false;
     // The game owns this buffer. Hash contents as well as its address: its allocator and some
@@ -241,6 +251,7 @@ bool MakeKey(void* object, const StringState& state, const Metrics& font, Key& k
         hash *= 1099511628211ull;
     }
     if (length == 262144) return false;
+    if (made && length <= 4096) *made = {text, hash, true};
     key.font = font.font; key.info = font.info; key.text = text;
     key.first = font.first; key.last = font.last; key.hash = hash;
     key.generation = TheState().generation; key.width = At<int>(object, kStrWidth); key.height = At<int>(object, kStrHeight);
@@ -348,12 +359,10 @@ void DrawWidths(void* object, const StringState& state) {
         if (lengths[i] != state.drawLengths[i]) return;
     for (std::size_t i = 0; i < state.drawWidths.size(); ++i) widths[i] = state.drawWidths[i];
 }
-void Apply(void* object, bool outerWrap) {
-    State& all = TheState();
-    if (!object || all.measuring) return;
-    const auto found = all.strings.find(object);
-    if (found == all.strings.end()) return;  // construction has not completed yet
-    StringState& state = found->second;
+// The fit, for a string whose state the caller has found. `hashed` receives the text's hash when
+// the key is made (TextHash).
+void Apply(void* object, StringState& state, bool outerWrap, TextHash* hashed = nullptr) {
+    if (!object || TheState().measuring) return;
     ObserveScale(object, state);
     if (state.mode == Mode::Flow) {
         if (At<float>(object, kStrScale) != state.requested) {
@@ -364,7 +373,7 @@ void Apply(void* object, bool outerWrap) {
     }
     Metrics font;
     Key key;
-    if (!Font(object, font) || !MakeKey(object, state, font, key) || key.height <= 0) return;
+    if (!Font(object, font) || !MakeKey(object, state, font, key, hashed) || key.height <= 0) return;
     if (state.cached && state.key == key) {
         // Same text, box and font as the last fit: put its result back if a native wrap or
         // measurement restored the request since. One wrap, no search.
@@ -417,7 +426,7 @@ void Policy(void* wrapper, Mode mode) {
         WriteScale(object, state, state.requested);
         Wrap(object);
     }
-    if (mode != Mode::Flow) Apply(object, false);
+    if (mode != Mode::Flow) Apply(object, state, false);
 }
 void* Control(void* panel, const char* tag) {
     State& all = TheState();
@@ -618,7 +627,8 @@ void Dialogue(void* panel, int screenHeight) {
 // top is moved up by the letters' distance below the line's middle: kept while the layout leaves
 // it, worked out again when the layout writes another, given back when the text stops being
 // centred. Its height, and so the lines the draw shows, are not touched.
-void CentreLetters(void* object, StringState& state) {
+// `given` is the text's hash from Apply in the same draw, if it made one (TextHash).
+void CentreLetters(void* object, StringState& state, const TextHash* given = nullptr) {
     int& top = At<int>(object, kStrTop);
     const int from = state.inkMoved && top == state.inkTo ? state.inkFrom : top;
     const auto giveBack = [&] {
@@ -632,7 +642,8 @@ void CentreLetters(void* object, StringState& state) {
     const char* text = At<const char*>(object, kStrText);
     if (!text || !Font(object, font)) return giveBack();
     std::uint64_t hash = 1469598103934665603ull;
-    for (int i = 0; i < 4096 && text[i]; ++i) hash = (hash ^ static_cast<unsigned char>(text[i])) * 1099511628211ull;
+    if (given && given->made && given->text == text) hash = given->hash;
+    else for (int i = 0; i < 4096 && text[i]; ++i) hash = (hash ^ static_cast<unsigned char>(text[i])) * 1099511628211ull;
     const float scale = At<float>(object, kStrScale);
     if (font.info != state.inkInfo || text != state.inkText || hash != state.inkHash || scale != state.inkScale || !state.inkRead) {
         state.inkInfo = font.info;
@@ -674,13 +685,13 @@ const int kArtTopBorder = 2;    // rows of the art's top border counted into a b
 const std::size_t kParamsOfLabel = 0xa0, kParamsOfButton = 0xc0, kParamsOfBorder = 0x18;
 const std::size_t kParamsFlags = 0x1c, kParamsCorner = 0x1d, kParamsEdge = 0x2d, kParamsFill = 0x3d;
 
-std::string ResRef(const char* at) {
-    char name[17] = {};
-    std::memcpy(name, at, 16);
-    return name;
-}
+// A resref is 16 bytes, padded with NULs and not always ended by one. Tested and compared where it
+// stands, every frame and every draw of a caption (handoff item 201): a name in the first byte, and
+// strncmp over 16 bytes, which stops at the first NUL of either, as comparing the two names would.
+bool HasRef(const char* at) { return at[0] != '\0'; }
+bool SameRef(const char* a, const char* b) { return std::strncmp(a, b, 16) == 0; }
 bool OwnArt(const char* params) {
-    return !ResRef(params + kParamsCorner).empty() || !ResRef(params + kParamsEdge).empty() || !ResRef(params + kParamsFill).empty();
+    return HasRef(params + kParamsCorner) || HasRef(params + kParamsEdge) || HasRef(params + kParamsFill);
 }
 bool ReadPicture(ArtPicture& p, unsigned glName) {
     int width = 0, height = 0;
@@ -710,20 +721,34 @@ unsigned UploadedName(void* texture) {
 }
 // A picture read once its texture is uploaded: now if it is, else as the game uploads it
 // (PictureUploaded), which ArtCaptions finds on its next frame.
-const ArtPicture* Picture(const std::string& name) {
+//
+// AurTextureGetReference (0x1001f9ff4, Windows 0x00423A60) makes a new reference at every call,
+// registered in the texture it names, and nothing frees it but AurTextureRelease (0x1001f7728,
+// Windows 0x00420D70): with no holder registered (+0x10), it deletes the reference, whose
+// destructor (0x1001f76a2) releases the texture the same way. The game's own material code makes a
+// new reference and releases the one it replaced through it (0x1001945c2). The reference here is
+// only read, so it is released once the picture is (handoff item 171; Windows' TextureRef).
+const ArtPicture* Picture(const char* name) {
     State& all = TheState();
     for (const ArtPicture& p : all.artPictures)
         if (p.name == name) return p.read ? &p : nullptr;
     if (!CGLGetCurrentContext()) return nullptr;   // a frame with no context (a movie): asked again
-    // AurTextureGetReference, Windows' K1_LOAD_TEXTURE_REF.
-    void* const texture = reinterpret_cast<void* (*)(const char*, int)>(0x1001f9ff4)(name.c_str(), 0);
+    void* const texture = reinterpret_cast<void* (*)(const char*, int)>(0x1001f9ff4)(name, 0);
     const unsigned glName = UploadedName(texture);
     if (all.artPictures.size() >= 6) all.artPictures.erase(all.artPictures.begin());
     ArtPicture entry;
     entry.name = name;
     all.artPictures.push_back(entry);
-    if (!glName) return nullptr;              // waits for its upload
-    return ReadPicture(all.artPictures.back(), glName) ? &all.artPictures.back() : nullptr;
+    // Read, or waiting for its upload.
+    const ArtPicture* const read = glName && ReadPicture(all.artPictures.back(), glName) ? &all.artPictures.back() : nullptr;
+    if (texture) reinterpret_cast<void (*)(void*)>(0x1001f7728)(texture);
+    return read;
+}
+// Whether the picture called `name` has been read since it was asked for (PictureUploaded).
+bool PictureReady(const char* name) {
+    for (const ArtPicture& p : TheState().artPictures)
+        if (SameRef(p.name.c_str(), name)) return p.read;
+    return false;
 }
 // The screen row of the middle of the bar `at` is drawn on, in `picture` stretched over `behind`;
 // INT_MIN when there is none. OpenGL's row 0 is v = 0, the picture's bottom as drawn. Windows'
@@ -768,12 +793,38 @@ int BarMiddle(const ArtPicture& p, const Rect& behind, const Rect& at) {
     if (span < at.height * 0.5 || span > at.height * 1.5 || centre < at.top || centre > at.top + at.height) return INT_MIN;
     return static_cast<int>(std::lround(centre));
 }
+// What control `i` of `panel`, at `at`, is drawn on: the picture's resref, where it stands in the
+// game's memory, and the rectangle it is stretched over. False when it is drawn on no stretched
+// picture. The nearest label behind its middle: one between that gains art is found (issue 130).
+bool ArtBehind(void* panel, void** array, int i, const Rect& at, const char*& name, Rect& behind) {
+    name = nullptr;
+    const int mx = at.left + at.width / 2, my = at.top + at.height / 2;
+    for (int j = i - 1; j >= 0; --j) {
+        void* const under = array[j];
+        if (!under || At<std::uintptr_t>(under, 0) != kLabelVtable) continue;
+        const Rect r = At<Rect>(under, kExtent);
+        if (mx < r.left || mx >= r.left + r.width || my < r.top || my >= r.top + r.height) continue;
+        char* const p = static_cast<char*>(under) + kParamsOfLabel;
+        if ((At<unsigned char>(p, kParamsFlags) & 3u) != 2u || !HasRef(p + kParamsFill)) continue;
+        name = p + kParamsFill;
+        behind = r;
+        return true;
+    }
+    char* const panelBorder = At<char*>(panel, kPanelBorder);
+    if (text::LooksLikePointer(panelBorder)) {
+        char* const p = panelBorder + kParamsOfBorder;
+        if ((At<unsigned char>(p, kParamsFlags) & 3u) == 2u && HasRef(p + kParamsFill)) {
+            name = p + kParamsFill;
+            behind = At<Rect>(panel, kExtent);
+        }
+    }
+    return name != nullptr;
+}
 void ArtCaptions(void* panel) {
     State& all = TheState();
     void** const array = At<void**>(panel, kPanelControls);
     const int count = At<int>(panel, kPanelCount);
     if (!array || count <= 0 || count > 4096) return;
-    char* const panelBorder = At<char*>(panel, kPanelBorder);
     for (int i = 0; i < count; ++i) {
         void* const control = array[i];
         if (!control) continue;
@@ -785,49 +836,66 @@ void ArtCaptions(void* panel) {
         void* const string = At<void*>(control, wrapper + kTextString);
         const auto found = string ? all.strings.find(string) : all.strings.end();
         if (found == all.strings.end()) continue;
-        int& artMiddle = found->second.artMiddle;
+        StringState& state = found->second;
+        int& artMiddle = state.artMiddle;
         artMiddle = INT_MIN;
+        state.artPanel = nullptr;
         if (OwnArt(static_cast<char*>(control) + params)) continue;
         const Rect at = At<Rect>(control, kExtent);
-        // What it is drawn on.
-        std::string name;
+        const char* name = nullptr;
         Rect behind{};
-        for (int j = i - 1; j >= 0 && name.empty(); --j) {
-            void* const under = array[j];
-            if (!under || At<std::uintptr_t>(under, 0) != kLabelVtable) continue;
-            const Rect r = At<Rect>(under, kExtent);
-            const int mx = at.left + at.width / 2, my = at.top + at.height / 2;
-            if (mx < r.left || mx >= r.left + r.width || my < r.top || my >= r.top + r.height) continue;
-            char* const p = static_cast<char*>(under) + kParamsOfLabel;
-            if ((At<unsigned char>(p, kParamsFlags) & 3u) != 2u || ResRef(p + kParamsFill).empty()) continue;
-            name = ResRef(p + kParamsFill);
-            behind = r;
-        }
-        if (name.empty() && text::LooksLikePointer(panelBorder)) {
-            char* const p = panelBorder + kParamsOfBorder;
-            if ((At<unsigned char>(p, kParamsFlags) & 3u) == 2u) {
-                name = ResRef(p + kParamsFill);
-                behind = At<Rect>(panel, kExtent);
-            }
-        }
-        if (name.empty()) continue;
+        if (!ArtBehind(panel, array, i, at, name, behind)) continue;
         ArtPlace& place = all.artPlaces[control];
-        if (place.name != name || !Same(place.behind, behind) || !Same(place.control, at) || !place.read) {
-            place.name = name;
+        if (!SameRef(place.name, name) || !Same(place.behind, behind) || !Same(place.control, at) || !place.read) {
+            std::memcpy(place.name, name, 16);
+            place.name[16] = '\0';
             place.behind = behind;
             place.control = at;
-            const ArtPicture* const picture = Picture(name);
+            const ArtPicture* const picture = Picture(place.name);
             place.middle = picture ? BarMiddle(*picture, behind, at) : INT_MIN;
             place.read = picture != nullptr;     // else asked again once it is uploaded
         }
+        state.artPanel = panel;
+        state.artControl = control;
+        state.artIndex = i;
         artMiddle = place.middle;
         // Listed after the control it follows, so that one's is up to date.
         const auto like = all.captionsLike.find(control);
         const auto leader = like == all.captionsLike.end() ? all.artPlaces.end() : all.artPlaces.find(like->second);
         if (leader != all.artPlaces.end()) artMiddle = leader->second.middle;
         // Moved now, before the screen is drawn or a glyph is placed beside it.
-        CentreLetters(string, found->second);
+        CentreLetters(string, state);
     }
+}
+
+// A caption follows its art at its next draw, not at the next GUI frame (issue 130, Windows'
+// ArtFollows, ae65c31). ArtCaptions runs from the GUI frame, and the load screen is drawn again
+// and again inside the one frame that loads the area: it is placed on its .gui's picture
+// (load_default), the game then shows the area's own picture, whose bars stand a few rows lower,
+// and its hint and "Loading" stayed on the old bars until the load ended and then dropped (on
+// Windows 6 and 3 px at 3440x1440). At each draw of a caption placed on art, what its control is
+// drawn on is looked at again, and its panel is placed anew when that changed or its picture has
+// been read since. A panel draws its picture before its controls, so a new picture is uploaded by
+// its captions' draw.
+void ArtFollows(StringState& state) {
+    void* const panel = state.artPanel;
+    if (!panel) return;
+    State& all = TheState();
+    if (all.panels.find(panel) == all.panels.end()) return;
+    void** const array = At<void**>(panel, kPanelControls);
+    const int count = At<int>(panel, kPanelCount);
+    if (!array || state.artIndex < 0 || state.artIndex >= count || count > 4096 || array[state.artIndex] != state.artControl)
+        return;
+    const auto place = all.artPlaces.find(state.artControl);
+    if (place == all.artPlaces.end()) return;
+    const Rect at = At<Rect>(state.artControl, kExtent);
+    const char* name = nullptr;
+    Rect behind{};
+    const ArtPlace& was = place->second;
+    if (ArtBehind(panel, array, state.artIndex, at, name, behind) && SameRef(was.name, name) && Same(was.behind, behind) &&
+        Same(was.control, at) && (was.read || !PictureReady(name)))
+        return;
+    ArtCaptions(panel);
 }
 
 void Restore(void* object) {
@@ -1099,15 +1167,40 @@ extern "C" __attribute__((visibility("default"))) int KmrpCaptionLetters(void* o
 // The draw's entry (0x1001bcb04, Windows 0x0045A857): rdi the string, xmm0 the alpha, which the
 // hook's wrapper keeps. An outer native wrap runs after our entry callback and rewrites widths:
 // this instance's verified final widths go back immediately before drawing, including cache hits,
-// without another wrap or a shared-font write.
+// without another wrap or a shared-font write. Then a caption placed on art follows it
+// (ArtFollows) and its letters go on their middle. One lookup of the string a draw, and the text
+// hashed once where the fit hashed it (handoff item 201).
 extern "C" __attribute__((visibility("default"))) void KmrpTextStringDraw(void* object) {
-    Apply(object, false);
     State& all = TheState();
     const auto found = all.strings.find(object);
-    if (found != all.strings.end()) {
-        DrawWidths(object, found->second);
-        CentreLetters(object, found->second);
-    }
+    if (found == all.strings.end()) return;   // construction has not completed yet
+    StringState& state = found->second;
+    TextHash hashed;
+    Apply(object, state, false, &hashed);
+    DrawWidths(object, state);
+    ArtFollows(state);
+    CentreLetters(object, state, &hashed);
+}
+
+// The credits' text, just before CSWGuiInGameCredits::Show (0x1002ab7ea; Windows 0x0068F3A0) sets
+// it (issue 103, Windows' KmrpCreditsTextK1). Show sets a block that is shown still (+0x780 set;
+// Windows +0x5E4) by its talk-table line, and a block that scrolls with as many empty lines before
+// it as the row is tall, so that it starts below the list and scrolls up into it; that text goes
+// to the label through CSWGuiTextParams::SetText (0x1004a3714) at 0x1002ab9aa. FTD's Stray Bug
+// Fixes, which KMRP requires, strips the newlines a GUI text begins with in that setter (its K3,
+// KMRP_TrimLeadingNewlines at 0x1004a3726), for item descriptions that open with a blank line, so
+// a scrolling block started at the top of the screen. A space before them keeps the same number
+// of lines (the first is a space instead of nothing) and is not a newline the setter strips. The
+// caller's CExoString ({characters, capacity}) at [rbp-0xa0] is changed, the copy it destroys
+// after the call, through CExoString::operator=(const char*) (0x10034ced4). (The credits' row is
+// left at the engine's height by text_rows.cpp, CreditsList.)
+extern "C" __attribute__((visibility("default"))) void KmrpCreditsText(void* text) {
+    if (!text) return;
+    const char* const chars = At<const char*>(text, 0);
+    if (!chars || chars[0] != '\n') return;
+    std::string padded(" ");
+    padded += chars;
+    reinterpret_cast<void* (*)(void*, const char*)>(0x10034ced4)(text, padded.c_str());
 }
 
 // CSWGuiListBox::Draw's entry (0x1004a99d4, Windows 0x0041A3E0): lists may populate after the GUI

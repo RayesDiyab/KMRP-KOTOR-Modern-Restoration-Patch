@@ -33,7 +33,8 @@
 
   The shift prompt (the "Also" of item 53). The race's HUD model, m17mg_camera, shows the Space
   picture on its part Plane14 in a texture named abutton. While the pad is in use and a race runs,
-  the part's material wears the pad's A in that texture's place (kmrp?_swoop, which
+  the part's material wears the pad's A in that texture's place (kmrp?_swoop, drawn for the
+  screen's height by pictures.cpp since 1.6.1, or where it cannot be, the texture
   tools/build_controller_assets.py makes and the controller bank carries), and the game's own
   while it does not. Resolved afresh every frame, from the race itself, so an unloaded or rebuilt
   model leaves no stale pointer here: the only objects kept are texture references, held through
@@ -62,6 +63,7 @@
 #include "../kmrp-layout/text.h"
 #include "engine.h"
 #include "pad.h"
+#include "pictures.h"
 #include "prompts.h"
 #include "state.h"
 
@@ -95,6 +97,7 @@ const std::uintptr_t kTextureRefVtable = 0x1005a3dd0UL;
 const std::size_t kRefTexture = 0x18, kTextureName = 0x9c, kTextureSize = 0x110;
 const auto GetPart = reinterpret_cast<void* (*)(void* gob, const char* name)>(0x1001d87caUL);
 const auto TextureByName = reinterpret_cast<void* (*)(const char* name, void*)>(0x1001f9ff4UL);
+const std::size_t kManagerViewportHeight = 0xa6;     // CSWGuiManager's viewport, rows (int16)
 const auto AssignTexture = reinterpret_cast<void* (*)(void** slot, void* reference)>(0x100194f60UL);
 const auto IsNullTexture = reinterpret_cast<bool (*)(void* reference)>(0x1001f6ce4UL);
 
@@ -158,7 +161,15 @@ void UpdateSwoopPrompt(void* game) {
         if (!glyphs[family]) {
             char name[17] = "kmrpp_swoop";
             name[3] = letters[family];
-            if (void* const loaded = TextureByName(name, nullptr)) AssignTexture(&glyphs[family], loaded);
+            // The controller patch draws it at a size for this screen (pictures::Swoop: 128 x the
+            // screen's height / 480, 128 to 1024; handoff item 191 C, Windows' KmrpDrawnPictureK1).
+            // Loaded by its own name, the carried texture, only where that cannot be done.
+            char drawn[17] = {};
+            void* const internal = engine::ClientInternal();
+            void* const manager = internal ? At<void*>(internal, engine::kInternalGuiManager) : nullptr;
+            const int rows = LooksLikePointer(manager) ? At<std::int16_t>(manager, kManagerViewportHeight) : 0;
+            const char* const load = pictures::Swoop(name, rows, drawn) ? drawn : name;
+            if (void* const loaded = TextureByName(load, nullptr)) AssignTexture(&glyphs[family], loaded);
         }
         wanted = glyphs[family] && !IsNullTexture(glyphs[family]) ? glyphs[family] : original;
     }

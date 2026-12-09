@@ -46,11 +46,42 @@
      width as the stub above, and clears r9d, so both branches start the text at the top, as
      Windows' stub does by clearing edi. ecx (2p before) is reloaded at 0x1004a93a5.
 
-  The other functions that read PADDING (HandleInputEvent, Draw, HandleLMouseDown,
-  HandleMouseCapturedMovement, and the 0x100-flag layout 0x1004a94f8) only test whether a row
-  fits; Windows v11 leaves their equivalents alone too. Clicks are unaffected: each row is a
-  control with its own rect. The K2 fix (widescreen patch, 0x1004a8927, 0x1004a8939) sits
-  between these sites and is not touched.
+  Clicks are unaffected: each row is a control with its own rect. The K2 fix (widescreen patch,
+  0x1004a8927, 0x1004a8939) sits between these sites and is not touched.
+
+  3. The other copies of the "too tall" test, PADDING + row height > content height (AddListboxFit
+     below; handoff item 168, Windows 2026-12-07, reverse-engineering/listbox-geometry.md, "The
+     other copies of the test"). OrganizeControls now calls a list too tall by its row height
+     alone, but the game makes the same test in more places, which kept the padding, so a list
+     laid out as fitting could still get a scroll bar, or a popup be sized as if it did not fit.
+     Windows changes nine places in its engine recipe; the Mac compiled them differently, into
+     seventeen loads of PADDING, each used by that test alone (read in Ghidra's decompilation of
+     each function: the sum goes into one comparison and nowhere else). Each load now gives 0, as
+     sites 1 above do:
+
+       CSWGuiListBox::IsOversized (Windows 0x0041A290, eight calls) is inlined on the Mac, in its
+       eight callers: HandleInputEvent (0x1004a8a38) at 0x1004a8a7e, 0x1004a8af8, 0x1004a8b71,
+       0x1004a8ca2, 0x1004a8d53, 0x1004a8dbd; HandleLMouseDown at 0x1004aa701;
+       HandleMouseCapturedMovement at 0x1004aa9b2
+       CSWGuiListBox::Draw (Windows 0x0041A47D) at 0x1004a9a85
+       CSWGuiMessageBox::FixMessageLabel (0x100306552; Windows 0x00625667, 0x006256A0,
+       0x00625739, 0x006257BD) reads the message list's PADDING (+0x850 + 0x373) five times, at
+       0x1003067db, 0x10030682f, 0x1003068d4, 0x100306936 and 0x100306966; the two jumps into the
+       test (to 0x10030693d and 0x100306971) land after a load, with dl holding it
+       SetDescription of CSWGuiInGameOptions (0x1002c14fa; Windows 0x006AB0D9) at 0x1002c15c0,
+       of CSWGuiStore (0x1002d89e0; Windows 0x006C0742) at 0x1002d8a9f, and of
+       CSWGuiQuickOrCustomPanel (0x100288a9e; Windows 0x006F0964) at 0x100288b84: whether the
+       description's scroll bar shows
+
+     Each is one instruction replaced by one of the same length (xor or mov of 0, then nops),
+     so no jump can land inside it, and every one is followed by an add or cmp before a flag is
+     read. A scan of the executable for a byte load at some offset with the row height 0xb
+     below it and the content height 0x2f below it, in the same object within twelve
+     instructions, finds these seventeen and sites 1 and 2 above, nothing else. The
+     0x100-flag layout (0x1004a94f8), whose rows have their own heights, reads PADDING to place
+     them, not to test a fit, and is left alone, as Windows leaves its equivalent. KMRP's popup
+     fit (popup_fit.cpp) uses the same rule. These sites are KMRP's alone: the widescreen patch's
+     .gui mode writes none of them, so the group is written with that patch too.
 */
 #include "sites.h"
 
@@ -169,6 +200,48 @@ void AddListboxPadding(std::vector<Group>& groups) {
         {0x1004a937a, FromArray(std::begin(kVanillaScrollBlock), std::end(kVanillaScrollBlock)),
                       JumpTo(kmrp_scroll_stub, sizeof kVanillaScrollBlock)},
     }});
+}
+
+// 3 in the comment at the top: each load of PADDING into a "too tall" test made a zero.
+void AddListboxFit(std::vector<Group>& groups) {
+    // movzx r32, byte [base + disp]: the load's bytes, and xor of that register (or mov dl, 0)
+    // with nops to its length.
+    const auto zero = [](std::initializer_list<uint8_t> clear, size_t length) {
+        std::vector<uint8_t> out(clear);
+        out.resize(length, 0x90);
+        return out;
+    };
+    const std::vector<uint8_t> rbxEax = Bytes({0x0f, 0xb6, 0x83, 0x73, 0x03, 0x00, 0x00});  // movzx eax, [rbx+0x373]
+    const std::vector<uint8_t> rbxEdx = Bytes({0x0f, 0xb6, 0x93, 0x73, 0x03, 0x00, 0x00});  // movzx edx, [rbx+0x373]
+    const std::vector<uint8_t> boxEdx = Bytes({0x41, 0x0f, 0xb6, 0x95, 0xc3, 0x0b, 0x00, 0x00});  // movzx edx, [r13+0xbc3]
+    const std::vector<uint8_t> boxDl = Bytes({0x41, 0x8a, 0x95, 0xc3, 0x0b, 0x00, 0x00});         // mov dl, [r13+0xbc3]
+    Group group{"list fit tests", {
+        // CSWGuiListBox::HandleInputEvent: IsOversized, inlined six times.
+        {0x1004a8a7e, rbxEax, zero({0x31, 0xc0}, 7)},
+        {0x1004a8af8, rbxEax, zero({0x31, 0xc0}, 7)},
+        {0x1004a8b71, rbxEdx, zero({0x31, 0xd2}, 7)},
+        {0x1004a8ca2, Bytes({0x0f, 0xb6, 0xbb, 0x73, 0x03, 0x00, 0x00}), zero({0x31, 0xff}, 7)},   // movzx edi
+        {0x1004a8d53, rbxEax, zero({0x31, 0xc0}, 7)},
+        {0x1004a8dbd, rbxEdx, zero({0x31, 0xd2}, 7)},
+        // HandleLMouseDown and HandleMouseCapturedMovement: IsOversized inlined.
+        {0x1004aa701, Bytes({0x41, 0x0f, 0xb6, 0x86, 0x73, 0x03, 0x00, 0x00}), zero({0x31, 0xc0}, 8)},   // [r14+0x373]
+        {0x1004aa9b2, Bytes({0x0f, 0xb6, 0x8b, 0x73, 0x03, 0x00, 0x00}), zero({0x31, 0xc9}, 7)},         // movzx ecx
+        // CSWGuiListBox::Draw (Windows 0x0041A47D).
+        {0x1004a9a85, Bytes({0x41, 0x0f, 0xb6, 0x84, 0x24, 0x73, 0x03, 0x00, 0x00}), zero({0x31, 0xc0}, 9)},   // [r12+0x373]
+        // CSWGuiMessageBox::FixMessageLabel (Windows 0x00625667, 0x006256A0, 0x00625739, 0x006257BD).
+        {0x1003067db, boxEdx, zero({0x31, 0xd2}, 8)},
+        {0x10030682f, boxEdx, zero({0x31, 0xd2}, 8)},
+        {0x1003068d4, boxEdx, zero({0x31, 0xd2}, 8)},
+        {0x100306936, boxDl, zero({0xb2, 0x00}, 7)},
+        {0x100306966, boxDl, zero({0xb2, 0x00}, 7)},
+        // SetDescription: the in-game options (Windows 0x006AB0D9), the store (0x006C0742), the
+        // quick-or-custom panel (0x006F0964).
+        {0x1002c15c0, Bytes({0x41, 0x0f, 0xb6, 0x84, 0x24, 0x5b, 0x23, 0x00, 0x00}), zero({0x31, 0xc0}, 9)},   // [r12+0x235b]
+        {0x1002d8a9f, Bytes({0x0f, 0xb6, 0x83, 0xd3, 0x24, 0x00, 0x00}), zero({0x31, 0xc0}, 7)},               // [rbx+0x24d3]
+        {0x100288b84, Bytes({0x41, 0x0f, 0xb6, 0x87, 0xe3, 0x0e, 0x00, 0x00}), zero({0x31, 0xc0}, 8)},         // [r15+0xee3]
+    }};
+    group.own = true;   // the widescreen patch writes none of them
+    groups.push_back(group);
 }
 
 }  // namespace kmrp

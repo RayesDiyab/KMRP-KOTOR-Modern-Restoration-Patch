@@ -23,8 +23,10 @@
       sets/<W>x<H>/      the set for that size: the bank's, or for a size it has no set for the
                          nearest set (by height, then shape) with the .gui files, badges and
                          prompt manifest kmrp-guiblend blends for it; and what KMRP makes from the
-                         player's own game for that height (kmrp-gameart, kmrp-abilityicons)
-      art-<pid>/         hard links to store/ for this run of the game: KMRP's artwork and the
+                         player's own game for that height (kmrp-gameart, kmrp-abilityicons);
+                         without Live Adaptive Layout's screens or the HUD files the game never
+                         loads (BuildSet, since 1.6.1)
+      art-<pid>/        hard links to store/ for this run of the game: KMRP's artwork and the
                          bundled art, but for what the player's override folder has
       set-<pid>-<n>/     hard links to a set for this run, likewise: the folder the game is given
 
@@ -644,8 +646,11 @@ bool MoveOver(const std::string& work, const std::string& target) {
 
 // Live Adaptive Layout, Windows' AdaptLiveLayoutK1: the screens its table lists, laid out for the
 // size from the file the game would load, a mod's in the override folder or else the game's own
-// (through chitin.key). A mod's file laid out for another size is left to the game. Unlike
-// Windows' the set keeps its copy of each screen, which stands if a file cannot be laid out.
+// (through chitin.key). A mod's file laid out for another size is left to the game. Until 1.6.1
+// the set kept a copy of each screen (handoff item 123), which stood when a file could not be laid
+// out: a build-time layout that ignored a mod's file. The sets hold none now, as Windows' since
+// 2026-10-30 (handoff item 191 A; BuildSet), so a screen not laid out is an error, and the game
+// loads the file it would have loaded without KMRP: the mod's, or its own at 640x480.
 void AdaptLiveLayout(const std::string& set, const std::string& view, const std::string& key,
                      const std::string& overrideFolder, int width, int height) {
     int written = 0, theirs = 0;
@@ -661,7 +666,8 @@ void AdaptLiveLayout(const std::string& set, const std::string& view, const std:
             unlink(work.c_str());
             if (result == 3) Warn("compatibility: the override folder's %s: Live Adaptive Layout is off for this "
                                   "screen; the mod's file is used as it is", name);
-            else Warn("live layout: %s could not be laid out (%d); the set's own is used", name, result);
+            else Warn("error: live layout: %s could not be laid out (%d); the game loads %s", name, result,
+                      mod ? "the override folder's file as it is" : "its own, not laid out for this size");
             continue;
         }
         if (!MoveOver(work, target)) continue;
@@ -851,6 +857,12 @@ bool TablePath(std::string& path) {
     return WriteFile(work, table.data(), table.size()) && rename(work.c_str(), path.c_str()) == 0;
 }
 
+// The HUD files the game never loads with KMRP's sets (BuildSet): tools/build_native_assets.py
+// UNLOADED_HUD, the same seven, which make_kmrp_assets.py leaves out of the pack and
+// Test-MacAssets.py holds this list to. Windows' K1RuntimeAssets.cpp, kUnloadedHud.
+const char* const kUnloadedHud[] = {"mi8x6.gui", "mipc8x6.gui", "mipc10x7.gui", "mipc12x9.gui",
+                                    "mipc16x12.gui", "mipc212x9.gui", "mipc216x12.gui"};
+
 bool BuildSet(int width, int height, std::string& directory) {
     bool exact;
     const Group* group = SetFor(width, height, exact);
@@ -923,6 +935,17 @@ bool BuildSet(int width, int height, std::string& directory) {
             for (const Entry& entry : group->entries)
                 if (!Exists(work + "/" + entry.name)) { Log("set %dx%d: %s is missing", width, height, entry.name.c_str()); return false; }
         }
+        // Live Adaptive Layout's screens are laid out for the size each time from the file the
+        // game would load (AdaptLiveLayout), so the set holds none: the pack's index names none
+        // since 1.6.1 (make_kmrp_assets.py, LIVE_LAYOUTS), and the blend helper's are taken out,
+        // as Windows' BuildSet does since 2026-10-30. Before, each set carried its own copy.
+        for (int i = 0; i < KmrpLiveLayoutCount(); i++) unlink((work + "/" + KmrpLiveLayoutName(i)).c_str());
+        // The HUD files the game never loads with KMRP's sets: in the widescreen patch's .gui mode,
+        // which KMRP asks for whenever it has a set (layouts_ini.cpp), the HUD's constructor loads
+        // mipc28x6, or mipc210x7 at 3440x1440 (mac_widescreen.cpp, WriteGuiFileHudTemplate, on its
+        // five name sites 0x100233429 to 0x1002334d8; Windows' selector 0x0068C4E2). The pack names
+        // none since 1.6.1 (UNLOADED_HUD); the helper's are taken out here, as Windows' kUnloadedHud.
+        for (const char* name : kUnloadedHud) unlink((work + "/" + name).c_str());
         // The icons the bank already supplies are not the helper's to make. Beside the folder.
         const std::string reserved = work + ".reserved.txt";
         if (FILE* list = fopen(reserved.c_str(), "w")) {
@@ -1011,6 +1034,8 @@ bool FontSource(const std::string& name, std::vector<unsigned char>& bytes) {
         if (entry.name == name) return Decode(entry.key, bytes);
     return false;
 }
+
+bool HasFontSources() { return Load() && g_groups.size() > 3 && !g_groups[3].entries.empty(); }
 
 bool Covers(int width, int height) {
     if (TheState().disabled) return false;

@@ -2,7 +2,7 @@
 # KMRP for macOS -- installer, uninstaller and status.
 #
 #   kmrp-mac.sh install   [--game "<path>/Knights of the Old Republic.app"] [--no-map-notes] [--no-hd-icons] [--no-marked-empty]
-#                         [--no-controller] [--high-fps | --no-high-fps] [--keep-anti-aliasing]
+#                         [--no-female-talk-table] [--no-controller] [--high-fps | --no-high-fps] [--keep-anti-aliasing]
 #                         [--debug-logs] [--no-prepare]
 #                         [--resolution current|native | --size <W>x<H>] [--yes]
 #   kmrp-mac.sh apply-settings [--game ...] [the options of install] [--yes]
@@ -78,6 +78,7 @@ GAME=""
 MAP_NOTES=1
 HD_ICONS=1       # --no-hd-icons: the patch's hd-icons option, the bundled HD icon pack (since 2026-10-08)
 MARKED_EMPTY=1   # --no-marked-empty: the patch's marked-empty option, ShaeMyName's Marked Empty Containers
+FEMALE_TALK_TABLE=1   # --no-female-talk-table: the patch's female-talk-table option, dialogF.tlk Support (issue 129)
 CONTROLLER=1   # controller support: its own patch, kmrp-controller, and its settings file (Windows' switch too)
 HIGH_FPS=""    # High FPS Fixes for the Mac, a fifth patch: 1, 0, or unset for Windows' rule, on where the display runs above 60 Hz
 KEEP_AA=0      # --keep-anti-aliasing: the game's Anti Aliasing setting is left as it is on a 4K display too
@@ -707,7 +708,7 @@ options_write_one() {   # options_write_one <key=value lines, CRLF>: the section
 WIDESCREEN_OPTIONS=$'gui-mode=gui-files\r\n'
 options_write() {
     local kmrp_ini=$OPTIONS_INI lines
-    lines=$(printf 'map-notes=%d\r\nhd-icons=%d\r\nmarked-empty=%d\r\ndebug-logs=%d\r\n' $MAP_NOTES $HD_ICONS $MARKED_EMPTY $DEBUG_LOGS; print -n x)
+    lines=$(printf 'map-notes=%d\r\nhd-icons=%d\r\nmarked-empty=%d\r\nfemale-talk-table=%d\r\ndebug-logs=%d\r\n' $MAP_NOTES $HD_ICONS $MARKED_EMPTY $FEMALE_TALK_TABLE $DEBUG_LOGS; print -n x)
     # keep-anti-aliasing is no option of the patch's manifest: a line only when asked for
     # (--keep-anti-aliasing), which the module reads (kmrp-assets/resolution.cpp).
     (( KEEP_AA )) && lines="${lines%x}"$'keep-anti-aliasing=1\r\n'x
@@ -1040,6 +1041,7 @@ do_install() {
     say "Map note corrections: $([[ $MAP_NOTES == 1 ]] && echo on || echo off)"
     say "HD icons: $([[ $HD_ICONS == 1 ]] && echo on || echo off)"
     say "Marked empty containers: $([[ $MARKED_EMPTY == 1 ]] && echo on || echo off)"
+    say "dialogF.tlk support: $([[ $FEMALE_TALK_TABLE == 1 ]] && echo on || echo off)"
     say "Controller support: $([[ $CONTROLLER == 1 ]] && echo on || echo off)"
     say "High FPS Fix: $([[ $HIGH_FPS == 1 ]] && echo on || echo off)"
     say "Debug logs: $([[ $DEBUG_LOGS == 1 ]] && echo on || echo off)"
@@ -1085,7 +1087,7 @@ do_install() {
         # chosen in KPM now, where controller support is on unless a KPM with patch options
         # turns it off, and this installer's own choice does not reach KPM's Apply. So no
         # options are recorded here either.
-        if (( ! CONTROLLER || ! MAP_NOTES || ! HD_ICONS || ! MARKED_EMPTY || DEBUG_LOGS )); then
+        if (( ! CONTROLLER || ! MAP_NOTES || ! HD_ICONS || ! MARKED_EMPTY || ! FEMALE_TALK_TABLE || DEBUG_LOGS )); then
             warn "KotOR Patch Manager installs KMRP here, so KMRP's options are chosen in KPM (with patch options; KPM 0.7.1 installs controller support and map notes, without logs). The choices made in this installer are not applied."
         fi
     else
@@ -1193,6 +1195,7 @@ do_install() {
         print -r -- "map_notes=$MAP_NOTES"
         print -r -- "hd_icons=$HD_ICONS"
         print -r -- "marked_empty=$MARKED_EMPTY"
+        print -r -- "female_talk_table=$FEMALE_TALK_TABLE"
         print -r -- "controller=$CONTROLLER"
         print -r -- "high_fps=$HIGH_FPS"
         print -r -- "debug_logs=$DEBUG_LOGS"
@@ -1312,6 +1315,9 @@ do_apply_settings() {
     [[ "$(info_value map_notes)" == $MAP_NOTES ]] || changes+=("Map note corrections: $(on_off $(info_value map_notes)) -> $(on_off $MAP_NOTES)")
     [[ "$(info_value hd_icons)" == $HD_ICONS ]] || changes+=("HD icons: $(on_off $(info_value hd_icons)) -> $(on_off $HD_ICONS)")
     [[ "$(info_value marked_empty)" == $MARKED_EMPTY ]] || changes+=("Marked empty containers: $(on_off $(info_value marked_empty)) -> $(on_off $MARKED_EMPTY)")
+    # An install from before 1.6.1 recorded no female_talk_table: its module read the option's default, on.
+    local was_female; was_female=$(info_value female_talk_table)
+    [[ "${was_female:-1}" == $FEMALE_TALK_TABLE ]] || changes+=("dialogF.tlk support: $(on_off ${was_female:-1}) -> $(on_off $FEMALE_TALK_TABLE)")
     [[ "$(info_value debug_logs)" == $DEBUG_LOGS ]] || changes+=("Debug logs: $(on_off $(info_value debug_logs)) -> $(on_off $DEBUG_LOGS)")
     [[ "$was_keep_aa" == $KEEP_AA ]] || changes+=("Keep anti-aliasing: $(on_off $was_keep_aa) -> $(on_off $KEEP_AA)")
     if (( ! ${#changes} )); then
@@ -1395,10 +1401,11 @@ do_apply_settings() {
     # 6. The record of what is installed.
     local info; info=$(cat "$STATE/install.info"; print -n x); info=${info%x}
     {
-        print -rn -- "$info" | grep -v -E '^(map_notes|hd_icons|marked_empty|controller|high_fps|debug_logs|keep_aa|complete|settings_changed)='
+        print -rn -- "$info" | grep -v -E '^(map_notes|hd_icons|marked_empty|female_talk_table|controller|high_fps|debug_logs|keep_aa|complete|settings_changed)='
         print -r -- "map_notes=$MAP_NOTES"
         print -r -- "hd_icons=$HD_ICONS"
         print -r -- "marked_empty=$MARKED_EMPTY"
+        print -r -- "female_talk_table=$FEMALE_TALK_TABLE"
         print -r -- "controller=$CONTROLLER"
         print -r -- "high_fps=$HIGH_FPS"
         print -r -- "debug_logs=$DEBUG_LOGS"
@@ -1782,6 +1789,7 @@ do_install_app_store() {
     say "Map note corrections: $([[ $MAP_NOTES == 1 ]] && echo on || echo off)"
     say "HD icons: $([[ $HD_ICONS == 1 ]] && echo on || echo off)"
     say "Marked empty containers: $([[ $MARKED_EMPTY == 1 ]] && echo on || echo off)"
+    say "dialogF.tlk support: $([[ $FEMALE_TALK_TABLE == 1 ]] && echo on || echo off)"
     say "Controller support: $([[ $CONTROLLER == 1 ]] && echo on || echo off)"
     say "High FPS Fix: $([[ $HIGH_FPS == 1 ]] && echo on || echo off)"
     say "Debug logs: $([[ $DEBUG_LOGS == 1 ]] && echo on || echo off)"
@@ -1815,7 +1823,7 @@ do_install_app_store() {
     cp "$PAYLOAD/engine/kmrp-assets.pack" "$kmrp/patches/"
     print -r -- "$GAME" > "$kmrp/game-path.txt"
     # The patch options, as kmrp.dylib and the controller's module read them (options_write).
-    printf '[Patch Options]\r\nmap-notes=%d\r\nhd-icons=%d\r\nmarked-empty=%d\r\ndebug-logs=%d\r\n' $MAP_NOTES $HD_ICONS $MARKED_EMPTY $DEBUG_LOGS > "$kmrp/configs/kmrp.ini"
+    printf '[Patch Options]\r\nmap-notes=%d\r\nhd-icons=%d\r\nmarked-empty=%d\r\nfemale-talk-table=%d\r\ndebug-logs=%d\r\n' $MAP_NOTES $HD_ICONS $MARKED_EMPTY $FEMALE_TALK_TABLE $DEBUG_LOGS > "$kmrp/configs/kmrp.ini"
     (( KEEP_AA )) && printf 'keep-anti-aliasing=1\r\n' >> "$kmrp/configs/kmrp.ini"
     printf '[Patch Options]\r\n%s' "$WIDESCREEN_OPTIONS" > "$kmrp/configs/k1widescreenpatch.ini"
     if (( CONTROLLER )); then
@@ -1851,6 +1859,7 @@ do_install_app_store() {
         print -r -- "map_notes=$MAP_NOTES"
         print -r -- "hd_icons=$HD_ICONS"
         print -r -- "marked_empty=$MARKED_EMPTY"
+        print -r -- "female_talk_table=$FEMALE_TALK_TABLE"
         print -r -- "controller=$CONTROLLER"
         print -r -- "high_fps=$HIGH_FPS"
         print -r -- "debug_logs=$DEBUG_LOGS"
@@ -1909,6 +1918,7 @@ while (( $# )); do
         --no-map-notes) MAP_NOTES=0 ;;
         --no-hd-icons) HD_ICONS=0 ;;
         --no-marked-empty) MARKED_EMPTY=0 ;;
+        --no-female-talk-table) FEMALE_TALK_TABLE=0 ;;
         --no-controller) CONTROLLER=0 ;;
         --high-fps) HIGH_FPS=1 ;;
         --no-high-fps) HIGH_FPS=0 ;;

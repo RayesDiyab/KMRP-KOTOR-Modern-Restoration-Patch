@@ -339,6 +339,17 @@ second display, another app brought in front and back, "In a window" chosen in t
 launcher, the unmodified proportions of a size that is not the display's shape (the picture
 is stretched to the display, as a covered window does).
 
+**A change of resolution in the game (2026-12-08).** The window is covered again and Aspyr's
+window object has the new mouse ratio, but the rectangle the pointer is held in did not follow:
+the port's ClipCursor keeps it in game pixels (Steam's `0x100678280`, the App Store game's
+`0x1005cd3a0`) and clamps every position to it. Changed from 1512x982 to 3024x1964, the pointer
+could click only the top-left quarter; from a larger size to a smaller one the rectangle was only
+too large. KMRP gives a rectangle that covers the screen from its corner the new size after a
+switch (`kmrp-assets/resolution.cpp`, `RefreshMouseClip`). **Seen** by the maintainer:
+3024x1964 to 2560x1600 and back, "mouse clip 3024x1964 -> 2560x1600" and "mouse clip 2560x1600
+-> 3024x1964" in the game's log, clicks over the whole screen. The mouse camera (right button
+held) works there too.
+
 ### 7.6 Addresses written as bytes (the crash at the first message box)
 
 **The fault** (the maintainer, 2026-10-12: "when pressing load game in the kotor with kmrp

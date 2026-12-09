@@ -69,12 +69,14 @@ not shipped.
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import subprocess
 import sys
 import tempfile
 import tomllib
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HOOKS_FILE = "kotor1-steam-aspyr-macos.hooks.toml"
@@ -117,6 +119,12 @@ OPTIONS = [
     # ShaeMyName's K1 Marked Empty Containers (issue 43), on by default as on Windows.
     ("marked-empty", "Marked empty containers", True,
      "Marks a container or corpse with nothing left in it as empty, in its name on screen."),
+    # Issue 129, on by default as on Windows (the maintainer, 2026-12-08). Windows installs its
+    # eight talk table hooks only with it on; here the six hooks stay, as every hook does, and
+    # their handlers ask the option (kmrp-layout/talk_table.cpp).
+    ("female-talk-table", "dialogF.tlk support", True,
+     "A translation's female lines (its dialogf.tlk) for a female player, as the European executable "
+     "shows them. Off, the original executable's male lines."),
     ("debug-logs", "Debug logs", False,
      "Writes a diagnostic log file. Leave off unless you are reporting a problem."),
 ]
@@ -158,17 +166,30 @@ def sources(directory: Path, patterns: tuple[str, ...]) -> list[Path]:
     return sorted(p for pattern in patterns for p in (*directory.glob(pattern), *directory.glob(f"*/{pattern}")))
 
 
-def compile_part(files: list[Path], flags: list[str], objects: Path, tag: str) -> list[Path]:
-    out = []
-    for source in files:
-        obj = objects / f"{tag}-{source.parent.name}-{source.stem}.o"
-        compiler = "clang" if source.suffix == ".c" else "clang++"
-        result = subprocess.run([compiler, *flags, "-c", str(source), "-o", str(obj)],
-                                capture_output=True, text=True)
+def compile_parts(jobs: list[tuple[list[Path], list[str], str]], objects: Path) -> list[Path]:
+    """Each job's files with its flags, `tag` naming the objects. The compiles run side by side,
+    one a processor thread (handoff item 199; one after another until 1.6.1, about 60 clang runs a
+    module), and the objects come back in the order of the jobs and their files, as before, so
+    the link order and the module are the same. A failure is the first in that order."""
+    commands = []
+    for files, flags, tag in jobs:
+        for source in files:
+            obj = objects / f"{tag}-{source.parent.name}-{source.stem}.o"
+            compiler = "clang" if source.suffix == ".c" else "clang++"
+            commands.append((source, obj, [compiler, *flags, "-c", str(source), "-o", str(obj)]))
+    names = [obj for _, obj, _ in commands]
+    if len(set(names)) != len(names):
+        fail("two sources would compile to the same object name")
+    with ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as pool:
+        results = list(pool.map(lambda c: subprocess.run(c[2], capture_output=True, text=True), commands))
+    for (source, _, _), result in zip(commands, results):
         if result.returncode != 0:
             fail(f"{source}: does not compile\n{result.stderr}")
-        out.append(obj)
-    return out
+    return names
+
+
+def compile_part(files: list[Path], flags: list[str], objects: Path, tag: str) -> list[Path]:
+    return compile_parts([(files, flags, tag)], objects)
 
 
 # ---------------------------------------------------------------------------------- hooks
@@ -313,14 +334,20 @@ def controller_patch(args) -> int:
         files = sources(args.controller, ("*.cpp", "*.mm"))
         if not files:
             fail(f"no sources in {args.controller}")
-        objects = compile_part(files, [*CONTROLLER_FLAGS, define, "-F", str(args.sdl)], tmp / "objects", "kmrp-controller")
-        objects += compile_part([args.layout / "text.cpp", args.layout / "options.cpp"], [*LAYOUT_FLAGS, define],
-                                tmp / "objects", "shared")
         # The shared file-only readers of the movie preload (preload.cpp, item 112): KmrpReadPreloadGui
-        # and KmrpReadPreloadTexture. They hold no address of the game's, so the App Store's build
-        # takes them from here too; hidden, so this module exports none of the tools' names.
-        objects += compile_part([ROOT / "macos/tools/kmrp-guiadapt.c", ROOT / "macos/tools/kmrp-gameart.c"],
-                                [*HELPER_FLAGS, "-DKMRP_EMBEDDED", "-fvisibility=hidden"], tmp / "objects", "helper")
+        # and KmrpReadPreloadTexture; and since 1.6.1 the controller's cues added at run time to
+        # the screens the game would load (standalone.cpp, CueScreens: KmrpControllerCues, as
+        # Windows' module links kmrp-guiadapt.c), and the glyphs' drawing (kmrp-glyphs.c), with
+        # which pictures.cpp draws every picture at the size it is shown (handoff item 191 C).
+        # They hold no address of the game's, so the App
+        # Store's build takes them from here too; hidden, so this module exports none of the tools'
+        # names. Every compile in one go (compile_parts), the objects in this order.
+        objects = compile_parts([
+            (files, [*CONTROLLER_FLAGS, define, "-F", str(args.sdl)], "kmrp-controller"),
+            ([args.layout / "text.cpp", args.layout / "options.cpp"], [*LAYOUT_FLAGS, define], "shared"),
+            ([ROOT / "macos/tools/kmrp-guiadapt.c", ROOT / "macos/tools/kmrp-gameart.c",
+              ROOT / "macos/tools/kmrp-glyphs.c"],
+             [*HELPER_FLAGS, "-DKMRP_EMBEDDED", "-fvisibility=hidden"], "helper")], tmp / "objects")
         module = tmp / "binaries" / "macos_x86_64.dylib"
         link = ["clang++", *LINK_FLAGS, *CONTROLLER_LINK, "-F", str(args.sdl), "-lz",
                 f"-Wl,-sectcreate,__KMRPC,__assets,{args.controller_bank}", "-o", str(module), *map(str, objects)]
@@ -440,18 +467,20 @@ def main() -> int:
         tmp = Path(tmp)
         (tmp / "objects").mkdir()
         (tmp / "binaries").mkdir()
-        objects = []
+        # Every compile in one go (compile_parts), the objects in this order.
+        jobs = []
         for part, directory, flags, patterns in parts:
             files = sources(directory, patterns)
             if not files:
                 fail(f"{part}: no sources in {directory}")
-            objects += compile_part(files, flags, tmp / "objects", part)
+            jobs.append((files, flags, part))
         assets_link = []
         if with_assets:
             for name, define in HELPERS:
-                objects += compile_part([args.tools / name], [*HELPER_FLAGS, define], tmp / "objects", "helper")
-            objects += compile_part([PACK_DECODER], [*LAYOUT_FLAGS, "-I", str(LZMA_DECODER.parent)], tmp / "objects", "pack")
-            objects += compile_part([LZMA_DECODER], HELPER_FLAGS, tmp / "objects", "pack")
+                jobs.append(([args.tools / name], [*HELPER_FLAGS, define], "helper"))
+            jobs.append(([PACK_DECODER], [*LAYOUT_FLAGS, "-I", str(LZMA_DECODER.parent)], "pack"))
+            jobs.append(([LZMA_DECODER], HELPER_FLAGS, "pack"))
+        objects = compile_parts(jobs, tmp / "objects")
         module = tmp / "binaries" / "macos_x86_64.dylib"
         link = ["clang++", *LINK_FLAGS, *assets_link, "-o", str(module), *map(str, objects)]
         result = subprocess.run(link, capture_output=True, text=True)

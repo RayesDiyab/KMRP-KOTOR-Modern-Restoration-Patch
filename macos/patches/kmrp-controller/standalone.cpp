@@ -8,8 +8,8 @@
   counterpart is src/controller-native/K1ControllerStandalone.cpp.
 
   1. Its files. macos/tools/make_controller_assets.py makes them with the steps Windows' patch
-     uses (tools/build_controller_assets.py), on the Mac game's own layout files: the game's
-     layouts with the controller's cues added, the Controller Layout screen, the badge and cue
+     uses (tools/build_controller_assets.py), on the Mac game's own layout files: the Controller
+     Layout screen (until 1.6.1 also the game's layouts with the cues added), the badge and cue
      art of four controller families, the Xbox-style HUD's art, and SDL. They are linked into
      the module as the section __KMRPC,__assets:
 
@@ -30,7 +30,9 @@
        - beside KMRP (its module, patches/kmrp.dylib, is loaded) the folder has no layout
          file: KMRP's layouts load, which already hold the controls this patch adds to the
          game's own (the same tags, from the same build step);
-       - otherwise it has everything.
+       - otherwise it has everything, and the screens the controller's cues go on are written
+         into it at run time from the file the game would load, a mod's or the game's own
+         (CueScreens, since 1.6.1; until then the bank carried them made from the game's).
 
      The game searches the directory added last first. The hook is the instruction after the
      game adds its own OVERRIDE: directory, which is where KMRP's module adds its menu set
@@ -50,18 +52,27 @@
 #include <CommonCrypto/CommonDigest.h>
 #include <array>
 #include <cerrno>
+#include <climits>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <dirent.h>
 #include <dlfcn.h>
+#include <mach-o/dyld.h>
 #include <mach-o/getsect.h>
 #include <string>
+#include <strings.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <vector>
 #include <zlib.h>
+
+// macos/tools/kmrp-guiadapt.c (KMRP_EMBEDDED), which make_kmrp_patch.py links into this module;
+// kmrp-embedded.h has what it returns.
+extern "C" int KmrpControllerCues(const char* key, const char* name, const char* sourceGui, const char* outGui,
+                                  const char* donorGui);
+extern "C" const char* KmrpControllerCueScreen(int index);
 
 namespace kmrp {
 
@@ -211,6 +222,63 @@ bool Unpack() {
     return true;
 }
 
+// The game's Assets folder, from the executable, <app>/Contents/MacOS/KOTOR_Exe (preload.cpp's
+// copy; kmrp-assets/assets.cpp's AssetsDirectory, which this module does not link).
+std::string AssetsDirectory() {
+    char path[4096];
+    uint32_t size = sizeof path;
+    if (_NSGetExecutablePath(path, &size) != 0) return std::string();
+    char resolved[PATH_MAX];
+    std::string exe = realpath(path, resolved) ? resolved : path;
+    for (int up = 0; up < 2; ++up) {
+        const std::size_t slash = exe.rfind('/');
+        if (slash == std::string::npos) return std::string();
+        exe.erase(slash);
+    }
+    return exe + "/Assets";
+}
+
+// Controller Live Adaptive Layout's screens (handoff item 191 B; Windows' CueScreens in
+// K1ControllerStandalone.cpp since 2026-10-30): the file the game would load, a mod's in the
+// override folder or else the game's own (through chitin.key), with the controller's cues added at
+// run time by kmrp-guiadapt.c's KmrpControllerCues and written into this run's folder, which the
+// game searches before its override folder. Not laid out: without KMRP every screen keeps its
+// file's size. The party, swap-tabs, LT/RT and combat cues, the Controller Layout entry and the
+// travelling A (its label from this patch's kmrplayout.gui) are the steps
+// tools/build_controller_assets.py ran on the game's own files; the module carried those 16 files
+// until 1.6.1 (make_controller_assets.py, CARRY_CUED), and a mod's file in the override folder lost
+// to them, its layout replaced by the game's. A file the cues cannot reach (one that has them, or
+// lacks the controls they sit by) is left to the game. Beside KMRP its screens already carry the
+// cues, and the folder has no layout file (LinkRun), so nothing is written.
+void CueScreens(const std::string& run, const std::string& files) {
+    const std::string assets = AssetsDirectory();
+    if (assets.empty()) return;
+    const std::string key = assets + "/chitin.key", donor = files + "/" + kMarker, theirs = assets + "/override";
+    if (!Exists(key) || !Exists(donor)) { Log("no chitin.key or kmrplayout.gui: the screens are left without cues"); return; }
+    // The override folder's names as the game matches them, whatever their case.
+    std::vector<std::string> overrideNames = Names(theirs);
+    int cued = 0, mods = 0;
+    for (int i = 0; const char* screen = KmrpControllerCueScreen(i); ++i) {
+        std::string source;
+        for (const std::string& name : overrideNames)
+            if (strcasecmp(name.c_str(), screen) == 0) { source = theirs + "/" + name; break; }
+        const bool mod = !source.empty();
+        const std::string target = run + "/" + screen, work = target + ".tmp" + std::to_string(getpid());
+        const int result = KmrpControllerCues(key.c_str(), screen, mod ? source.c_str() : nullptr, work.c_str(), donor.c_str());
+        if (result == 0 && rename(work.c_str(), target.c_str()) == 0) {
+            ++cued;
+            if (mod) {
+                ++mods;
+                Log("the override folder's %s was given the controller's button prompts", screen);
+            }
+            continue;
+        }
+        unlink(work.c_str());
+        if (result != 3) Log("%s could not be given the controller's button prompts (%d); the game shows it without them", screen, result);
+    }
+    Log("controller cues: %d screens written, %d of them from the override folder's files", cued, mods);
+}
+
 bool EndsWith(const std::string& name, const char* suffix) {
     const std::size_t length = strlen(suffix);
     return name.size() >= length && name.compare(name.size() - length, length, suffix) == 0;
@@ -230,6 +298,7 @@ bool LinkRun() {
         ++linked;
     }
     Log("%d files for this run in %s%s", linked, run.c_str(), g_beside ? " (beside KMRP: no layout file)" : "");
+    if (!g_beside) CueScreens(run, files);
     g_run = new std::string(run);
     return true;
 }

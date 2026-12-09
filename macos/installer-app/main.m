@@ -1107,7 +1107,8 @@ static const struct { const char *prefix, *stage; int percent; } kStages[] = {
 @property (nonatomic) NSRect actionDesign;   // the action button's whole width, design units
 @property (nonatomic, weak) KMRPPill *progressButton;   // the button a run shows its progress on
 @property (nonatomic, strong) KMRPCard *settingsView;
-@property (nonatomic, strong) KMRPToggle *markerToggle, *iconsToggle, *emptyToggle, *controllerToggle, *fpsToggle, *debugToggle;
+@property (nonatomic, strong) KMRPToggle *markerToggle, *iconsToggle, *emptyToggle, *controllerToggle, *fpsToggle, *femaleToggle,
+                                         *debugToggle;
 @property (nonatomic, strong) NSMutableArray<NSView *> *mainViews;
 // The size macOS is set to, in points; 0 when it could not be read.
 @property (nonatomic) NSInteger currentWidth, currentHeight;
@@ -1353,8 +1354,29 @@ static BOOL HighFpsAuto(void) { return DisplayRefresh() >= 62; }
     // subtitle and the buttons.
     const CGFloat tileGap = 10, tileTop = 122, tileWidth = floor((cardWidth - 72 - 2 * tileGap) / 3);
     const CGFloat tileHeight = floor((cardHeight - 116 - 8 - tileTop - tileGap) / 2);
+    // Seven tiles since 2026-12-08 (dialogF.tlk Support, issue 129), as Windows has had since its
+    // 2026-10-19: the tiles keep the size six had, two rows in view, and the rows scroll, with a
+    // scrollbar in the card's right margin (Windows' ScrollViewport). The scrollbar is always
+    // shown, so the third row is not missed.
+    const int tileRows = 3;
+    const CGFloat scrollerWidth = [NSScroller scrollerWidthForControlSize:NSControlSizeRegular
+                                                            scrollerStyle:NSScrollerStyleLegacy];
+    NSScrollView *tiles = [[NSScrollView alloc] initWithFrame:NSMakeRect(S(36), S(tileTop),
+                                                                          S(cardWidth - 72) + scrollerWidth + S(4),
+                                                                          S(2 * tileHeight + tileGap))];
+    tiles.drawsBackground = NO;
+    tiles.contentView.drawsBackground = NO;
+    tiles.hasVerticalScroller = YES;
+    tiles.hasHorizontalScroller = NO;
+    tiles.scrollerStyle = NSScrollerStyleLegacy;
+    tiles.autohidesScrollers = NO;
+    tiles.verticalLineScroll = S(tileHeight + tileGap) / 4;
+    KMRPFlippedView *tileArea = [[KMRPFlippedView alloc] initWithFrame:NSMakeRect(0, 0, S(cardWidth - 72),
+                                                                                  S(tileRows * tileHeight + (tileRows - 1) * tileGap))];
+    tiles.documentView = tileArea;
+    [view addSubview:tiles];
     NSRect (^tile)(int) = ^NSRect(int index) {
-        return NSMakeRect(S(36 + (index % 3) * (tileWidth + tileGap)), S(tileTop + (index / 3) * (tileHeight + tileGap)),
+        return NSMakeRect(S((index % 3) * (tileWidth + tileGap)), S((index / 3) * (tileHeight + tileGap)),
                           S(tileWidth), S(tileHeight));
     };
     self.markerToggle = [[KMRPToggle alloc] initWithFrame:tile(1)];
@@ -1365,7 +1387,7 @@ static BOOL HighFpsAuto(void) { return DisplayRefresh() >= 62; }
     self.markerToggle.on = [defaults objectForKey:@"MarkerFixes"] ? [defaults boolForKey:@"MarkerFixes"] : YES;
     if ([defaults boolForKey:@"KMRPNoMapNotes"]) self.markerToggle.on = NO;
     self.markerToggle.changed = ^(BOOL on) { [[NSUserDefaults standardUserDefaults] setBool:on forKey:@"MarkerFixes"]; };
-    [view addSubview:self.markerToggle];
+    [tileArea addSubview:self.markerToggle];
     // The patch's hd-icons option (kmrp-mac.sh --no-hd-icons): the bundled HD icon pack, on
     // unless turned off, as Windows' Advanced Settings has it since 2026-10-08.
     self.iconsToggle = [[KMRPToggle alloc] initWithFrame:tile(2)];
@@ -1375,7 +1397,7 @@ static BOOL HighFpsAuto(void) { return DisplayRefresh() >= 62; }
     self.iconsToggle.on = [defaults objectForKey:@"HdIcons"] ? [defaults boolForKey:@"HdIcons"] : YES;
     if ([defaults boolForKey:@"KMRPNoHdIcons"]) self.iconsToggle.on = NO;
     self.iconsToggle.changed = ^(BOOL on) { [[NSUserDefaults standardUserDefaults] setBool:on forKey:@"HdIcons"]; };
-    [view addSubview:self.iconsToggle];
+    [tileArea addSubview:self.iconsToggle];
     // The patch's marked-empty option (kmrp-mac.sh --no-marked-empty), on unless turned off, as
     // Windows' tile (issue 43).
     self.emptyToggle = [[KMRPToggle alloc] initWithFrame:tile(4)];
@@ -1384,7 +1406,7 @@ static BOOL HighFpsAuto(void) { return DisplayRefresh() >= 62; }
     self.emptyToggle.detail = @"Shows (empty) on a container or corpse with nothing left in it.";
     self.emptyToggle.on = [defaults objectForKey:@"MarkedEmpty"] ? [defaults boolForKey:@"MarkedEmpty"] : YES;
     self.emptyToggle.changed = ^(BOOL on) { [[NSUserDefaults standardUserDefaults] setBool:on forKey:@"MarkedEmpty"]; };
-    [view addSubview:self.emptyToggle];
+    [tileArea addSubview:self.emptyToggle];
     // MainForm's controllerToggle: KMRP's controller support, the module and SDL (kmrp-mac.sh
     // --no-controller leaves both out, and its settings file).
     self.controllerToggle = [[KMRPToggle alloc] initWithFrame:tile(0)];
@@ -1396,7 +1418,7 @@ static BOOL HighFpsAuto(void) { return DisplayRefresh() >= 62; }
     self.controllerToggle.on = [defaults objectForKey:@"ControllerSupport"] ? [defaults boolForKey:@"ControllerSupport"] : YES;
     if ([defaults boolForKey:@"KMRPNoController"]) self.controllerToggle.on = NO;
     self.controllerToggle.changed = ^(BOOL on) { [[NSUserDefaults standardUserDefaults] setBool:on forKey:@"ControllerSupport"]; };
-    [view addSubview:self.controllerToggle];
+    [tileArea addSubview:self.controllerToggle];
     // MainForm's debugToggle: the patch's debug-logs option (kmrp-mac.sh --debug-logs), off by
     // default, for a player who was asked for logs with a bug report.
     // MainForm's fpsToggle: High FPS Fixes for the Mac, a fifth patch (kmrp-mac.sh --high-fps,
@@ -1412,14 +1434,25 @@ static BOOL HighFpsAuto(void) { return DisplayRefresh() >= 62; }
     self.fpsToggle.on = [defaults objectForKey:@"HighFpsFix"] ? [defaults boolForKey:@"HighFpsFix"] : HighFpsAuto();
     if ([defaults objectForKey:@"KMRPHighFps"]) self.fpsToggle.on = [defaults boolForKey:@"KMRPHighFps"];
     self.fpsToggle.changed = ^(BOOL on) { [[NSUserDefaults standardUserDefaults] setBool:on forKey:@"HighFpsFix"]; };
-    [view addSubview:self.fpsToggle];
-    self.debugToggle = [[KMRPToggle alloc] initWithFrame:tile(5)];
+    [tileArea addSubview:self.fpsToggle];
+    // The patch's female-talk-table option (kmrp-mac.sh --no-female-talk-table, issue 129), on
+    // unless turned off: a translation's dialogf.tlk, its female lines, for a female player; off,
+    // the original game's male lines for everyone. Before Debug Logs, as on Windows, which keeps
+    // debug logs last.
+    self.femaleToggle = [[KMRPToggle alloc] initWithFrame:tile(5)];
+    self.femaleToggle.title = @"dialogF.tlk Support";
+    self.femaleToggle.author = @"KMRP";
+    self.femaleToggle.detail = @"A translation's female lines (its dialogf.tlk) for a female character. Off, the male lines.";
+    self.femaleToggle.on = [defaults objectForKey:@"FemaleTalkTable"] ? [defaults boolForKey:@"FemaleTalkTable"] : YES;
+    self.femaleToggle.changed = ^(BOOL on) { [[NSUserDefaults standardUserDefaults] setBool:on forKey:@"FemaleTalkTable"]; };
+    [tileArea addSubview:self.femaleToggle];
+    self.debugToggle = [[KMRPToggle alloc] initWithFrame:tile(6)];
     self.debugToggle.title = @"Debug Logs";
     self.debugToggle.author = @"KMRP";
     self.debugToggle.detail = @"Writes a diagnostic log file. Turn on when reporting a problem.";
     self.debugToggle.on = [defaults boolForKey:@"DebugLogs"];
     self.debugToggle.changed = ^(BOOL on) { [[NSUserDefaults standardUserDefaults] setBool:on forKey:@"DebugLogs"]; };
-    [view addSubview:self.debugToggle];
+    [tileArea addSubview:self.debugToggle];
     CGFloat rowTop = cardHeight - 116, rowWidth = floor((cardWidth - 160 - 12) / 2);
     KMRPPill *defaultsButton = [self pill:@"Restore Defaults" frame:NSMakeRect(80, rowTop, rowWidth, 76)
                                    action:@selector(restoreDefaults:)];
@@ -1430,12 +1463,14 @@ static BOOL HighFpsAuto(void) { return DisplayRefresh() >= 62; }
 
 - (void)openSettings:(id)sender { [self showSettings:YES]; }
 - (void)closeSettings:(id)sender { [self showSettings:NO]; }
-- (void)restoreDefaults:(id)sender {   // the documented defaults: the two components on, logs off
+- (void)restoreDefaults:(id)sender {   // the documented defaults: the components and dialogF.tlk support on, logs off
     self.markerToggle.on = YES;
     self.iconsToggle.on = YES;
     [[NSUserDefaults standardUserDefaults] setBool:YES forKey:@"HdIcons"];
     self.emptyToggle.on = YES;
     [[NSUserDefaults standardUserDefaults] setBool:YES forKey:@"MarkedEmpty"];
+    self.femaleToggle.on = YES;
+    [[NSUserDefaults standardUserDefaults] setBool:YES forKey:@"FemaleTalkTable"];
     self.controllerToggle.on = YES;
     // High FPS Fix follows the display again.
     [[NSUserDefaults standardUserDefaults] removeObjectForKey:@"HighFpsFix"];
@@ -1610,7 +1645,11 @@ static BOOL HighFpsAuto(void) { return DisplayRefresh() >= 62; }
                 NSString *value = Value(output, [key stringByAppendingString:@"="]);
                 if (value.length) settings[key] = @(value.integerValue != 0);
             }
-            self.installedSettings = settings.count == 6 ? settings : nil;
+            // dialogF.tlk Support since 1.6.1: an install from before recorded none, and its module
+            // read the option's default, on (kmrp-mac.sh apply-settings reads it the same way).
+            NSString *female = Value(output, @"female_talk_table=");
+            settings[@"female_talk_table"] = @(female.length ? female.integerValue != 0 : YES);
+            self.installedSettings = settings.count == 7 ? settings : nil;
             self.installedForKpm = [Value(output, @"for_kpm=") isEqualToString:@"1"];
         }
         self.statusLoaded = YES;
@@ -1724,6 +1763,7 @@ static BOOL HighFpsAuto(void) { return DisplayRefresh() >= 62; }
     compare(@"hd_icons", @"HD Item Icons", self.iconsToggle.on);
     compare(@"high_fps", @"High FPS Fix", self.fpsToggle.on);
     compare(@"marked_empty", @"Marked Empty Containers", self.emptyToggle.on);
+    compare(@"female_talk_table", @"dialogF.tlk Support", self.femaleToggle.on);
     compare(@"debug_logs", @"Debug Logs", self.debugToggle.on);
     return lines;
 }
@@ -1763,6 +1803,7 @@ static BOOL HighFpsAuto(void) { return DisplayRefresh() >= 62; }
     if (!self.markerToggle.on) [arguments addObject:@"--no-map-notes"];
     if (!self.iconsToggle.on) [arguments addObject:@"--no-hd-icons"];
     if (!self.emptyToggle.on) [arguments addObject:@"--no-marked-empty"];
+    if (!self.femaleToggle.on) [arguments addObject:@"--no-female-talk-table"];
     if (!self.controllerToggle.on) [arguments addObject:@"--no-controller"];
     [arguments addObject:self.fpsToggle.on ? @"--high-fps" : @"--no-high-fps"];
     if (self.debugToggle.on) [arguments addObject:@"--debug-logs"];
