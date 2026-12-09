@@ -120,9 +120,9 @@ controller support is on. Since 2026-09-29 that runtime is KOTOR Patch
 Manager's own, built from the submodule and loaded through KPM's `binkw32.dll`
 proxy, and it applies the executable changes above as well.
 
-## [Unreleased]
-
 ## [1.6.1] -- 2026-12-09
+
+**Released** on 2026-12-09 for Windows, Linux and macOS.
 
 **The released files.** Three installers, for the `v1.6.1` release, Windows, Linux and macOS;
 `PatchVersion` is `1.6.1`. Windows' and Linux's were built on 2026-12-09 from `faa0f52`, which
@@ -9946,7 +9946,6 @@ Gold snapshot `swkotor_gold_v14_minimap.exe`
   letterbox.
 - Verified backup and restore for the executable, INI and Override folder.
 
-[Unreleased]: https://github.com/RayesDiyab/KMRP-KOTOR-Modern-Restoration-Patch/compare/v1.5.1...HEAD
 [1.5.1]: https://github.com/RayesDiyab/KMRP-KOTOR-Modern-Restoration-Patch/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/RayesDiyab/KMRP-KOTOR-Modern-Restoration-Patch/compare/v1.0.0...v1.5.0
 [2.10.0]: https://github.com/RayesDiyab/KMRP-KOTOR-Modern-Restoration-Patch/releases/tag/v2.10.0
