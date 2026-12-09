@@ -24,7 +24,7 @@ Linux (AppImage) and macOS (disk image) installers, and the full changelog: [url
 [*]A translation's own fonts are no longer drawn over with garbage (the Czech translation).
 [*]dialogF.tlk Support: a translation's female lines on the Steam, GOG and disc versions, a new installer option, on by default.
 [*]The European executable, build 514081, that the Polish translation, KGMP 1.1 and Allard's Russian translation 1.72 install, is supported. KMRP and the controller patch install on it; High FPS Fix, Marked Empty Containers and Driver Compatibility are left out there.
-[*]Arabic: NovaQuest's Arabic translation, made for KMRP, with its own right-to-left font: [url=https://novaquest-i.online/]download it from NovaQuest's site[/url] ([url=https://www.reddit.com/r/Arabic_Games/comments/1yfv9v5/]release post[/url], [url=https://youtu.be/2GOYtdRJX0o]video[/url]).
+[*]Arabic: NovaQuest's Arabic translation, made for KMRP, with its own right-to-left font: [url=https://deadlystream.com/files/file/3234-arabic-translation-for-kmrp-kotor-1/]download it on Deadly Stream[/url] ([url=https://www.reddit.com/r/Arabic_Games/comments/1yfv9v5/]release post[/url], [url=https://youtu.be/2GOYtdRJX0o]video[/url]).
 [/list]
 
 [b]Controller[/b]
