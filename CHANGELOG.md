@@ -122,42 +122,23 @@ proxy, and it applies the executable changes above as well.
 
 ## [Unreleased]
 
-### Fixed
-
-- **The right stick scrolls descriptions on Inventory and the Journal again (Windows and
-  Linux, issue 136).** It found the screen's panel by looking for one with a control the pad
-  can focus, and on those two screens the only such control is the list, which counts only
-  while the D-pad's own navigation looks for it. So no panel was found and nothing was sent:
-  `dsc=` in the joystick log stayed 0, while Equipment, whose slots are buttons, scrolled. The
-  stick now looks the panel up the way the D-pad does, with lists counted, as the Mac port
-  always has. Checked in the test game: Inventory's description scrolled to its last line
-  (17 scrolls in two seconds, 0 before); the Journal now receives the scroll too, but no quest
-  in the test save was long enough to see it move. Played in the maintainer's Steam game. The
-  description still moves one line at a time, as it did in 1.5.1.
-
-### Changed
-
-- **SDL 3.4.22 for the controller (3.4.16 before).** The newest stable SDL release
-  (2026-12-01) reads non-Xbox pads on Windows, Linux and the Mac. Its changes since 3.4.16
-  that touch a pad: Steam Controllers have a gamepad type of their own, which KMRP never
-  reaches because it tells a Steam Controller apart by its vendor first; Switch controllers'
-  calibration falls back to defaults; rumble no longer waits on reads; no hint KMRP sets and
-  no function it loads changed. `tools/prepare_sdl3.ps1` and `macos/build.sh` pin the new
-  archives by SHA-256. The Windows controller module was built with it and the ci group
-  passed; a non-Xbox pad in game and the Mac build are not checked yet (Mac handoff item 204).
-
 ## [1.6.1] -- 2026-12-09
 
 **The released files.** Two installers, for the `v1.6.1` release, Windows and Linux;
-`PatchVersion` is `1.6.1`. Both were built on 2026-12-09 from `9db7548`, the commit that sets
-this version, and report 1.6.1 (`--version`; the AppImage's `--help`).
+`PatchVersion` is `1.6.1`. Both were built on 2026-12-09 from `faa0f52`, which adds the right
+stick's description scroll (issue 136) and SDL 3.4.22 to `9db7548`, the commit that sets this
+version, and report 1.6.1 (`--version`; the AppImage's `--help`). The first builds, from
+`9db7548` (Windows `A5F26E6A...D185`, AppImage `B1250F70...3F93`), were not released. The
+Linux zip holds the AppImage alone. The macOS 1.6.1 package was not rebuilt: issue 136 never
+affected the Mac, and it keeps SDL 3.4.16 until its next build (handoff item 204).
 
 | File | Size | SHA-256 |
 | --- | --- | --- |
-| `KMRP-Windows-1.6.1.exe` | 68,083,200 bytes | `A5F26E6A13FD9C54C61D69FD3A5BEDFCCBD3883006AE5326F3801AAC8B3BD185` |
-| `KMRP-Linux-1.6.1-x86_64.AppImage` | 74,836,472 bytes | `B1250F705CE13E3340FDC37179A10E28E1DE351C4DECD7BF35233890A6643F93` |
-| `KMRP.kpatch`, inside the Windows installer | 659,438 bytes | `3A232B73E53C1DC37B9428881A96FA261A766FFE0851ED51627F8C1E73EFBE6D` |
-| `KOTOR 1 Native Controller Mod + Xbox HUD.kpatch`, inside it | 2,569,396 bytes | `7FEE0CF4E122D32A26DCFDABF57C49062343FA8C60E1CC9736AD7537C4720092` |
+| `KMRP-Windows-1.6.1.exe` | 68,107,264 bytes | `EE11F28B3C7328FF818A30C8DB5F7CE4D2DAA57925F608944C6DD36C630ABE26` |
+| `KMRP-Linux-1.6.1-x86_64.AppImage` | 74,852,856 bytes | `60EB3A6E483FE93CEEE3B9742839031B75F27A120C45DB6635D80D2A54E0363C` |
+| `KMRP-Linux-1.6.1-x86_64.zip` | 74,369,602 bytes | `44AE2A4A0959D080664D72A940666D9BD7D86751E13C723AAC6EBE5D2FC5EE55` |
+| `KMRP.kpatch`, inside the Windows installer | 659,462 bytes | `6D20341F396AF3E0B1E9C8F4DAD5830E9428C623C21A8F364D2FC624287AEFA4` |
+| `KOTOR 1 Native Controller Mod + Xbox HUD.kpatch`, inside it | 2,577,615 bytes | `501F2070E514B06C4231B20242604325863FFB2D3216B628D5DFB3385D85CC5B` |
 
 **Before it, 1.6.1-beta.1, a Linux-only beta for issue 102.** `PatchVersion` was `1.6.1-beta.1`
 (`AssemblyVersion` and `AssemblyFileVersion` 1.6.1.0). Only the AppImage was released, as a
@@ -663,6 +644,14 @@ update check in any case.
 
 ### Changed
 
+- **SDL 3.4.22 for the controller (3.4.16 before).** The newest stable SDL release (2026-12-01)
+  reads non-Xbox pads on Windows and Linux, and on the Mac from its next build. Its changes
+  since 3.4.16 that touch a pad: Steam Controllers have a gamepad type of their own, which KMRP
+  never reaches because it tells a Steam Controller apart by its vendor first; Switch
+  controllers' calibration falls back to defaults; rumble no longer waits on reads; no hint
+  KMRP sets and no function it loads changed. `tools/prepare_sdl3.ps1` and `macos/build.sh` pin
+  the new archives by SHA-256. The Windows controller module was built with it and the ci group
+  passed; a non-Xbox pad in game and the Mac build are not checked yet (Mac handoff item 204).
 - **Less work in the module, the installer, the art helpers and the build (the Mac's
   optimization list, items 192 to 199).** Each item is written up, with what was measured and
   what the list had wrong, in
@@ -798,6 +787,16 @@ update check in any case.
 
 ### Fixed
 
+- **The right stick scrolls descriptions on Inventory and the Journal (Windows and
+  Linux, issue 136).** It found the screen's panel by looking for one with a control the pad
+  can focus, and on those two screens the only such control is the list, which counts only
+  while the D-pad's own navigation looks for it. So no panel was found and nothing was sent:
+  `dsc=` in the joystick log stayed 0, while Equipment, whose slots are buttons, scrolled. The
+  stick now looks the panel up the way the D-pad does, with lists counted, as the Mac port
+  always has. Checked in the test game: Inventory's description scrolled to its last line
+  (17 scrolls in two seconds, 0 before); the Journal now receives the scroll too, but no quest
+  in the test save was long enough to see it move. Played in the maintainer's Steam game. The
+  description still moves one line at a time, as it did in 1.5.1.
 - **The build kept nothing of its module step again (since 2026-12-07).**
   `tools/prepare_openal.ps1` rewrote OpenAL Soft's licence in `build/deps` on every build, the
   same text with a new time, and the module step counts that folder by size and time. So every
