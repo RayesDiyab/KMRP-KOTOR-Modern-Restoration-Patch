@@ -267,14 +267,21 @@ from `d8f4e99` with SDL 3.4.22 (macOS handoff item 204; issue 136 never affected
 first build, with SDL 3.4.16 (`DF643430...357A`), was not released. It holds `KMRP
 Installer.app` 1.6.1, whose 41 files listed in `SHA256SUMS` all match.
 
+**Rebuilt** on 2026-12-09, Windows' and Linux's installers, from `ee67b42`: still 1.6.1
+(`--version`; the AppImage's `--help`), with the controller patch's fixes (`5acbea5`) and HD Font
+in Turkish translations that write ı as í (`ee67b42`), both under [Unreleased] above. The
+builds from `faa0f52` that were released first: Windows `EE11F28B...BE26`, AppImage
+`60EB3A6E...363C`, zip `44AE2A4A...EE55`, `KMRP.kpatch` `6D20341F...EFA4`, the controller
+patch `501F2070...CC5B`. The table gives the rebuilt files; the macOS disk image is unchanged.
+
 | File | Size | SHA-256 |
 | --- | --- | --- |
-| `KMRP-Windows-1.6.1.exe` | 68,107,264 bytes | `EE11F28B3C7328FF818A30C8DB5F7CE4D2DAA57925F608944C6DD36C630ABE26` |
-| `KMRP-Linux-1.6.1-x86_64.AppImage` | 74,852,856 bytes | `60EB3A6E483FE93CEEE3B9742839031B75F27A120C45DB6635D80D2A54E0363C` |
-| `KMRP-Linux-1.6.1-x86_64.zip` | 74,369,602 bytes | `44AE2A4A0959D080664D72A940666D9BD7D86751E13C723AAC6EBE5D2FC5EE55` |
+| `KMRP-Windows-1.6.1.exe` | 68,095,488 bytes | `776E481138AFDDD4B33C394F925B489625E49E63E44DB05204862082A023D0A4` |
+| `KMRP-Linux-1.6.1-x86_64.AppImage` | 74,828,280 bytes | `97006866D29155FEEA7E96C228FFB720ECE5FC95FFE040979D28F6679E160FDF` |
+| `KMRP-Linux-1.6.1-x86_64.zip` | 74,346,311 bytes | `274D81C7A59DEB7E97E23D63F54FAF9A6E31C4C7A7F01A693A4DD6ED0E33875E` |
 | `KMRP-macOS-1.6.1.dmg` | 59,919,668 bytes | `2411C5BE17D788583DC934DF4F59E998F5C6CCA41511FD2D66D839267B524182` |
-| `KMRP.kpatch`, inside the Windows installer | 659,462 bytes | `6D20341F396AF3E0B1E9C8F4DAD5830E9428C623C21A8F364D2FC624287AEFA4` |
-| `KOTOR 1 Native Controller Mod + Xbox HUD.kpatch`, inside it | 2,577,615 bytes | `501F2070E514B06C4231B20242604325863FFB2D3216B628D5DFB3385D85CC5B` |
+| `KMRP.kpatch`, inside the Windows installer | 659,706 bytes | `CE517DCB404C0AD0E6EFC7A6BB6C873ECC1A75471A94636BBFC922115A58CB5D` |
+| `KOTOR 1 Native Controller Mod + Xbox HUD.kpatch`, inside it | 2,580,940 bytes | `5C12C183A99308F734CE4DD3D93E424B56879DC4C74A9FF5F8C9B50EAD039EE6` |
 
 **Before it, 1.6.1-beta.1, a Linux-only beta for issue 102.** `PatchVersion` was `1.6.1-beta.1`
 (`AssemblyVersion` and `AssemblyFileVersion` 1.6.1.0). Only the AppImage was released, as a
