@@ -60,6 +60,14 @@ again.
 - **HUD Size and Text Size**: **Options → Graphics → HUD Size** sizes each part of the HUD,
   for the mouse and keyboard and for the controller; **Text Size and Font** sets the text's
   size and its font.
+- **Room reverb and Headphones 3D**, as on Windows, through macOS's own audio: each room
+  echoes as it would, worked out from its size, materials and contents (**KMRP Reverb**), or
+  as the game's original reverb (**Standard**). **Options → Sound → Advanced Options** has
+  **EAX** (On or Off), and under it **Environmental Reverb** (Standard or KMRP) and
+  **Headphones 3D** (Off, Auto or On: 3D sound for headphones; Auto uses it when macOS
+  reports headphones). On by default: EAX On, KMRP Reverb, Headphones 3D Auto. In the game,
+  **F8** (**fn+F8** on most Mac keyboards) switches between KMRP and Standard Reverb, with a
+  notice saying which.
 - **HD art**: JackInTheBox's HD Icon Pack, MadDerp's Party Portraits, KMRP's HD interface
   textures, and feat, power and skill icons enlarged to fit KMRP's rows. Item icons are
   sized to sit in their slots the way the game's own do.
@@ -200,7 +208,7 @@ A file you changed after installing is left alone and listed in the log.
   or larger display `Anti Aliasing=0`. Uninstall
   puts back what was there before, unless you have chosen another resolution in the game
   since, which stays. The settings you choose in the game are kept there too, under `[KMRP
-  HUD Size]` and the like, as on Windows; uninstall leaves them.
+  Sound]`, `[KMRP HUD Size]` and the like, as on Windows; uninstall leaves them.
 - Aspyr's launcher is set to start the game full screen. Uninstall puts that back too,
   unless you changed it yourself afterwards. The Mac App Store's game is not set: its
   launcher starts at full screen by itself.

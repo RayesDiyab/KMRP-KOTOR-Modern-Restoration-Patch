@@ -169,6 +169,25 @@ update check in any case.
     and an empty folder not taken for it, and the command line's exit codes. Also checked
     read-only against a real Store install (version 2611.823.503.0). Not yet seen in either
     window.
+- **(macOS) Room reverb and Headphones 3D, with Windows' settings** (2026-12-08 to 2026-12-09;
+  [`docs/macos-reverb.md`](docs/macos-reverb.md)). The Mac has no EAX, so KMRP uses Apple's own
+  OpenAL room reverb (`ALC_EXT_ASA`), which the game's sound already goes through, and Apple's
+  HRTF. Options, Sound gets **Advanced Options** (the game's own `optsoundadv` page, which the
+  Mac never opened): **EAX** On/Off, and under it while on **Environmental Reverb**
+  Standard/KMRP and **Headphones 3D** Off/Auto/On, on by default as on Windows (On, KMRP, Auto),
+  in the same `swkotor.ini` keys; F8 (fn+F8) switches KMRP and Standard in the game with a notice.
+  No installer tile. Apple's reverb is fitted to what Windows measures
+  (`macos/tools/kmrp-asa-reverb.h`, `kmrp-asa-targets.h`): recorded through Apple's OpenAL in
+  46 cases, the decay is within 4% of its targets in all, the mids within 0.7 dB and the lows
+  within 0.6 dB of Windows (90th percentile); the broadband level reads 1.5 dB over Windows at
+  the median and the early decay 6 to 11% longer. Differences from Windows: a new preset cuts a
+  ringing tail, so a doorway blend moves only the level and EQ; Headphones 3D works on any
+  stereo output, so On is always offered. Seen in the Steam game at 1512x982: the page and each
+  row, EAX Off, OK, Cancel and Default, F8 and its notice, Headphones 3D On; with a scripted pad,
+  Up and Down, Left and Right stepping every row (the controller patch hands Left and Right to a
+  value button that has its own, as Windows does), and X dropping the changes. In the App Store
+  game: the page, a pad's Left on a row, and the reverb starting. Not seen: Auto with headphones
+  plugged in; any of it heard by the maintainer.
 - **(macOS) 1.6.1's changes on the Mac** (2026-12-08; every item with its state in
   [`docs/macos-handoff-1.6-to-1.6.1.md`](docs/macos-handoff-1.6-to-1.6.1.md), items 145 to 202).
   Ported, built and run through `Test-MacAssets` and the Mac suite, all passing, and checked in

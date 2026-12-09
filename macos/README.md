@@ -21,7 +21,8 @@ the build as of 2026-10-08, and the 1.6 port of 2026-11-03 where a passage says 
 of that port, each handoff item's state, its audit and its playtest, is
 [`PORT-1.6.md`](PORT-1.6.md). The 1.6.1 port of 2026-12-08 (handoff items 145 to 202) is
 recorded item by item in
-[`docs/macos-handoff-1.6-to-1.6.1.md`](../docs/macos-handoff-1.6-to-1.6.1.md). Where a design was replaced, the passage says from when to when
+[`docs/macos-handoff-1.6-to-1.6.1.md`](../docs/macos-handoff-1.6-to-1.6.1.md), and the room
+reverb of 2026-12-09 in section 6a. Where a design was replaced, the passage says from when to when
 it held, and keeps what was measured then.
 
 ## The build this describes
@@ -91,7 +92,7 @@ installed while *High FPS Fix* is on.
 | `K1ShaderFixes.kpatch` | `k1-shader-fixes` (FTD's id `k1_shader_fixes`, `SOURCE.md`); no module, hooks alone | FTD, J, Synchro and Vriff's, as of 2026-11-09, since 2026-11-13 | fog, grass fog, reflections, overbright lightmaps, particle textures and bump mapping as Aspyr's port lost them; all five of its fixes on (the KotOR Patch Manager KMRP builds with has no hook conditions). Steam's game only: not translated for the Mac App Store's |
 | `MP3PlaybackFix.kpatch` | `mp3-playback-fix`, `patches/mp3-playback-fix.dylib` | Synchro, FTD, Vriff and Lane's, 1.1.0, since 2026-11-13 | loose `.mp3` music, as music mods ship it |
 | `AntiCrashProphylactics.kpatch` | `anti-crash-prophylactics`; no module, hooks alone | KotOR Patch Manager's, 0.9, since 2026-11-13 | crashes and hangs from flawed mod models (node types, a node its own parent, walkmesh offsets) |
-| `KMRP-macOS.kpatch` | `kmrp`, `patches/kmrp.dylib`; name "KMRP for macOS" | KMRP's | every resolution's menu set and the artwork, from the art pack `patches/kmrp-assets.pack` beside the module (inside the module until 2026-11-03), the resolution chosen in the game, list rows centred, keyboard navigation, the text-height fixes, the status summary, map notes. `requires` the two above |
+| `KMRP-macOS.kpatch` | `kmrp`, `patches/kmrp.dylib`; name "KMRP for macOS" | KMRP's | every resolution's menu set and the artwork, from the art pack `patches/kmrp-assets.pack` beside the module (inside the module until 2026-11-03), the resolution chosen in the game, list rows centred, keyboard navigation, the text-height fixes, the status summary, map notes, room reverb and Headphones 3D (section 6a, since 2026-12-09). `requires` the two above |
 | `KOTOR 1 Native Controller Mod + Xbox HUD (macOS).kpatch` | `kmrp-controller`, `patches/kmrp-controller.dylib`; name "KOTOR 1 Native Controller Mod + Xbox HUD (macOS)" | KMRP's | controller support with its own files and SDL (sections 7 and 7a). Requires nothing: it also works without KMRP and without FTD's patches |
 
 The two files of KMRP's own carry these names since 2026-10-08 (the maintainer: "macos both
@@ -911,6 +912,31 @@ Font: the text switched both ways at once, Save lit only while the choice differ
 one. Two fonts alone in `override` (`dialogfont16x16`, `fnt_d16x16`) were fitted but not seen, as
 the game draws the size variants (`dialogfont16x16b`) at that height. Found by the way, as it was
 before: Right from Link Text Sizes goes to Original Font, not to the font chosen as on Windows.
+
+## 6a. Sound: room reverb and Headphones 3D (2026-12-09)
+
+Windows' EAX, KMRP Reverb and Headphones 3D (issue 117), made with Apple's own OpenAL, which the
+game already plays through: its room reverb (`ALC_EXT_ASA`) and its HRTF. The full account, with
+the measurements against Windows, is [`docs/macos-reverb.md`](../docs/macos-reverb.md).
+
+| | |
+| --- | --- |
+| Code | `kmrp-assets/reverb.cpp` (the reverb, F8), `kmrp-assets/sound_options.cpp` (the page), `macos/tools/kmrp-asa-reverb.h`, `kmrp-asa-reverb-table.h`, `kmrp-asa-targets.h` (Apple's reverb fitted to Windows' figures); Windows' own room code compiled in (`kmrp-roomreverb.c`, `K1ReverbRow.h`, `kmrp-doorway-blend.h`) |
+| Settings | Options, Sound, **Advanced Options** (the game's own `optsoundadv.gui`, which the Mac's Sound screen never opened): EAX On/Off; Environmental Reverb Standard/KMRP and Headphones 3D Off/Auto/On, shown while EAX is on. Defaults On, KMRP, Auto, as on Windows. `swkotor.ini`: the game's `EAX`, `[KMRP Sound]` `Reverb`, `Headphones3D`, `EaxDefault` |
+| F8 | KMRP and Standard swapped in the game, with a notice in the game's bark box |
+| Installer | nothing: no tile, no file (the maintainer's decision, 2026-12-08) |
+
+| VA | len | original | kind | handler | site and purpose | Windows |
+| --- | --- | --- | --- | --- | --- | --- |
+| `0x1000527a4` | 7 | `55 48 89 E5 41 56 53` (prologue) | detour | `KmrpSoundPlay` (rdi, esi) | `SampleOpenAL::Pause(bool)`, esi 0 plays: a 3D sample's send to the reverb and its HRTF quality | `K1Miles3D.cpp` |
+| `0x100269b7a` | 8 | `31 D2 48 89 DF 4C 89 F6` | detour | `KmrpRoomPosition` (r14) | `CClientExoAppInternal::UpdateRoom`, before `GetRoomIndex`: the position, for the doorway blend | `0x005EE860` |
+| `0x100269bc3` | 8 | `49 8B 3E F3 0F 10 43 38` (`mov rdi, [r14]; movss xmm0, [rbx+0x38]`) | consumed, exit `0x100269b6f` | `KmrpRoomAmbience` (rbx) | the same routine's tail call of `CExoSound::SetDesiredAmbientScale` (`0x100178ac0`): made by the handler, with KMRP Reverb's doorway blend | `0x005EE8D8` |
+
+Seen in the Steam game at 1512x982 on 2026-12-09: the page and every row, OK, Cancel and Default,
+F8 and its notice, Headphones 3D On (in the log), the reverb following the rooms (in the log);
+with a scripted pad, Left and Right stepping every row and X dropping the changes. In the App
+Store game: the page, a pad's Left on a row, the reverb starting (in the log). Not seen: Auto
+with headphones.
 
 ## 7. Controller
 

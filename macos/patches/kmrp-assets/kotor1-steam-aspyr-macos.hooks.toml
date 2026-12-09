@@ -257,3 +257,53 @@ type = "int"
 [[hooks.parameters]]
 source = "rdx"
 type = "int"
+
+# KMRP Reverb and Headphones 3D (reverb.cpp).
+#
+# SampleOpenAL::Pause(bool) at its entry (0x1000527a4): esi 0 plays the sample in rdi. A 3D
+# sample's AL source gets its send to Apple's room reverb before it starts. The stolen bytes are
+# the prologue, replayed after the handler.
+#   0x1000527a4  push rbp; mov rbp, rsp; push r14; push rbx
+[[hooks]]
+address = 0x1000527a4
+type = "detour"
+function = "KmrpSoundPlay"
+original_bytes = [0x55, 0x48, 0x89, 0xe5, 0x41, 0x56, 0x53]
+[[hooks.parameters]]
+source = "rdi"
+type = "pointer"
+[[hooks.parameters]]
+source = "rsi"
+type = "int"
+
+# CClientExoAppInternal::UpdateRoom (0x100269b34; Windows 0x005EE860), before its call to
+# CSWCArea::GetRoomIndex, which takes r14 (the position it was given) for the room's index:
+# the position, for the doorway blend at the ambience's call below. Nothing relative in them.
+#   0x100269b7a  xor edx, edx; mov rdi, rbx; mov rsi, r14
+#   0x100269b82  call 0x10020f18a
+[[hooks]]
+address = 0x100269b7a
+type = "detour"
+function = "KmrpRoomPosition"
+original_bytes = [0x31, 0xd2, 0x48, 0x89, 0xdf, 0x4c, 0x89, 0xf6]
+[[hooks.parameters]]
+source = "r14"
+type = "pointer"
+
+# The same routine's last call, CExoSound::SetDesiredAmbientScale with the room's own volume
+# (Windows 0x005EE8D8): the handler makes the call, with KMRP Reverb the blend at doorways, and
+# always consumes; the routine then leaves through its other epilogue, the same pops and ret.
+# rbx is the room record, r14 &g_pExoSound. Nothing relative in the stolen bytes.
+#   0x100269bc3  mov rdi, [r14]; movss xmm0, [rbx+0x38]
+#   0x100269bcb  add rsp, 8; pop rbx; pop r14; pop r15; pop rbp; jmp 0x100178ac0
+#   0x100269b6f  add rsp, 8; pop rbx; pop r14; pop r15; pop rbp; ret
+[[hooks]]
+address = 0x100269bc3
+type = "detour"
+function = "KmrpRoomAmbience"
+original_bytes = [0x49, 0x8b, 0x3e, 0xf3, 0x0f, 0x10, 0x43, 0x38]
+consumed_exit_address = 0x100269b6f
+exclude_from_restore = ["eax"]
+[[hooks.parameters]]
+source = "rbx"
+type = "pointer"

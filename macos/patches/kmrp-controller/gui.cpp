@@ -607,6 +607,21 @@ void StepCycleRow(void* panel, void* active, const CycleRow& row, int dx) {
     Handle(arrow, kEventA, 1);
 }
 
+// Is CONTROL a plain button with a handler of its own for EVENT (ButtonHandlesEventK1)? A control's
+// events are the array at +kCtlEvents, the first entry for an event with a handler being the one
+// CSWGuiControl::HandleInputEvent calls.
+bool ButtonHandlesEvent(void* control, int event) {
+    if (!LooksLikePointer(control) || Dispatcher(control) != kButtonHandle) return false;
+    char* entries = At<char*>(control, kCtlEvents);
+    const int count = At<int>(control, kCtlEventCount);
+    if (!LooksLikePointer(entries) || count <= 0 || count > 64) return false;
+    for (int i = 0; i < count; ++i) {
+        char* entry = entries + i * kEntryBytes;
+        if (At<int>(entry, kEntryEvent) == event && At<std::uintptr_t>(entry, kEntryHandler) != 0) return true;
+    }
+    return false;
+}
+
 // Attributes and Skills (NavigatePointsScreenK1): Up and Down go round the rows, Left and Right
 // change the row's value. The bottom row is never focused: its pad buttons press it wherever the
 // focus is, A falling through a row to OK (GuardChargen), Y and B by their badges. Focus left
@@ -795,6 +810,14 @@ bool NavigateFocus(int dx, int dy) {
             return true;
         }
         from = static_cast<char*>(panel) + row->value;
+    }
+    // Any other button with Left and Right of its own (Windows' path for its Display Mode row,
+    // issue 95): KMRP's Advanced Sound Options rows (kmrp-assets/sound_options.cpp) register
+    // 0x2F/0x30 on each value button, as Gameplay's Difficulty does. The press goes to the
+    // button, as a click goes to an arrow, and the focus stays.
+    if (dy == 0 && dx != 0 && ButtonHandlesEvent(active, DirectionEvent(dx, 0))) {
+        Handle(active, DirectionEvent(dx, 0), 1);
+        return true;
     }
     // The Portrait screen: Left and Right pick the portrait (its 0x35/0x36; no control there
     // answers them, so the focus stays put).

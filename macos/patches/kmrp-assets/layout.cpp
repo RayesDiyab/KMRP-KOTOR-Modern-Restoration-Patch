@@ -31,6 +31,8 @@
 #include "assets.h"
 #include "fonts.h"
 #include "panels.h"
+#include "reverb.h"
+#include "sound_options.h"
 #include "text_options.h"
 #include "widescreen.h"
 #include "../kmrp-layout/text_fit.h"
@@ -564,6 +566,8 @@ void Frame(void* manager) {
     kmrp::hud::Frame(manager);
     PlaceBars(manager);
     kmrp::textfit::Frame(manager);
+    kmrp::sound::PageFrame(manager);
+    kmrp::reverb::Frame(manager);
 }
 
 __attribute__((constructor)) void WatchFrames() { kmrp::g_frameHook = Frame; }
@@ -764,6 +768,7 @@ extern "C" __attribute__((visibility("default"))) void KmrpListRow(void* list, v
 extern "C" __attribute__((visibility("default"))) void KmrpPanelDestroyed(void* panel) {
     kmrp::hud::PanelDestroyed(panel);
     kmrp::text::PageDestroyed(panel);
+    kmrp::sound::PageDestroyed(panel);
     kmrp::textfit::ForgetPanel(panel);
     State& state = TheState();
     const auto found = state.panels.find(panel);

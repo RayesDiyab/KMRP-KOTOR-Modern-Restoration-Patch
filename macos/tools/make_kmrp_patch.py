@@ -91,7 +91,9 @@ CONTROLLER_FLAGS = ["-arch", "x86_64", "-std=c++17", "-O2", "-mmacosx-version-mi
 # The installer's helpers as the module compiles them in (their embedded entry points).
 HELPERS = [("kmrp-guiblend.c", "-DKMRP_GUI_EMBEDDED"), ("kmrp-abilityicons.c", "-DKMRP_EMBEDDED"),
            ("kmrp-gameart.c", "-DKMRP_EMBEDDED"), ("kmrp-guiadapt.c", "-DKMRP_EMBEDDED"),
-           ("kmrp-swoophud.c", "-DKMRP_EMBEDDED"), ("kmrp-merge.c", "-DKMRP_EMBEDDED")]
+           ("kmrp-swoophud.c", "-DKMRP_EMBEDDED"), ("kmrp-merge.c", "-DKMRP_EMBEDDED"),
+           # KMRP Reverb's rooms and placeables, Windows' own code (kmrp-assets/reverb.cpp).
+           ("kmrp-roomreverb.c", "-DKMRP_EMBEDDED")]
 HELPER_FLAGS = ["-arch", "x86_64", "-std=c11", "-O2", "-mmacosx-version-min=10.9", "-w"]
 # The art pack's decoder, Windows' own (src/controller-native/K1AssetPack.cpp, plain C++, and the
 # LZMA SDK's), compiled with the assets part.

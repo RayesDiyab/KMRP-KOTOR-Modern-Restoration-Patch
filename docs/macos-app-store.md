@@ -475,3 +475,18 @@ game with the repair; the two-finger swipe (not looked at; it may be the frame r
 whether V-Sync off, as the App Store's game is installed, needs anything from KMRP (the
 unmodified game ran at about 240 frames a second in play). For these tests V-Sync was
 switched on in the maintainer's copy of the game and left on.
+
+### 7.9 Room reverb and Headphones 3D (2026-12-09)
+
+KMRP's sound settings ([`macos-reverb.md`](macos-reverb.md)) installed from the package of
+2026-12-09 through `kmrp-mac.sh install --app-store`, run through `runpkg.sh` with a scripted pad
+at 3024x1964:
+
+| | |
+| --- | --- |
+| `reverb.log` (copied out by `relay.c`) | "OpenAL: ASA reverb found; EAX on, KMRP Reverb, Headphones 3D Auto", "Headphones 3D: off (Auto)", "reverb on", "Standard Reverb: row 0" |
+| Sound screen | the Advanced Options entry, its description |
+| Advanced Sound Options | the three rows and their descriptions; Left on the Reverb row stepped KMRP to Standard; X closed without keeping |
+
+The reverb writes its preset files to the sandboxed game's own `TMPDIR`, in the container.
+**Not seen in this game:** play in a room (no save), F8, any of it heard.

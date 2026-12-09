@@ -19,6 +19,7 @@ is [`PORT-1.6.md`](PORT-1.6.md). Rows below added for 1.6 say the same in short.
 
 **1.6.1 (2026-12-08):** the port of everything from 1.6.0 to 1.6.1 (items 145 to 202), each with
 what was seen in play, is [`docs/macos-handoff-1.6-to-1.6.1.md`](../docs/macos-handoff-1.6-to-1.6.1.md).
+The room reverb and Headphones 3D of 2026-12-09 are in *Sound* below.
 
 ## How the Mac build gets there
 
@@ -231,6 +232,20 @@ did nothing in play, and Aspyr lists controllers for KOTOR II on the Mac only.
 | `K1ButtonRemap.cpp` | the layout in the controller's settings file, `[Controller Remap]`; the translation in the world | `kmrp-controller/remap.cpp`: the file's read and write and the translator run in a harness (2026-11-03), then a remap **seen in play 2026-11-03**, RB given to Undo or flourish (`PORT-1.6.md`, items 60, 79, 80; "not yet run in the game" until then). The file is `KMRP/controller.ini` in the game's settings folder, as Windows' `KMRP\controller.ini` (item 77); the HUD's cues do not follow the remap yet |
 | `K1GuiModelPreload.h` (handoff 113) | the 3D previews rendered once, unseen, before their first visible draw | `kmrp-controller/preload.cpp`, **seen in play 2026-11-03** in the log, seven views primed; the models lit on the first frame (`PORT-1.6.md`, item 113; "compiles, not yet run" until then) |
 | `K1ControllerPreload.cpp` (handoff 112) | GUI files and pictures read on a thread during movies, then handed to the engine two a frame | `kmrp-controller/preload.cpp` with the shared readers linked in (make_kmrp_patch.py): the readers run against the Mac game's files in a harness (2026-11-03), then **seen in play 2026-11-03** in Steam's and the App Store's game: "33 files read during the movie, 27 textures referenced" (`PORT-1.6.md`, item 112; "compiles and links, not yet run in the game" until then). The worker only reads files; the textures are referenced two a GUI frame with a GL context. The Mac carries its pictures made, so nothing is drawn on the thread; only the pad's family is warmed |
+
+### Sound
+
+Windows puts OpenAL Soft with EAX under the game; the Mac's game already plays through Apple's
+OpenAL, so the Mac makes the same settings with Apple's room reverb (`ALC_EXT_ASA`) and HRTF
+([`docs/macos-reverb.md`](../docs/macos-reverb.md); *Corrected 2026-12-09:* until then the
+1.6.1 handoff listed these rows as Windows only).
+
+| Windows | What | Mac |
+| --- | --- | --- |
+| `K1SoundOptions.cpp` | Advanced Sound Options: EAX, Environmental Reverb, Headphones 3D | **done**: `kmrp-assets/sound_options.cpp`, the game's `optsoundadv.gui`; every row, OK, Cancel and Default seen in play 2026-12-09, and with a scripted pad (Left and Right step a row through the controller patch's `ButtonHandlesEvent`, Windows' `ButtonHandlesEventK1`), in the Steam and App Store games |
+| `K1RoomReverb.cpp`, `K1ReverbRow.h` | Standard Reverb and KMRP Reverb per room, the doorway blend, F8 | **done**, with Apple's reverb fitted to Windows' measured figures: decay within 4% of its targets in 46 recorded cases, mids and lows within 0.7 and 0.6 dB of Windows (90th percentile), broadband level 1.5 dB over at the median. Rooms followed in the log, F8 and its notice seen. A new preset cuts a ringing tail (Apple's), so a doorway blend moves only the level and EQ |
+| `K1HrtfPolicy.h`, `ALC_SOFT_HRTF` | Headphones 3D Off, Auto, On | **done** with Apple's HRTF: On seen in the log; Auto read "off" with speakers; Auto with headphones and how it sounds in the game not yet checked. On is always offered (Apple's works on any stereo output) |
+| the installer's OpenAL Soft and EAX tile | Windows' install of `soft_oal.dll` | **n/a**: nothing to install; no tile (the maintainer, 2026-12-08) |
 
 ### Windows only
 
