@@ -1,0 +1,1 @@
+Vanilla KOTOR draws its interface at a fixed pixel size, so on modern displays text is tiny and layouts break. KMRP fixes that in the engine at any resolution up to 8K, with text, HUD and icon sizes of your choice, the original Xbox controls, room reverb on any sound device and translated games supported. Windows, Linux and macOS.

@@ -54,6 +54,13 @@ def lockup_at(height):
     return Image.fromarray(px.astype(np.uint8), "RGBA")
 
 
+# The version and the three lines; tools/build_release_kit_161.py sets them for 1.6.1.
+VERSION = "1.6"
+LINES = ("ORIGINAL XBOX CONTROLS  \u00b7  PAZAAK  \u00b7  SWOOP RACING",
+         "TEXT, HUD AND ICON SIZE  \u00b7  LIVE ADAPTIVE LAYOUT",
+         "WINDOWS  \u00b7  LINUX  \u00b7  macOS")
+
+
 def build():
     canvas = sky()
     P, cover = kit.P, kit.cover
@@ -79,7 +86,7 @@ def build():
     centre = (right_l + right_r) / 2
     cap = 74
     word = kit.shiny_gold(cover.metal_text("KMRP", cap, kit.DEFAULT_FONT))
-    num = cover.metal_text("1.6", cap, kit.DEFAULT_FONT)
+    num = cover.metal_text(VERSION, cap, kit.DEFAULT_FONT)
     word, num = word.crop(word.getbbox()), num.crop(num.getbbox())
     gap = 30
     total = word.width + gap + num.width
@@ -97,9 +104,7 @@ def build():
     draw.line([(right_l + 20, sy + 20), (right_r - 20, sy + 20)], fill=P["Rule"] + (255,), width=2)
 
     face = kit.font(kit.BOLD, 16)
-    lines = (("ORIGINAL XBOX CONTROLS  \u00b7  PAZAAK  \u00b7  SWOOP RACING", face.size * 0.2),
-             ("TEXT, HUD AND ICON SIZE  \u00b7  LIVE ADAPTIVE LAYOUT", face.size * 0.2),
-             ("WINDOWS  \u00b7  LINUX  \u00b7  macOS", face.size * 0.3))
+    lines = tuple((line, face.size * (0.3 if i == len(LINES) - 1 else 0.2)) for i, line in enumerate(LINES))
     fy = sy + 56
     step = int(face.size * 1.7)
     shade = Image.new("RGBA", canvas.size, (0, 0, 0, 0))

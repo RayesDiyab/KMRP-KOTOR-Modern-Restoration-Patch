@@ -1,0 +1,133 @@
+[center]
+[size=6][b][color=#E8BE60]KMRP[/color] [color=#ECF3F8]-[/color] [color=#E8BE60]KOTOR MODERN RESTORATION PATCH[/color] [color=#40CEFF]1.6.1[/color][/b][/size]
+[size=4][color=#40C8EC]Any resolution, properly scaled UI, text and HUD sizes of your choice, controller support and engine fixes for KOTOR 1[/color][/size]
+[color=#E8BA80]Any resolution | 800x600 to 8K | 4:3 | 16:10 | 16:9 | 21:9 | 32:9 | Windows, macOS and Linux[/color]
+[color=#1E546C]━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━[/color]
+[size=5][b][color=#40C8EC]NEW IN 1.6.1[/color][/b][/size]
+Room sound, a window mode of your choice, and KMRP for translated games. Over any earlier KMRP, run the installer and press [b]Upgrade[/b]: it keeps your settings, and there is no need to restore first.
+
+[list]
+[*][b][color=#CD8C50]Room reverb on any sound device.[/color][/b] The game's EAX room sound works again, through OpenAL Soft, with no Creative sound card and no DSOAL. On by default.
+[*][b][color=#CD8C50]KMRP Reverb.[/color][/b] Each room gets a reverb worked out from its own shape, so a small hallway and a big hall no longer sound alike. F8 switches between it and the game's standard reverb.
+[*][b][color=#CD8C50]Headphones 3D[/color][/b] in Advanced Sound Options, for sound placed around you on headphones.
+[*][b][color=#CD8C50]Display Mode.[/color][/b] Fullscreen, Borderless Window or Windowed, in Advanced Graphics Options.
+[*][b][color=#CD8C50]Translated games.[/color][/b] The HD Font now has every letter of Polish, Czech, Hungarian, Russian, Ukrainian, Greek, Turkish and Baltic translations, and a translation's own fonts are no longer drawn over with garbage.
+[*][b][color=#CD8C50]Female lines in translations.[/color][/b] A translation's female talk table (dialogf.tlk) is read on the Steam, GOG and disc versions, with a new installer option, dialogF.tlk Support, on by default.
+[*][b][color=#CD8C50]The European executable.[/color][/b] The build 514081 swkotor.exe that the Polish translation, KGMP 1.1 and Allard's Russian translation 1.72 install is now supported.
+[*][b][color=#CD8C50]Arabic translation.[/color][/b] NovaQuest's Arabic translation, made for KMRP, with its own right-to-left font: [url=https://novaquest-i.online/]download it from NovaQuest's site[/url] ([url=https://www.reddit.com/r/Arabic_Games/comments/1yfv9v5/]release post[/url], [url=https://youtu.be/2GOYtdRJX0o]video[/url]).
+[*][b][color=#CD8C50]Controller fixes.[/color][/b] X confirms the party selection and assembles at the workbench, as on the Xbox; mines can be chosen in combat on the Xbox-style HUD; Pazaak's End Turn and Stand always answer; RB during a level-up no longer changes the character; a disabled button's picture is dimmed; every button picture is 80% of its button.
+[*][b][color=#CD8C50]Fewer crashes.[/color][/b] A crash with the Xbox-style HUD on a target's actions is fixed, along with eight more crash risks found by reading all of KMRP's code. If the game does crash, KMRP writes a crash record to send with a bug report.
+[*][b][color=#CD8C50]More fixes.[/color][/b] The credits at the game's own size, the map arrow and markers at the game's proportions, the equipment list no longer shrinking to "None", tooltips on the party portraits and HUD buttons, and Bastila's blade yellow in the party selection.
+[*][b][color=#CD8C50]Headless Mode.[/color][/b] The Windows installer also installs from the command line, for modpacks and scripts.
+[*][b][color=#CD8C50]Steam Deck.[/color][/b] The Linux installer now finds the Deck's resolutions.
+[*][b][color=#CD8C50]macOS 1.6.1.[/color][/b] Room reverb and Headphones 3D, translations' female lines and letters, and every controller picture drawn at the size it is shown.
+[/list]
+
+The full list is in the changelog on GitHub.
+[color=#1E546C]━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━[/color]
+[size=5][b][color=#40C8EC]WHAT IS KMRP?[/color][/b][/size]
+Vanilla KOTOR was built around fixed pixel sizes and interface layouts designed for resolutions such as 640x480.
+On modern displays this causes tiny text, overlapping list entries, undersized icons, broken map scaling and other interface problems.
+KMRP fixes these problems in the game engine itself.
+One installer, one click, and one click to undo everything. It changes how the game looks, fits, sounds and controls, and nothing about its story, quests or balance.
+[color=#1E546C]━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━[/color]
+[size=5][b][color=#40C8EC]WHAT KMRP DOES[/color][/b][/size]
+[list]
+[*][b][color=#CD8C50]No resolution to choose.[/color][/b] The game starts at your display's own resolution. Its Screen Resolution setting lists every size and refresh rate your display supports, and a change takes effect at once, with no restart and no patching again.
+[*][b][color=#CD8C50]Text Size and Font.[/color][/b] Four text sizes in Graphics Options, and HD Font, the game's own font redrawn sharp, as the default. Original Font, and Modded Font for fonts in your Override folder, are there too.
+[*][b][color=#CD8C50]HUD Size and Icon Size.[/color][/b] Every part of both HUDs, and feat, power and skill icons, larger or smaller.
+[*][b][color=#CD8C50]Live Adaptive Layout.[/color][/b] 73 of the game's 85 menu layouts are laid out as the game runs, a mod's included, so GUI mods are no longer forced to 640x480.
+[*][b][color=#CD8C50]Controller support, built in.[/color][/b] The original Xbox controls on every screen, with every button remappable, the right button pictures for your pad (Xbox, PlayStation, Switch or Steam Deck), rumble, and Pazaak, swoop racing and the gun turret as on the Xbox.
+[*][b][color=#CD8C50]Xbox-style HUD.[/color][/b] Modelled on the console version. On by default, can be switched off.
+[*][b][color=#CD8C50]Mods keep their changes.[/color][/b] A mod's copy of a file KMRP also changes keeps both, and the mod wins where they disagree.
+[*][b][color=#CD8C50]Above 60 frames per second.[/color][/b] An option installs D3M0's High FPS Fixes, switched on by itself above 60 Hz.
+[*][b][color=#CD8C50]No menu flashing on NVIDIA[/color][/b], and Windows Auto HDR and RTX HDR keep working.
+[*][b][color=#CD8C50]Movies and Alt-Tab.[/color][/b] 16:9 movies on ultrawide screens, no screen reset after a movie, and Alt-Tab in full screen comes back at once.
+[*][b][color=#CD8C50]swkotor.exe is not rewritten.[/color][/b] On Windows the changes are applied in memory each time the game starts, through KOTOR Patch Manager's runtime.
+[/list]
+[color=#1E546C]━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━[/color]
+[size=5][b][color=#40C8EC]WHAT IT FIXES[/color][/b][/size]
+[list]
+[*]Readable text with properly scaled list rows
+[*]Inventory, Abilities and Store icons and rows scale correctly
+[*]Item stack counts remain visible with larger fonts, in the inventory and in shops
+[*]Popups and check boxes grow with the screen
+[*]Long item description crash fixed, along with several rare crashes
+[*]Area map fills its frame, fog of war covers the complete map, markers scale and are clicked where you see them
+[*]HUD minimap follows your character
+[*]Movies play at the game's resolution, with no switch to 640x480, and are not cropped on wide screens
+[*]HD art: higher-quality portraits, item icons and menu art
+[/list]
+
+Every shape from 4:3 to 32:9 is covered, from 800x600 up to 8K: 66 common resolutions have menus built for them, and any other size gets menus fitted to it.
+[color=#1E546C]━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━[/color]
+[size=5][b][color=#40C8EC]PLATFORMS[/color][/b][/size]
+[list]
+[*][b][color=#CD8C50]Windows:[/color][/b] the Steam, GOG and disc 1.03 versions, and since 1.6.1 the European build 514081 (the Polish translation, KGMP 1.1) and Allard's Russian 1.72. The installer checks the game's file before doing anything and refuses any other build.
+[*][b][color=#CD8C50]Linux:[/color][/b] a native installer (AppImage) for the game under Proton, or the Windows installer through Protontricks. SteamOS is tested and working.
+[*][b][color=#CD8C50]macOS:[/color][/b] the Steam game and the Mac App Store game, on Intel and Apple Silicon Macs, with its own installer.
+[*][b][color=#CD8C50]Not the Microsoft Store edition:[/color][/b] it is the original Xbox game in Microsoft's emulator, which KMRP cannot patch. The installer recognises it and says so.
+[/list]
+
+The Linux and macOS installers are on the [url=https://github.com/RayesDiyab/KMRP-KOTOR-Modern-Restoration-Patch/releases/tag/v1.6.1]GitHub release page[/url].
+[color=#1E546C]━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━[/color]
+[size=5][b][color=#40C8EC]INSTALLATION[/color][/b][/size]
+[list=1]
+[*]Install other content mods (K1CP, K1R, a translation and so on) first.
+[*]Start the game once so its settings file exists.
+[*]Run the KMRP installer and press [b]Start Patching[/b] ([b]Upgrade[/b] over an older KMRP). There is no resolution to pick.
+[*]To change an option later, change it in Advanced Settings and press [b]Apply New Settings[/b].
+[*]To undo everything, run it again and press [b]Restore Original[/b].
+[/list]
+
+[b][color=#CD8C50]Linux and SteamOS:[/color][/b] run the AppImage, or the Windows installer with protontricks-launch --appid 32370, then set KOTOR's controller layout in Steam to Gamepad. Otherwise the game gets no controller.
+[b][color=#CD8C50]Modpacks and scripts:[/color][/b] the Windows installer runs without its window too, for example KMRP-Windows-1.6.1.exe install --game-dir "C:\Games\KOTOR". The [url=https://github.com/RayesDiyab/KMRP-KOTOR-Modern-Restoration-Patch/blob/master/docs/headless-install-guide.md]Headless Mode guide[/url] has the options and exit codes.
+[color=#1E546C]━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━[/color]
+[size=5][b][color=#40C8EC]INSTALLER OPTIONS[/color][/b][/size]
+[list]
+[*]Controller support, and with it the Xbox-style HUD
+[*]High FPS Fix (D3M0's High FPS Fixes)
+[*]HD item icons
+[*]Map-note corrections (Derslok)
+[*]Marked Empty Containers (ShaeMyName)
+[*]Driver compatibility for lighting, fog and shadows on modern graphics cards (Synchro's K1 Modern Driver Compatibility 2.0.1)
+[*]dialogF.tlk Support, a translation's female lines (new in 1.6.1)
+[/list]
+
+In the game: Display Mode in Advanced Graphics Options, and EAX, KMRP Reverb and Headphones 3D in Advanced Sound Options.
+[color=#1E546C]━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━[/color]
+[size=5][b][color=#40C8EC]KOTOR PATCH MANAGER[/color][/b][/size]
+KMRP's two patches are listed in KOTOR Patch Manager, and most other patches can be added beside them.
+[b][color=#CD8C50]Leave off, already in KMRP:[/color][/b] 4GB Memory Patch, Grass Buffer Double Free, Save Game Memory Leak Fix, Texture Bucket Memory Safety, Movie Patch, Alt Tab Patch.
+[b][color=#CD8C50]Leave off, they conflict:[/color][/b] Map Texture Patch, Expanded Keyboard Control.
+[b][color=#CD8C50]Leave off with an option on:[/color][/b] Post-Combat Movement Fix with High FPS Fix; Cube Map Fix and Soft Shadows Fix with Driver Compatibility.
+Every patch, for Windows, Linux and macOS, is in the [url=https://github.com/RayesDiyab/KMRP-KOTOR-Modern-Restoration-Patch#kpm-integration]KPM Integration tables[/url].
+[color=#1E546C]━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━[/color]
+[size=5][b][color=#40C8EC]COMPATIBILITY[/color][/b][/size]
+KMRP 1.0 was tested with KOTOR 1 Community Patch 1.10.0 and KOTOR 1 Restoration 1.2. KMRP 1.5.1 was tested with KOTOR 1 Community Patch 1.10.0 and with the Polish translation. KMRP 1.6.1 was played with KGMP, the Polish translation, Allard's Russian translation 1.72 and NovaQuest's Arabic translation.
+Files that other mods put in the Override folder always win over KMRP's. A mod's menus are laid out for your screen like the game's, and a mod's copy of a file KMRP also changes keeps both sets of changes.
+[color=#1E546C]━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━[/color]
+[size=5][b][color=#40C8EC]CREDITS[/color][/b][/size]
+[list]
+[*][b][color=#CD8C50]ndix UR:[/color][/b] KOTOR High Resolution Menus 1.5
+[*][b][color=#CD8C50]Synchro:[/color][/b] K1 Modern Driver Compatibility 2.0.1, and published area-map research
+[*][b][color=#CD8C50]FTD and RaymanGT:[/color][/b] Widescreen Patch and Stray Bug Fixes, which the Mac version is built on
+[*][b][color=#CD8C50]FTD, J, Synchro, Vriff and Lane:[/color][/b] K1 Shader Fixes and the MP3 Playback Fix, on the Mac
+[*][b][color=#CD8C50]Derslok:[/color][/b] K1 Area Map Fixes
+[*][b][color=#CD8C50]D3M0:[/color][/b] High FPS Fixes
+[*][b][color=#CD8C50]ShaeMyName:[/color][/b] K1 Marked Empty Containers
+[*][b][color=#CD8C50]J:[/color][/b] the Alt Tab Patch, which inspired KMRP's Alt-Tab return
+[*][b][color=#CD8C50]Lane Dibello and the KOTOR Patch Manager project:[/color][/b] the runtime KMRP's patches run on
+[*][b][color=#CD8C50]kcat and the OpenAL Soft contributors:[/color][/b] OpenAL Soft, which brings back the room sound
+[*][b][color=#CD8C50]MadDerp:[/color][/b] Party Portraits
+[*][b][color=#CD8C50]JackInTheBox:[/color][/b] KOTOR 1 HD Icon Pack 1.0
+[*][b][color=#CD8C50]RaymanGT:[/color][/b] HD menu and UI asset set
+[*][b][color=#CD8C50]Xelu:[/color][/b] Free Controller & Key Prompts
+[/list]
+
+Bundled work is included with its authors' permission or under its licence. Full notices are in the repository.
+[color=#1E546C]━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━[/color]
+[size=5][b][color=#40C8EC]SOURCE AND CHANGELOG[/color][/b][/size]
+[url=https://github.com/RayesDiyab/KMRP-KOTOR-Modern-Restoration-Patch]github.com/RayesDiyab/KMRP-KOTOR-Modern-Restoration-Patch[/url]
+Licence: GPL-3.0. Unofficial; you must own the game.
+[/center]

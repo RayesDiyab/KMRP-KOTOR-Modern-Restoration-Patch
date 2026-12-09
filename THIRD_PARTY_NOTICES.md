@@ -653,3 +653,12 @@ The LZMA SDK is in the public domain. From its `DOC/lzma-sdk.txt`: "LZMA SDK is
 written and placed in the public domain by Igor Pavlov." Anyone may copy, change,
 publish, use, compile, sell or distribute it, in source or compiled form, for any
 purpose; no licence text needs to travel with it.
+
+## Flag of Saudi Arabia (press kit)
+
+The 1.6.1 press kit's languages page shows Arabic with the flag of Saudi Arabia, rendered
+from `assets/branding/flags/saudi-arabia.svg`: Wikimedia Commons'
+[File:Flag_of_Saudi_Arabia.svg](https://commons.wikimedia.org/wiki/File:Flag_of_Saudi_Arabia.svg),
+900 x 600, 28,593 bytes, SHA-1 `6dd7dc77fe79e821a28d8322afce4c1b68f2e6bb` as Commons lists
+it, downloaded unchanged on 2026-12-09. The design is the Shura Council's; Commons marks the
+file public domain. It is used only for the press kit, not shipped in any installer.

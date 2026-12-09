@@ -1,0 +1,70 @@
+[b]KMRP 1.6.1[/b]
+
+Room sound on any sound device, with a reverb made for each room and Headphones 3D; Fullscreen, Borderless Window or Windowed; KMRP for translated games, their letters, their female lines and the European executable; controller and crash fixes; and installs from the command line for modpacks.
+
+Upgrading from 1.6 or older: run the new installer and press Upgrade. It keeps your settings; there is no need to restore first.
+
+Linux (AppImage) and macOS (disk image) installers, and the full changelog: [url=https://github.com/RayesDiyab/KMRP-KOTOR-Modern-Restoration-Patch/releases/tag/v1.6.1]GitHub release 1.6.1[/url]
+
+[b]Sound[/b]
+[list]
+[*]The game's EAX room sound on any sound device, through OpenAL Soft, with no Creative sound card and no DSOAL. On by default.
+[*]KMRP Reverb: each room's reverb worked out from its own shape, so a small hallway and a big hall no longer sound alike. F8 switches between it and the game's standard reverb, with a notice saying which is on.
+[*]Headphones 3D, and EAX as one On/Off switch, in Advanced Sound Options.
+[/list]
+
+[b]Display[/b]
+[list]
+[*]Display Mode in Advanced Graphics Options: Fullscreen, Borderless Window or Windowed, applied when you press OK.
+[/list]
+
+[b]Translations[/b]
+[list]
+[*]The HD Font has every letter of Polish, Czech, Hungarian, Russian, Ukrainian, Greek, Turkish and Baltic translations.
+[*]A translation's own fonts are no longer drawn over with garbage (the Czech translation).
+[*]dialogF.tlk Support: a translation's female lines on the Steam, GOG and disc versions, a new installer option, on by default.
+[*]The European executable, build 514081, that the Polish translation, KGMP 1.1 and Allard's Russian translation 1.72 install, is supported. KMRP and the controller patch install on it; High FPS Fix, Marked Empty Containers and Driver Compatibility are left out there.
+[*]Arabic: NovaQuest's Arabic translation, made for KMRP, with its own right-to-left font: [url=https://novaquest-i.online/]download it from NovaQuest's site[/url] ([url=https://www.reddit.com/r/Arabic_Games/comments/1yfv9v5/]release post[/url], [url=https://youtu.be/2GOYtdRJX0o]video[/url]).
+[/list]
+
+[b]Controller[/b]
+[list]
+[*]X confirms the party selection, as on the Xbox.
+[*]X is Assemble on the workbench, so upgrades can be applied with the pad.
+[*]Mines can be chosen in combat on the Xbox-style HUD.
+[*]A on Pazaak's End Turn and Stand always answers.
+[*]RB during a level-up no longer changes the character.
+[*]A button's picture is dimmed while the game has the button disabled.
+[*]Every button picture is 80% of its button, on every screen.
+[/list]
+
+[b]Fixes[/b]
+[list]
+[*]A crash with the Xbox-style HUD while the pad is on a target's actions, and eight more crash risks found by reading all of KMRP's code.
+[*]A crash record in KMRP\logs when the game crashes, to send with a bug report.
+[*]The credits at the game's own size and place.
+[*]The map arrow and markers at the game's proportions.
+[*]The equipment list no longer shrinks to "None" after changing slots.
+[*]Tooltips on the party portraits, the HUD's menu buttons and the rest.
+[*]Bastila's blade is yellow in her party selection picture.
+[*]Restore Original removes Driver Compatibility's own settings file and log.
+[/list]
+
+[b]Installing[/b]
+[list]
+[*]Headless Mode: the Windows installer installs, checks and removes KMRP from the command line, for modpacks and scripts. [url=https://github.com/RayesDiyab/KMRP-KOTOR-Modern-Restoration-Patch/blob/master/docs/headless-install-guide.md]Headless Mode guide[/url].
+[*]The Microsoft Store edition is recognised: the installer says it is the Xbox game in an emulator, which KMRP cannot patch.
+[*]KOTOR Patch Manager shows which patches cannot go with KMRP's, and the [url=https://github.com/RayesDiyab/KMRP-KOTOR-Modern-Restoration-Patch#kpm-integration]KPM Integration tables[/url] list every patch.
+[/list]
+
+[b]Linux and macOS[/b]
+[list]
+[*]The Linux installer finds a Steam Deck's resolutions.
+[*]KMRP 1.6.1 for the Mac: room reverb and Headphones 3D through Apple's own sound, translations' female lines and letters, and every controller picture drawn at the size it is shown.
+[/list]
+
+[b]Not seen in play yet[/b]
+A translation's female lines on Steam's executable. Reports are welcome.
+
+[b]Thanks[/b]
+kcat and the OpenAL Soft contributors for OpenAL Soft, the players who reported issues on Deadly Stream, Nexus Mods and GitHub, and everyone who tested.

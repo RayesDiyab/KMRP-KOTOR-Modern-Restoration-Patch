@@ -332,6 +332,13 @@ def tracked(draw, y, text, face, fill, tracking, centre=None, x=None, right=None
     return total
 
 
+# The cover's version and its two feature lines. tools/build_release_kit_161.py sets these
+# for the 1.6.1 kit and draws its cover with build_cover.
+COVER_VERSION = "1.6"
+COVER_LINES = ("ORIGINAL XBOX CONTROLS  \u00b7  REMAPPING  \u00b7  PAZAAK  \u00b7  SWOOP RACING",
+               "TEXT SIZE  \u00b7  HUD SIZE  \u00b7  ICON SIZE  \u00b7  LIVE ADAPTIVE LAYOUT")
+
+
 def build_cover():
     canvas = dusk(grid=False)
     lockup = Image.open(ROOT / cover.LOCKUP).convert("RGBA")
@@ -355,7 +362,7 @@ def build_cover():
     cursor = y + lockup.height
     cap = int(H * 0.088)
     word = shiny_gold(cover.metal_text("KMRP", cap, DEFAULT_FONT))   # the same bevel, in gold
-    num = cover.metal_text("1.6", cap, DEFAULT_FONT)
+    num = cover.metal_text(COVER_VERSION, cap, DEFAULT_FONT)
     word, num = word.crop(word.getbbox()), num.crop(num.getbbox())
     gap = int(H * 0.05)
     both = Image.new("RGBA", (word.width + gap + num.width, max(word.height, num.height)), (0, 0, 0, 0))
@@ -370,8 +377,7 @@ def build_cover():
     sy = ky + both.height + int(H * 0.05)
     tracked(draw, sy, "MODERN RESTORATION PATCH", sub, P["Holo"] + (255,), sub.size * 0.42, centre=W / 2)
     face = font(BOLD, int(H * 0.029))
-    lines = ("ORIGINAL XBOX CONTROLS  \u00b7  REMAPPING  \u00b7  PAZAAK  \u00b7  SWOOP RACING",
-             "TEXT SIZE  \u00b7  HUD SIZE  \u00b7  ICON SIZE  \u00b7  LIVE ADAPTIVE LAYOUT")
+    lines = COVER_LINES
     fy = sy + int(H * 0.066)
     rows = [(fy + r * int(face.size * 1.75), line, face.size * 0.2) for r, line in enumerate(lines)]
     rows.append((fy + 2 * int(face.size * 1.75), "WINDOWS  \u00b7  LINUX  \u00b7  macOS", face.size * 0.3))
