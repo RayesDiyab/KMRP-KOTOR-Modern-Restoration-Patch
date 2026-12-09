@@ -7327,9 +7327,18 @@ void UpdateDescriptionScrollK1()
         g_stick.descDeadline = now + K1_NAV_REPEAT_MS;
     }
 
-    // The description belongs to the screen, not to the strip in front of it.
+    // The description belongs to the screen, not to the strip in front of it. The content
+    // panel is found as NavigateK1 finds it, with self-navigating lists counted: on
+    // Inventory and the Journal the list box is the only navigable control (the rest are
+    // pad-hint buttons), and without the scope no content panel was found, so the stick
+    // scrolled nothing there on Windows (issue 136). The Mac's TabContentPanel always
+    // counts them.
     void* const tabBar = TabBarPanelK1();
-    void* const target = tabBar ? TabContentPanelK1(tabBar) : TopPanelK1();
+    void* target = nullptr;
+    {
+        const NavContentScopeK1 scope(tabBar != nullptr);
+        target = tabBar ? TabContentPanelK1(tabBar) : TopPanelK1();
+    }
     if (!LooksLikePointerK1(target)) {
         return;
     }

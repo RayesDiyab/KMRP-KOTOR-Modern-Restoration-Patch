@@ -122,6 +122,19 @@ proxy, and it applies the executable changes above as well.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The right stick scrolls descriptions on Inventory and the Journal again (Windows and
+  Linux, issue 136).** It found the screen's panel by looking for one with a control the pad
+  can focus, and on those two screens the only such control is the list, which counts only
+  while the D-pad's own navigation looks for it. So no panel was found and nothing was sent:
+  `dsc=` in the joystick log stayed 0, while Equipment, whose slots are buttons, scrolled. The
+  stick now looks the panel up the way the D-pad does, with lists counted, as the Mac port
+  always has. Checked in the test game: Inventory's description scrolled to its last line
+  (17 scrolls in two seconds, 0 before); the Journal now receives the scroll too, but no quest
+  in the test save was long enough to see it move. Played in the maintainer's Steam game. The
+  description still moves one line at a time, as it did in 1.5.1.
+
 ## [1.6.1] -- 2026-12-09
 
 **The released files.** Two installers, for the `v1.6.1` release, Windows and Linux;
