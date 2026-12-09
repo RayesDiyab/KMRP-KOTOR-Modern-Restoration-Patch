@@ -83,7 +83,7 @@ XBOX_HUD_HOOK = {
 LICENSES = {
     'licenses/LICENSE.txt': ROOT / 'LICENSE',
     'licenses/THIRD_PARTY_NOTICES.md': ROOT / 'THIRD_PARTY_NOTICES.md',
-    'licenses/SDL3-LICENSE.txt': ROOT / 'build/deps/SDL3-3.4.16/LICENSE.txt',
+    'licenses/SDL3-LICENSE.txt': ROOT / 'build/deps/SDL3-3.4.22/LICENSE.txt',
 }
 # KMRP's patches, every one of which either is or contains controller support.
 KMRP_PATCHES = ['kmrp-movies', 'kmrp-map-notes', 'kmrp-native', 'kmrp-native-options',

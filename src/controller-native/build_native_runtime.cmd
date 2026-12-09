@@ -115,7 +115,7 @@ if exist %~2\kmrp-native.pdb del %~2\kmrp-native.pdb
 set FILES=
 for %%f in (%SOURCES%) do call set "FILES=%%FILES%% %~1\%%f"
 cl /nologo /Z7 /MP /Brepro /std:c++17 /O2 /fp:strict /EHsc /MT /LD /DKMRP_NATIVE_RUNTIME %~3 ^
-  /Ibuild\native-runtime /I%~1 /Ithird_party\lzma-sdk /Ibuild\deps\SDL3-3.4.16\include ^
+  /Ibuild\native-runtime /I%~1 /Ithird_party\lzma-sdk /Ibuild\deps\SDL3-3.4.22\include ^
   %FILES% ^
   build\native-runtime\kmrp-guiblend.obj ^
   build\native-runtime\kmrp-abilityicons.obj build\native-runtime\kmrp-gameart.obj ^

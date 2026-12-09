@@ -76,7 +76,7 @@ if exist %~2\kmrp-controller.pdb del %~2\kmrp-controller.pdb
 set FILES=
 for %%f in (%SOURCES%) do call set "FILES=%%FILES%% %~1\%%f"
 cl /nologo /Z7 /MP /Brepro /std:c++17 /O2 /fp:strict /EHsc /MT /LD /DKMRP_CONTROLLER_STANDALONE %3 ^
-  /Ibuild\controller-standalone /I%~1 /Ibuild\deps\SDL3-3.4.16\include ^
+  /Ibuild\controller-standalone /I%~1 /Ibuild\deps\SDL3-3.4.22\include ^
   %FILES% ^
   macos\tools\kmrp-glyphs.c ^
   build\controller-standalone\kmrp-preload-gui.obj build\controller-standalone\kmrp-preload-texture.obj ^

@@ -195,6 +195,7 @@ Mac's own code needs the change.
 | 201 | Text draw: one lookup, one hash; resrefs compared in place | optimization list, checked 2026-12-08 | **Done on the Mac 2026-12-08**: one lookup, the hash passed, resrefs compared in place |
 | 202 | Status summary twice; MSAA resolves the whole frame | optimization list, checked 2026-12-08 | Nothing |
 | 203 | The `.kpatch` description names the KPM patches it cannot go with; README KPM tables | uncommitted on 2026-12-09 | **To do**: check the README's Mac table, give `KMRP-macOS.kpatch`'s description the list |
+| 204 | SDL 3.4.22 for the controller (3.4.16 before); `macos/build.sh` pinned on Windows | uncommitted on 2026-12-09 | **To do**: build on the Mac, check the image's hash and the log's version, play a pad |
 
 ## Starting on the Mac
 
@@ -1514,6 +1515,44 @@ marked "Not checked". Then give `KMRP-macOS.kpatch`'s description in
 Patch, Stray Bug Fixes (already in KMRP); with Marked Empty Containers on, K1 Marked Empty
 Containers; with High FPS Fix on, Post-Combat Movement Fix", with the first two already in
 its `conflicts`. Not done on Windows: the Mac's build makes that file.
+
+## 204. SDL 3.4.22 for the controller (Windows 2026-12-09)
+
+**What Windows did.** `tools/prepare_sdl3.ps1` pins SDL 3.4.22, the newest stable release on
+2026-12-09, up from 3.4.16: `SDL3-devel-3.4.22-VC.zip`, SHA-256
+`8E2ABF2C6A0D91593B1CC9AF6DA5368F916DA7FC8DEFAE1BB1921247BA30954B`, which is the digest
+GitHub publishes for the asset and the hash of the file downloaded. The controller module was
+built with it and embeds `kmrp-sdl3.dll`, 2,373,632 bytes, SHA-256 `2AEE8BC9…6EF8` (3.4.16:
+2,358,784 bytes). The same commit changes the Mac's side, written on Windows and **not built**:
+
+| File | Change |
+| --- | --- |
+| `macos/build.sh` | `SDL3-3.4.22.dmg` from `release-3.4.22`, `SDL_SHA=9f5e89a9280b25ed82fc74f647d56fc75e5aac10da3e79851db43c9725365231`, folder `build/deps/SDL3-3.4.22-macos` |
+| `testing/regression/Test-GuiAudit.py` | `--sdl` names `build/deps/SDL3-3.4.22-macos` |
+| `macos/patches/kmrp-controller/backend_sdl.cpp`, `pad.mm` | comments only |
+| `macos/README.md`, `macos/WINDOWS-PARITY.md` | the release and the image's hash |
+
+The `.dmg` hash is GitHub's published digest; the image was not downloaded on Windows.
+
+**What changed upstream that touches the pad** (the release notes of 3.4.18, 3.4.20 and
+3.4.22, and the diff of `SDL_gamepad.h`, `SDL_hints.h` and `SDL_joystick.h` from
+`release-3.4.16` to `release-3.4.22`):
+
+| Change | Release | For the Mac |
+| --- | --- | --- |
+| `SDL_GAMEPAD_TYPE_STEAM` for Steam Controllers, added after `SDL_GAMEPAD_TYPE_GAMECUBE`, before `_COUNT` | 3.4.18 | No value moves. `SdlPadFamily` (`backend_sdl.cpp`) tests vendor `0x28de` before the type, so a Steam Controller keeps family 3; the new type is never reached there |
+| The Steam Controller no longer shows up twice on macOS 27 | 3.4.18 | The Mac's own fix: check a Steam Controller on macOS 27 is one pad in `controller.log` |
+| Switch controllers' stick and IMU calibration fall back to defaults; Joy-Con charging grips no longer seen as Switch 2 Joy-Cons | 3.4.20, 3.4.22 | Family 2 pads; nothing to change |
+| HIDAPI reads and rumble writes no longer share a per-device lock; the new Steam Controller's rumble on SDL's rumble thread | 3.4.20, 3.4.22 | Rumble path; nothing to change |
+| No hint KMRP sets renamed or changed (only `SDL_HINT_PS2_GS_COLOR_DEPTH` added); no function KMRP loads removed | | Nothing to change |
+
+**How to check on the Mac:** `macos/build.sh` downloads the image and accepts its hash
+(a mismatch stops the build: "SDL3 image hash mismatch"); with Debug Logs on, `controller.log`
+says `SDL3 3.4.22 loaded from ...`; a pad works, with its prompts (PlayStation, Nintendo,
+Steam). **Not checked on Windows either:** a real non-Xbox pad in game. The Windows virtual-pad
+test `testing/controller/Test-SdlBackend.cmd` no longer links (the backend calls
+`ControllerLogK1`, which it does not define), and with that stubbed it stops at its family
+check on 3.4.16 and 3.4.22 alike, so it says nothing about the update.
 
 ## Windows-only changes from 1.6.0 to 1.6.1 (nothing for the Mac)
 

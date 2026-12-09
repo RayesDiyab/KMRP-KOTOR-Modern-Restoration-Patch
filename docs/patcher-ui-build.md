@@ -61,7 +61,7 @@ are retained locally in ignored `build/windows-installer-resource-audit.json`.
 | --- | ---: | --- |
 | `Kmrp.engine.source` | 1 | 48,012-byte source-built engine template; no gold delta or clean-image fragments |
 | `Kmrp.resolutions`, `Kmrp.override.layouts`, `Kmrp.override.common`, `Kmrp.bundled`, `Kmrp.guiblend` | 5 | 66-resolution catalog, verified layout pool, common artwork, bundled-file list, custom-size blend table |
-| `Kmrp.controller.module`, `.sdl`, `.sdllicense` | 3 | Native KMRP module, SDL 3.4.16 and its licence |
+| `Kmrp.controller.module`, `.sdl`, `.sdllicense` | 3 | Native KMRP module, SDL 3.4.22 and its licence |
 | `Kmrp.engine.runtime`, `.proxy`, `.license` | 3 | KPM DLL, Bink proxy and KPM licence |
 | `Kmrp.engine.config.kmrp`, `.kmrp-controller`, `.kmrp-movies`, `.kmrp-map-notes` | 4 | Four config sections generated from the patch hook table |
 | `Kmrp.kpatch.kmrp`, `.kmrp-controller`, `.kmrp-movies`, `.kmrp-map-notes`, `Kmrp.kpatch.readme` | 5 | Four KPM packages and their instructions |

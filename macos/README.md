@@ -122,7 +122,7 @@ same resource build's.
 | … menus and artwork | every resolution's set and the artwork in the art pack `patches/kmrp-assets.pack` beside the module since 2026-11-03 (until then a bank inside the module, section `__KMRP,__assets`); the resolution chosen in the game; list rows centred ("The menus inside the module" and the two sections after it) | `patches/kmrp-assets/`, `tools/make_kmrp_assets.py` |
 | … layout | keyboard navigation, the text-height fixes, the status summary and KMRP's work in the GUI frame. Its resolution-dependent sites (section 4) are written by the Widescreen Patch's `.gui` mode since 2026-10-04, not by this part | `patches/kmrp-layout/` |
 | … map notes | Derslok's 250 map-note corrections (the patch's `map-notes` option) | `patches/kmrp-map-notes/` |
-| The controller patch | KMRP's Windows controller module, ported (section 7), reading the pad through SDL 3.4.16, with the Xbox-style HUD | `patches/kmrp-controller/`, `tools/make_controller_assets.py`; SDL's official macOS release, inside the module |
+| The controller patch | KMRP's Windows controller module, ported (section 7), reading the pad through SDL 3.4.22, with the Xbox-style HUD | `patches/kmrp-controller/`, `tools/make_controller_assets.py`; SDL's official macOS release, inside the module |
 | Menus and fonts | every resolution's set from KMRP's resource build, pooled; any other size blended by the module the first time the game starts at it | `tools/prepare_universal_resources.py`, `pack_resolution_layouts.py`, `build_gui_blend_table.py`, all unchanged from Windows |
 | Artwork | `override-common.zip`, less what the Mac does not use | the same resource build |
 | Feat, power and skill icons | enlarged from the game's texture pack by the module | `tools/kmrp-abilityicons.c`, a port of `AbilityIconGenerator.cs`, compiled into the module |
@@ -328,7 +328,7 @@ controller became a patch of its own.
 | `MacOS/KotorPatcher.dylib` | added | KPM's runtime |
 | `MacOS/patches/k1-stray-bug-fixes-patch.dylib`, `k1widescreenpatch.dylib`, `kmrp.dylib` | added | each patch's module, taken out of its `.kpatch` (`binaries/macos_x86_64.dylib`) under the name KPM gives it, the patch's id. `kmrp.dylib` held the menu set for every resolution and the artwork until 2026-11-03; they are in the art pack (next row) since. KMRP's two modules are signed ad hoc by the build and verified here |
 | `MacOS/patches/kmrp-assets.pack` | added (since 2026-11-03), in an install for KPM too | KMRP's art pack: the artwork, the bundled third-party art, every resolution's menu set, the blend table and the fonts' sources, in Windows' pack format (`tools/kmrp_pack.py`), written by `tools/make_kmrp_assets.py` at build time and read by `patches/kmrp-assets/assets.cpp`, which refuses a pack of another build. Beside the module however the module got there, since KPM's Apply replaces modules and leaves the rest of the folder. 64.6 MB in the package of 2026-11-03 (`PORT-1.6.md`, items 72 and 73). Uninstall keeps it while KMRP's module remains (one KotOR Patch Manager installed) and removes it when nothing of KMRP's does |
-| `MacOS/patches/kmrp-controller.dylib` | added unless `--no-controller` | the controller patch's module, with its own files and SDL 3.4.16 inside (section 7a) |
+| `MacOS/patches/kmrp-controller.dylib` | added unless `--no-controller` | the controller patch's module, with its own files and SDL 3.4.22 inside (section 7a) |
 | `MacOS/patch_config.toml` | added | KPM's hook list, written at build time by KPM's own KPatchCore: the seven patches' 191 hooks (Stray Bug Fixes 25, Widescreen 45, Shader Fixes 28, MP3 Playback Fix 2, Anti-Crash Prophylactics 12, KMRP 47, the controller 32), or with `--no-controller` 159 (`engine/patch_config.controller-off.toml`); counted in the package built on 2026-12-09. With *High FPS Fix* on, the list with that patch's 26 hooks after them: `engine/patch_config.high-fps.toml` (217) or `engine/patch_config.controller-off.high-fps.toml` (185). (The package of 2026-10-08 had four patches and 111 hooks, 85 without the controller, 137 and 111 with High FPS Fix.) |
 | `MacOS/configs/kmrp.ini` | section `[Patch Options]` written | `map-notes`, `hd-icons` (since 2026-10-08: off, the module leaves the bundled HD icon pack out of the artwork it gives the game, `LinkArtwork`), `marked-empty` (since 2026-11-03: K1 Marked Empty Containers, `--no-marked-empty` turns it off; handoff item 75), `female-talk-table` (since 1.6.1: the talk table's gender kept at the player's, for a translation's `dialogf.tlk`; `--no-female-talk-table` turns it off; handoff items 181 and 184) and `debug-logs` as `1` or `0`, where a KotOR Patch Manager with patch options records them (LaneDibello/Kotor-Patch-Manager#310) and `kmrp.dylib` reads them. Anything else in the file is kept; uninstall takes the section out, and deletes the file and the folder when nothing else is left. Not written by an install for KPM, where the options are KPM's to choose |
 | `MacOS/configs/kmrp-controller.ini` | section `[Patch Options]` written, unless `--no-controller` | `debug-logs` only: the patch's other option, `xbox-hud`, is left to `Style` under `[Hud]` in the player's settings file (below) |
@@ -341,7 +341,7 @@ controller became a patch of its own.
 | `MacOS/kmrp-resolutions.txt` | removed if present | left by an install of 2026-10-07, the one day the installer had a resolution checklist; nothing is written for the game's list |
 | `~/Library/Preferences/com.aspyr.kotor.steam.plist` | one key | `DisplayFullScreen` set to 1 (section 11, "Fullscreen default") |
 | `~/Library/Application Support/Knights of the Old Republic/KMRP/controller.ini` | added if absent, unless `--no-controller` | the controller's settings (section 7): Windows' rumble defaults and `Style=Xbox` under `[Hud]`. A copy already there is the player's and is kept; one without a `[Hud]` section is given that section, and nothing else in it is touched. Until 2026-11-03 (handoff item 77) the file was `kmrp-controller.ini` beside `swkotor.ini`; an older one there is moved to `KMRP/controller.ini` (a copy in `backup/`, a `moved` row), put back by a failed install and kept by uninstall. Seen moved by the installer (`PORT-1.6.md`, item 77) |
-| `MacOS/kmrp-sdl3.dylib` | not installed since 2026-10-04 | SDL 3.4.16 is inside the controller patch's module (inside `kmrp.dylib` until 2026-10-07), which unpacks it to its cache and loads it from there. The library of the official macOS release, its code unchanged and its signature redone ad hoc (`THIRD_PARTY_NOTICES.md`) |
+| `MacOS/kmrp-sdl3.dylib` | not installed since 2026-10-04 | SDL 3.4.22 is inside the controller patch's module (inside `kmrp.dylib` until 2026-10-07), which unpacks it to its cache and loads it from there. The library of the official macOS release, its code unchanged and its signature redone ad hoc (`THIRD_PARTY_NOTICES.md`) |
 | `Assets/override/` | not written since 2026-10-04 | the menu sets and KMRP's artwork are in the art pack `patches/kmrp-assets.pack` since 2026-11-03 (inside `patches/kmrp.dylib` from 2026-10-04 until then), and what KMRP makes from the player's game is made by the module's code into its cache ("The menus inside the module", below) |
 | `~/Library/Caches/KMRP/<build>/` | made by the installer (since 2026-11-03), and by the game for what it lacks | KMRP's module's cache: `store/` (the artwork, 348 MB, unpacked once), `sets/<W>x<H>/` (a size's set, unpacked or blended, with what is made from the player's game: about 150 MB each) and `art-<pid>/` (this run's links to the store). The installer makes the store and the set of the size chosen and of every size the display offers that KMRP covers, with `bin/kmrp-prepare` (the module's own code in a program, `tools/kmrp-prepare.cpp`), several sizes side by side: measured on a 14" MacBook Pro (M5), 23 sizes in 6.2 s, 3.9 GB; with the final package of 2026-11-03, 7 to 8 s (`PORT-1.6.md`, items 72 and 73). Not for the Mac App Store's game, whose cache is in its container, which the installer cannot write. `--no-prepare` leaves it to the game, which makes a size the first time it runs at it. A new build starts a new folder and removes the old ones. Uninstall removes it (since 2026-11-03, as Windows' Restore Original removes its cache) |
 | `~/Library/Caches/KMRP-Controller/<build>/` | made by the game, not the installer | the controller patch's cache: `files/` (its layouts, art and SDL, unpacked once) and `run-<pid>/` (this run's links). Uninstall removes it (since 2026-11-03) |
@@ -956,7 +956,8 @@ feeds, and a rumble subsystem whose output Aspyr stubbed: `CExoInput::SetRumble`
 `PauseRumble` and `UnpauseRumble` (`0x10035738c`, `0x10035739c`, `0x1003573a2`) return
 without doing anything.
 
-**The pad** is read through SDL 3.4.16, the release the Windows installer pins, carried
+**The pad** is read through SDL 3.4.22 (3.4.16 until 2026-12-09; the first Mac build on
+3.4.22 is handoff item 204), the release the Windows installer pins, carried
 inside the patch's module and unpacked as `kmrp-sdl3.dylib` to its cache (section 7a; beside
 `KOTOR_Exe` until 2026-10-04). Apple's GameController framework, weak-linked, is used only when
 that library cannot be loaded, so the two never hold a pad at once. The prompts are drawn in
@@ -1256,8 +1257,8 @@ Steps, in the order `build.sh` runs them:
 
 1. `make dylib` in KPM's `src/KotorPatcher`: `KotorPatcher.dylib`;
 2. the map-note table (`tools/make_map_notes_table.py`);
-3. SDL 3.4.16: the official `SDL3-3.4.16.dmg`, downloaded once into `build/deps` and refused
-   unless its SHA-256 is `675660a9…87fd`;
+3. SDL 3.4.22: the official `SDL3-3.4.22.dmg`, downloaded once into `build/deps` and refused
+   unless its SHA-256 is `9f5e89a9…5231` (3.4.16's `675660a9…87fd` until 2026-12-09);
 4. `kmrp-macho` and `kmrp-guiblend`, universal (arm64, x86_64), ad-hoc signed: the two
    helpers the package carries. `kmrp-abilityicons` and `kmrp-gameart` were packaged too
    until 2026-10-04; all three of the art helpers are compiled into KMRP's module now;
@@ -1451,7 +1452,7 @@ KMRP="/Applications/KMRP Installer.app/Contents/Resources/kmrp"   # the package,
 ls "${EXE:h}/patches"                                  # k1-stray-bug-fixes-patch, k1widescreenpatch, kmrp, kmrp-controller (.dylib)
 grep -c '^\[\[patches.hooks\]\]' "${EXE:h}/patch_config.toml" # 111 with the controller patch, 85 without (the package built 2026-10-08)
 KPATCH_LOG=/tmp/kpatch.log "$EXE"                      # then: grep "DLL-only patch" /tmp/kpatch.log
-head -3 ~/Library/Logs/KMRP/controller.log             # with Debug Logs on, after a run: GetJoystickBuffer replaced, echo guard installed, SDL3 3.4.16 loaded
+head -3 ~/Library/Logs/KMRP/controller.log             # with Debug Logs on, after a run: GetJoystickBuffer replaced, echo guard installed, SDL3 3.4.22 loaded
 ```
 
 A layout-patch group that finds other bytes at one of its sites prints `[KMRP] <group>:

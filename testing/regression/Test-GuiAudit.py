@@ -557,7 +557,7 @@ class Audit:
               '--widescreen',kpm/'Patches/K1WidescreenPatch','--stray',kpm/'Patches/K1StrayBugFixes',
               '--layout',ROOT/'macos/patches/kmrp-layout','--notes',ROOT/'macos/patches/kmrp-map-notes',
               '--notes-include',ROOT/'build/macos/map-notes','--controller',ROOT/'macos/patches/kmrp-controller',
-              '--sdl',ROOT/'build/deps/SDL3-3.4.16-macos','--version',(ROOT/'macos/VERSION').read_text().strip()]
+              '--sdl',ROOT/'build/deps/SDL3-3.4.22-macos','--version',(ROOT/'macos/VERSION').read_text().strip()]
         for disabled in (False,True):
             label='without controller' if disabled else 'with controller'
             artifact=tmp/f'mac-{disabled}.kpatch'

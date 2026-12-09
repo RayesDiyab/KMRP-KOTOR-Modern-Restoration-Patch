@@ -86,14 +86,14 @@ rm -rf "$NOTES"; mkdir -p "$NOTES"
     "$ROOT/third_party/Included/K1-Area-Map-Fixes-1.0.0 by derslok/More info/source/data/note_table.bin" \
     "$NOTES/map_notes_table.inc"
 
-step "SDL 3.4.16 for the controller (the official release Windows pins too, tools/prepare_sdl3.ps1)"
-SDL_DMG="$ROOT/build/deps/SDL3-3.4.16.dmg"
-SDL_SHA=675660a9e457239af615f9e41f788612168d1639b9d2eda2957e8dace26687fd
-SDL_DIR="$ROOT/build/deps/SDL3-3.4.16-macos"
+step "SDL 3.4.22 for the controller (the official release Windows pins too, tools/prepare_sdl3.ps1)"
+SDL_DMG="$ROOT/build/deps/SDL3-3.4.22.dmg"
+SDL_SHA=9f5e89a9280b25ed82fc74f647d56fc75e5aac10da3e79851db43c9725365231
+SDL_DIR="$ROOT/build/deps/SDL3-3.4.22-macos"
 if [[ ! -f "$SDL_DIR/SDL3.framework/Versions/A/SDL3" ]]; then
     mkdir -p "$ROOT/build/deps"
     [[ -f "$SDL_DMG" ]] || curl -sSL -o "$SDL_DMG" \
-        https://github.com/libsdl-org/SDL/releases/download/release-3.4.16/SDL3-3.4.16.dmg
+        https://github.com/libsdl-org/SDL/releases/download/release-3.4.22/SDL3-3.4.22.dmg
     [[ "$(shasum -a 256 "$SDL_DMG" | cut -d' ' -f1)" == "$SDL_SHA" ]] || { print -u2 "SDL3 image hash mismatch; refusing this dependency"; exit 1; }
     SDL_MOUNT=$(mktemp -d)
     hdiutil attach -nobrowse -readonly -mountpoint "$SDL_MOUNT" "$SDL_DMG" >/dev/null

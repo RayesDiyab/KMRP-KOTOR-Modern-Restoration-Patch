@@ -135,6 +135,17 @@ proxy, and it applies the executable changes above as well.
   in the test save was long enough to see it move. Played in the maintainer's Steam game. The
   description still moves one line at a time, as it did in 1.5.1.
 
+### Changed
+
+- **SDL 3.4.22 for the controller (3.4.16 before).** The newest stable SDL release
+  (2026-12-01) reads non-Xbox pads on Windows, Linux and the Mac. Its changes since 3.4.16
+  that touch a pad: Steam Controllers have a gamepad type of their own, which KMRP never
+  reaches because it tells a Steam Controller apart by its vendor first; Switch controllers'
+  calibration falls back to defaults; rumble no longer waits on reads; no hint KMRP sets and
+  no function it loads changed. `tools/prepare_sdl3.ps1` and `macos/build.sh` pin the new
+  archives by SHA-256. The Windows controller module was built with it and the ci group
+  passed; a non-Xbox pad in game and the Mac build are not checked yet (Mac handoff item 204).
+
 ## [1.6.1] -- 2026-12-09
 
 **The released files.** Two installers, for the `v1.6.1` release, Windows and Linux;

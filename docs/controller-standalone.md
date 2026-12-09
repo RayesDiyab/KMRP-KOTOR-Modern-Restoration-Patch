@@ -112,7 +112,7 @@ metrics (`build-inputs\swpc_tex_gui.erf`).
 | 640 | badge, cue and layout-glyph textures, `kmr?...`: one per controller family (Xbox `p`, PlayStation `s`, Switch `n`, Steam Deck `d`) |
 | 280 | focused-state badge textures, `kmf?...` (section 3) |
 | 10 | Controller Layout backdrop and edge art |
-| 1 | `kmrp-sdl3.dll`, SDL 3.4.16, for non-Xbox pads |
+| 1 | `kmrp-sdl3.dll`, SDL 3.4.22, for non-Xbox pads |
 
 These are the counts of the build above. **Since 2026-10-18** `build_art` adds 43
 textures for controller remapping: `kmr?rm<code>`, ten per family, and the three

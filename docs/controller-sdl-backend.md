@@ -7,7 +7,7 @@ Compilation and installer tests are separate from runtime and hardware coverage.
 
 ## Implementation
 
-Xbox remains on Windows XInput. KMRP also carries the official SDL 3.4.16 **x86**
+Xbox remains on Windows XInput. KMRP also carries the official SDL 3.4.22 **x86** (3.4.16 until 2026-12-09)
 library: since 2026-10-04 inside the module, which unpacks it to its own
 temporary folder as `kmrp-sdl3.dll`; before that, installed beside the game with
 its licence. Since 2026-10-05 the module that reads the pad is the controller
@@ -83,9 +83,10 @@ rear buttons: the existing KMRP mapping exposes none of these.
 ## Dependency and ownership
 
 [`prepare_sdl3.ps1`](../tools/prepare_sdl3.ps1) downloads the pinned official
-[VC SDK release](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.16),
+[VC SDK release](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.22),
 requires archive SHA-256
-`1A784CB2A5C64D56FE7A62090FE9D242D9865F235E4EA9678F1A6BA4E693E7DE`,
+`8E2ABF2C6A0D91593B1CC9AF6DA5368F916DA7FC8DEFAE1BB1921247BA30954B`
+(the digest GitHub publishes for `SDL3-devel-3.4.22-VC.zip`),
 and verifies the DLL's PE machine is `0x014C`. The SDK remains in ignored
 `build/deps`; no binary is added to version control. The module loads only the
 adjacent KMRP-named DLL, with dependency lookup restricted to its directory and

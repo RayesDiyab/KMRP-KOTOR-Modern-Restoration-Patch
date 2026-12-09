@@ -576,8 +576,9 @@ actually produced.
 
 ## SDL3
 
-The optional controller component ships unmodified **SDL 3.4.16, Windows x86**
-from the [official SDL release](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.16).
+The optional controller component ships unmodified **SDL 3.4.22, Windows x86**
+from the [official SDL release](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.22)
+(3.4.16 until 2026-12-09).
 Since 2026-10-04 it is carried inside KMRP's patch module, which unpacks it to
 its own temporary folder as `kmrp-sdl3.dll` and loads it from there; nothing named
 SDL is installed beside the game. The original zlib licence travels in
@@ -587,7 +588,7 @@ that name to avoid taking ownership of another mod's `SDL3.dll`.) The build down
 `build/deps`; see [the backend reference](docs/controller-sdl-backend.md).
 
 The macOS package ships the same release's macOS library (`SDL3.framework` from the
-official `SDL3-3.4.16.dmg`, SHA-256-pinned by `macos/build.sh`) as
+official `SDL3-3.4.22.dmg` since 2026-12-09, `SDL3-3.4.16.dmg` before, SHA-256-pinned by `macos/build.sh`) as
 `engine/kmrp-sdl3.dylib`, installed beside the game in `Contents/MacOS` (in
 `Contents/MacOS/patches` beside the controller module until 2026-10-01). Its code is unchanged; its ad-hoc signature is redone,
 because the release's seals the framework's `Info.plist`, which the bare library

@@ -1,7 +1,7 @@
 // KMRP for macOS, controller support: the SDL3 backend.
 //
 // The Mac port of src/controller-native/K1ControllerBackend.cpp's SDL path, and read against
-// it: the same official SDL release (3.4.16), loaded the same way (by full path, from beside
+// it: the same official SDL release (3.4.22), loaded the same way (by full path, from beside
 // this module or else beside the game, as kmrp-sdl3.dylib; Windows loads kmrp-sdl3.dll), the
 // same hints, the same
 // button and axis normalisation, and the same choice of pad (the one last used, rescanned

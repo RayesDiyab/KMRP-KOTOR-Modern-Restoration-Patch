@@ -2,7 +2,7 @@
 //
 // Not the game's own pad layer: Aspyr's port carries SDL 2.0.7 (2017) behind a DirectInput
 // joystick emulation, and its controller list stops at the PS4 pad, so a DualSense does
-// nothing in it (seen 2026-09-29). The pad is read through SDL 3.4.16 instead, the release
+// nothing in it (seen 2026-09-29). The pad is read through SDL 3.4.22 instead, the release
 // the Windows build ships (backend_sdl.cpp), and, only when kmrp-sdl3.dylib is missing,
 // through Apple's GameController framework, which is weak-linked: on a system without it
 // the module still loads and reports no pad.

@@ -80,7 +80,7 @@ LICENSES = {
     # MIT: KOTOR Patch Manager's three memory-safety fixes and Saul0097's controller
     # sources are part of the module. zlib: SDL, which the module carries whole.
     'licenses/LICENSE-KOTOR-PATCH-MANAGER.txt': ROOT / 'third_party/Kotor-Patch-Manager/LICENSE',
-    'licenses/SDL3-LICENSE.txt': ROOT / 'build/deps/SDL3-3.4.16/LICENSE.txt',
+    'licenses/SDL3-LICENSE.txt': ROOT / 'build/deps/SDL3-3.4.22/LICENSE.txt',
 }
 # The module's own callbacks and what each is handed.
 PARAMETERS = {
