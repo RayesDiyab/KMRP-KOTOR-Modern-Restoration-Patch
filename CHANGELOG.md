@@ -122,6 +122,47 @@ proxy, and it applies the executable changes above as well.
 
 ## [Unreleased]
 
+### Letters' bottom row lost at text sizes between the whole ones (macOS)
+
+Issue [#141](https://github.com/RayesDiyab/KMRP-KOTOR-Modern-Restoration-Patch/issues/141):
+with Subtitles & Body above 50%, the dialogue's letters lost their bottom row of pixels. The
+maintainer, at 60% on the Mac (2026-12-10): o, c, e and d flat at the foot, g's tail drawn
+normally.
+
+**Why.** A font's height at a text size was its 50% height times the size, a fraction: 22 px
+times 1.2 is 26.4 for the subtitles' font at 60%. The atlas maker (`K1AtlasAtSize.h`) makes
+every cell a whole number of texels high, rounded up (27), and the game's text draw
+(`0x1001bcb04` on the Mac) maps a glyph's whole cell onto a quad `fontheight` high (26.4 px).
+27 rows in 26.4 pixels lose one. Where it falls on a line's pixels decides which: on a letter
+that stands on the line it was the foot; a descender went on below it.
+
+| Size (subtitles' font) | Height before | Cell | Now |
+| --- | --- | --- | --- |
+| 50% | 22 | 22 | 22, as before |
+| 55% | 24.2 | 25 | 24 |
+| 60% | 26.4 | 27 | 26 |
+| 100% | 44 | 44 | 44, as before |
+
+**The fix.** A font's height at a text size is put on the nearest whole pixel as drawn
+(`KmrpAtlasAtSize::SizedOnWholePixels` in `K1AtlasAtSize.h`), at both places it is worked
+out: `FontSizes` and the metrics hook `KmrpFontMetricsLoaded`
+(`macos/patches/kmrp-assets/fonts.cpp`, `SizedAt`), so the hook finds the cached font already
+at it. Cell and quad are then the same height, one texel to one pixel. Text moves by at most
+half a pixel from the size it had. The cache's font names hold the size, so new files are
+made at the first start; the old ones stay unused.
+
+**Tested** (2026-12-10, Steam game, 1512x982, Endar Spire's first conversation): at 60% the
+cached TXI says `fontheight 0.260000` for the subtitles' font and `0.230000` for
+`fnt_d16x16b`. The letter o had 14 rows of ink in the atlas and 13 on screen before, and
+13 in both now. At 55% every letter of the first subtitle line is one row taller on
+screen than before. At 60% the subtitles still break in two lines, and the replies and
+the world are unchanged. Not looked at: other sizes, other screens, the menus' and HUD's
+sizes, Original Font and an override's font, the credits.
+
+**Windows** has the same sum in `K1RuntimeAssets.cpp` (`FontSizes`,
+`KmrpFontMetricsLoadedK1`), not changed and not looked at in the game:
+[item 27](docs/windows-changes-from-macos.md).
+
 ### HD Font in Turkish translations that write ı as í
 
 Reported on Deadly Stream on 2026-12-09 (colakson): with HD Font, a Turkish translation's

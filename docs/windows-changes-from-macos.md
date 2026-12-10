@@ -95,6 +95,7 @@ does it, checked as stated), **doc** (a Windows document to correct).
 | 24 | Message popup: the widening step follows the screen (40 px at 720 lines), so a long text no longer makes a tall, narrow box at 4K | **to do**: the same loop and the same unscaled 40 on Windows (`0x006253A0`); not looked at on Windows |
 | 25 | Xbox-style HUD: the combat-mode message's picture, gaps and widths from the font's line height (the picture was 22 px at any size, and the first text broke in two lines at 4K) | **to do**: `K1XboxHud.cpp` has the same 22 and 9; not looked at on Windows. *Later built on Windows as a line and three eighths; since 2026-12-08 (issue 131) the picture is `KmrpGlyphSize::SquarePictureSide` of the line, its glyph 80% of the line ([`controller-glyph-sizing.md`](controller-glyph-sizing.md))* |
 | 26 | The store row's stack count: width, height and place below the row's top follow the icon (it stood beside the icon's upper corner at 4K) | **to do**: Windows scales only the inventory's label; not looked at on Windows |
+| 27 | Text sizes between the whole ones: a font's height put on a whole pixel, so a letter's bottom row is not lost (issue 141) | **to do**: `FontSizes` and `KmrpFontMetricsLoadedK1` in `src/controller-native/K1RuntimeAssets.cpp` still multiply; not looked at on Windows |
 
 ## 1. Message popups fitted to their contents
 
@@ -994,3 +995,29 @@ the game's 37 at its own size (56 - 19). The code is in the file's comment.
 rule as the inventory's. The workbench's rows were not looked at on the Mac.
 
 **Windows, 2026-10-09: ported, and seen right in the game by the maintainer that day (Steam, 3440x1440).** Windows' block differs from the Mac's: at `0x006C2704` the game makes the label 21 wide (42 for three digits or more) whatever the screen, as tall as the icon, at the row's top. The 49 bytes are rewritten by the inventory's rule, 21s or 42s wide and 19s tall with its top at the icon less its height (`STORE_COUNT` in `tools/build_native_engine.py`, two run-time fields; `StoreCountOffset` in `ResolutionPatch`).
+
+## 27. Text sizes between the whole ones: a letter's bottom row
+
+**Reported** in issue 141 (macOS) and shown by the maintainer on the Mac on 2026-12-10, at
+Subtitles 60%: the bottom row of pixels missing from o, c, e and d, g's tail drawn normally.
+Fixed on the Mac that day and seen right in the game (CHANGELOG, Unreleased, "Letters' bottom
+row lost at text sizes between the whole ones").
+
+**What happens.** `FontSizes` makes a font's height at a text size its 50% height times the
+size, a fraction (26.4 px for the subtitles' font at 60%). `K1AtlasAtSize.h` makes each cell
+a whole number of texels high, rounded up (27), and the game's text draw maps the whole cell
+onto a quad `fontheight` high, so one of the 27 rows is lost.
+
+**The Mac's repair:** `KmrpAtlasAtSize::SizedOnWholePixels` (shared, in `K1AtlasAtSize.h`)
+puts the height on the nearest whole pixel as drawn (the credits' fonts by height / 480).
+`macos/patches/kmrp-assets/fonts.cpp` calls it through `SizedAt` in `FontSizes` and in the
+metrics hook, which must give the same number or it scales the cached font's five metrics,
+`texturewidth` with them, back to the fraction.
+
+**For Windows.** The same two places in `src/controller-native/K1RuntimeAssets.cpp`:
+`sized = target * scale` in `FontSizes`, and `target` in `KmrpFontMetricsLoadedK1`, each
+through `SizedOnWholePixels` with `height / kCreditsScaleBase` for the credits' fonts.
+`testing/regression/override_font_metrics_harness.cpp` asserts the old products
+(`font.info[1]==sizedTarget`, `next*(sizePercent/50.0f)`) and needs the same rounding.
+Whether the Windows draw loses the row too was not looked at; it maps the cell the same way
+(the line step from its v span, `0x0045AA53`).

@@ -66,6 +66,26 @@ namespace KmrpAtlasAtSize {
 constexpr int kGap = 2;            // texels between cells, and between rows
 constexpr int kLargestSide = 4096; // 64 MB of 32-bit texels; the 32-bit game's limit here
 
+// A font's height at a text size, its `target` at the default size times `scale`, put on a whole
+// pixel as drawn (issue 141, 2026-12-10). Build makes every cell a whole number of texels high,
+// rounded up, and Draw maps a glyph's whole cell onto a quad `fontheight` high (the Mac's
+// 0x1001bcb04, its quad's top and foot local_34 and local_34 + fontheight x 100 / the screen's
+// height). With `fontheight` a fraction the two disagree: Subtitles at 60% made fnt_d16x16b
+// 19 x 1.2 = 22.8 px high in 23-texel cells, and the texture's 23 rows squeezed into 22.8 lost
+// one, the foot of every letter standing on the line (o, c, e, d) while a descender's tail, g's,
+// went on below it; 55% (20.9 in 21) lost it less often, 50% and 100% (19 and 38) never. A whole
+// size makes cell and quad the same, one texel to one pixel. The text moves by at most half a
+// pixel from its fraction. `drawnPerSized`: the screen's pixels for one of the TXI's (the credits'
+// fonts, which the game draws at their TXI's size times its height / 480), else 1.
+inline float SizedOnWholePixels(float target, float scale, float drawnPerSized = 1.0f)
+{
+    const double perSized = drawnPerSized > 0.0f ? drawnPerSized : 1.0;
+    const double drawn = static_cast<double>(target) * scale * perSized * 100.0;
+    if (!(drawn > 0.0) || !(drawn < 1.0e6)) return target * scale;
+    const double whole = (std::max)(1.0, std::round(drawn));
+    return static_cast<float>(whole / 100.0 / perSized);
+}
+
 // One axis's weights for output texel `o` of a cell `inLength` source texels long, drawn
 // `scale` times its size, `offset` texels into its new length. Source texels outside the
 // cell are index -1 (the background).
