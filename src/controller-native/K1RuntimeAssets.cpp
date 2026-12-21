@@ -752,6 +752,22 @@ constexpr int kCreditsFontHeight = 720;
 constexpr float kCreditsScaleBase = 480.0f;
 bool CreditsFont(unsigned i) { return i >= 9 && i <= 11; }
 
+// A font's index in fontNames for its lower-case name, or -1 (macOS fonts.cpp IndexOf).
+int FontIndex(const char* lower)
+{
+    for (unsigned i = 0; i < sizeof(fontNames) / sizeof(fontNames[0]); ++i)
+        if (std::strcmp(lower, fontNames[i]) == 0) return static_cast<int>(i);
+    return -1;
+}
+
+// A font's height at the text size in use, on a whole pixel as drawn
+// (SizedOnWholePixels; issues 141 and 147).
+float SizedAt(unsigned i, int height, float target, float scale)
+{
+    const float perSized = CreditsFont(i) && height > 0 ? static_cast<float>(height) / kCreditsScaleBase : 1.0f;
+    return KmrpAtlasAtSize::SizedOnWholePixels(target, scale, perSized);
+}
+
 // The size a font is drawn at on a screen `height` lines high: `target` at the default
 // text size (also what an Override font of that name is drawn at,
 // KmrpFontMetricsLoadedK1), `sized` at the text size in use. `drawn` is the size its
@@ -763,7 +779,7 @@ bool FontSizes(unsigned i, int height, float& target, float& sized, float& drawn
     const float reference = static_cast<float>(kFontSizeReference[i]) * kSizeReferenceScale / kHdBakeScale;
     const float scale = static_cast<float>(KmrpTextSizeForFontK1(fontNames[i])) / KmrpTextOptions::Default;
     target = CreditsFont(i) ? FontTargetHeight(reference, kCreditsFontHeight) : FontTargetHeight(reference, height);
-    sized = target * scale;
+    sized = SizedAt(i, height, target, scale);
     drawn = CreditsFont(i) && height > 0 ? sized * static_cast<float>(height) / kCreditsScaleBase : sized;
     return target > 0.0f;
 }
@@ -1905,7 +1921,10 @@ extern "C" void __cdecl KmrpFontMetricsLoadedK1(void* object)
     if (found == overrideFontHeights.end()) return;
     const float own = info[1];
     if (!(own > 0.001f) || !(own < 100.0f)) return;
-    const float target = found->second * (static_cast<float>(KmrpTextSizeForFontK1(name)) / KmrpTextOptions::Default);
+    const int index = FontIndex(name);
+    if (index < 0) return;
+    const float target = SizedAt(static_cast<unsigned>(index), fontHeight, found->second,
+                                 static_cast<float>(KmrpTextSizeForFontK1(name)) / KmrpTextOptions::Default);
     const float factor = target / own;
     if (!(factor > 0.01f) || !(factor < 128.0f) || own == target) return;
     for (int field = 1; field <= 5; ++field) info[field] *= factor;

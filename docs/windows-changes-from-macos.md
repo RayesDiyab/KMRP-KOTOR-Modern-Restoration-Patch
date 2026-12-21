@@ -95,7 +95,7 @@ does it, checked as stated), **doc** (a Windows document to correct).
 | 24 | Message popup: the widening step follows the screen (40 px at 720 lines), so a long text no longer makes a tall, narrow box at 4K | **to do**: the same loop and the same unscaled 40 on Windows (`0x006253A0`); not looked at on Windows |
 | 25 | Xbox-style HUD: the combat-mode message's picture, gaps and widths from the font's line height (the picture was 22 px at any size, and the first text broke in two lines at 4K) | **to do**: `K1XboxHud.cpp` has the same 22 and 9; not looked at on Windows. *Later built on Windows as a line and three eighths; since 2026-12-08 (issue 131) the picture is `KmrpGlyphSize::SquarePictureSide` of the line, its glyph 80% of the line ([`controller-glyph-sizing.md`](controller-glyph-sizing.md))* |
 | 26 | The store row's stack count: width, height and place below the row's top follow the icon (it stood beside the icon's upper corner at 4K) | **to do**: Windows scales only the inventory's label; not looked at on Windows |
-| 27 | Text sizes between the whole ones: a font's height put on a whole pixel, so a letter's bottom row is not lost (issue 141) | **to do**: `FontSizes` and `KmrpFontMetricsLoadedK1` in `src/controller-native/K1RuntimeAssets.cpp` still multiply; not looked at on Windows |
+| 27 | Text sizes between the whole ones: a font's height put on a whole pixel, so a letter's bottom row is not lost (issue 141; Windows pause indicator candidate, issue 147) | **build only** (code changed 2026-12-21: `SizedAt` in `FontSizes`/`KmrpFontMetricsLoadedK1` in `src/controller-native/K1RuntimeAssets.cpp`, and the cell-height rounding allowance in `src/controller-native/K1AtlasAtSize.h`. Not built or run on Windows, seen working in play on Linux/Proton Experimental at 2560x1440) |
 
 ## 1. Message popups fitted to their contents
 
@@ -1021,3 +1021,14 @@ through `SizedOnWholePixels` with `height / kCreditsScaleBase` for the credits' 
 (`font.info[1]==sizedTarget`, `next*(sizePercent/50.0f)`) and needs the same rounding.
 Whether the Windows draw loses the row too was not looked at; it maps the cell the same way
 (the line step from its v span, `0x0045AA53`).
+
+**Windows, 2026-12-21: ported in code, not built or run on Windows, seen working in play on Linux/Proton Experimental at 2560x1440.**
+`SizedAt` in `src/controller-native/K1RuntimeAssets.cpp` calls
+`KmrpAtlasAtSize::SizedOnWholePixels` in `FontSizes` and `KmrpFontMetricsLoadedK1`
+(through `FontIndex`), as `macos/patches/kmrp-assets/fonts.cpp` does. Shared
+`K1AtlasAtSize::Build` allows `1e-6 * cellHeight` for float rounding (4K 69%/70%
+fnt_d16x16b 67/68 -> 66/67); fractional cells still round up. Updated
+`override_font_metrics_harness.cpp`, `Test-OverrideFontMetrics.py`, `Test-AtlasAtSize.py`.
+Portable checks passed. The Windows build and harnesses were not run. The issue 147 pause
+indicator was seen working in play on Linux/Proton Experimental at 2560x1440, while Windows 4K is
+not verified.

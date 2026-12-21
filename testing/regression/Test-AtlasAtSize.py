@@ -33,6 +33,8 @@ checked:
     scale squared (within 3%), and its ink's middle across within 0.6 texel of the
     source's, scaled and centred.
 
+Actual drawn sizes at 3840x2160 (issue 147) are checked whole-pixel, with a fractional control.
+
 The checks are first run on fnt_d16x16b made the old way (the whole atlas scaled by 1/6, as
 at 800x600): the width check and the corner check must both fail on it, so a check that
 passes everything is caught.
@@ -110,6 +112,28 @@ def at_height(source: Path, scale: float, target: Path) -> None:
             line = f'{parts[0]} {float(parts[1]) * scale:.6f}'
         out.append(line)
     target.write_text('\n'.join(out) + '\n', encoding='latin-1', newline='\n')
+
+
+def at_sized(source: Path, sized, own, target: Path) -> None:
+    """The TXI as FontTxiAtHeight makes it (K1RuntimeAssets.cpp), drawn at `sized` px."""
+    factor = float(sized) / float(own)
+    out = []
+    for line in source.read_text(encoding='latin-1').splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and parts[0] in ('fontheight', 'baselineheight', 'texturewidth', 'spacingR', 'spacingB'):
+            try:
+                value = float(parts[1])
+                line = f'{parts[0]} {float(sized) if parts[0] == "fontheight" else value * factor:.6f}'
+            except ValueError:
+                pass
+        out.append(line)
+    target.write_text('\n'.join(out) + '\n', encoding='latin-1', newline='\n')
+
+
+def cell_height(source_height, scale):
+    """Build's cell height: source height times scale, rounded up past 1e-6 (issue 147)."""
+    height = source_height * scale
+    return max(1, int(np.ceil(height - height * 1e-6)))
 
 
 def boxes(upper, lower, side):
@@ -239,7 +263,7 @@ def main() -> int:
         check(len(heights) <= 1, f'{label}: cell heights {sorted(heights)}, the line step must be one')
         src_heights = {b - t for (l, t, r, b), u in zip(src_boxes, used) if u}
         if len(heights) == 1 and len(src_heights) == 1:
-            want_h = int(np.ceil(next(iter(src_heights)) * scale - 1e-6))
+            want_h = cell_height(next(iter(src_heights)), scale)
             check(heights == {want_h}, f'{label}: cells {heights} tall, {want_h} wanted (rounded up)')
         seen = np.zeros((size + 2, size + 2), dtype=np.uint8)
         for l, t, r, b in set(nb for nb, u in zip(new_boxes, used) if u):
@@ -279,8 +303,43 @@ def main() -> int:
             if abs(ys_new - ys_src * scale) > VERTICAL:
                 check(False, f'{label}: place {code} ink {ys_new:.3f} down its cell, {ys_src * scale:.3f} wanted')
                 break
-    print(f'{len(jobs)} atlases made; widths within {widest:.5f} px of whole pixels; '
+    main_atlases = len(jobs)
+    # Issue 147: drawn sizes at 3840x2160, and a +1e-4 fractional control.
+    cases = [('fnt_d16x16b', 2160, 69, 0.66, 66, False), ('fnt_d16x16b', 2160, 70, 0.67, 67, False),
+             ('fnt_credits', 2160, 69, 0.26222223, 118, False), ('fnt_d16x16b', 2160, None, 0.66, 67, True)]
+    jobs, meta = [], []
+    for name, lines, percent, sized, expected_px, control in cases:
+        source = ATLASES / f'{name}.txi'
+        head, upper, lower = read_txi(source)
+        own, sized_f = np.float32(float(head['fontheight'])), np.float32(sized)
+        src_h = next(iter({b - t for l, t, r, b in boxes(upper, lower, Image.open(ATLASES / f'{name}.tga').size[0]) if r > l}))
+        drawn = np.float32(sized_f * np.float32(lines) / np.float32(480.0)) if name == 'fnt_credits' else sized_f
+        if not control:
+            check(abs(float(drawn) * 100 - expected_px) < 1e-4,
+                  f'{name} {lines} lines {percent}%: drawn {float(drawn):.8f} px, {expected_px} wanted')
+        scale_arg = (66.0 + 1e-4) / src_h if control else float(np.float32(drawn / own))
+        metric_arg = float(np.float32(sized_f / drawn)) if name == 'fnt_credits' else 1.0
+        label = 'control +1e-4' if control else f'{name} {lines} lines {percent}%'
+        stem = out / ('control' if control else f'drawn-{name}-{lines}-{percent}')
+        tin = stem.with_name(stem.name + '-in.txi')
+        at_sized(source, sized_f, own, tin)
+        jobs.append((ATLASES / f'{name}.tga', tin, f'{scale_arg:.17g}', f'{metric_arg:.17g}',
+                     stem.with_suffix('.tga'), stem.with_suffix('.txi')))
+        meta.append((label, expected_px, src_h * scale_arg, 66.0 * (1 + 1e-6) if control else expected_px + 1e-6))
+    sides = run(exe, out, jobs)
+    check(len(sides) == len(jobs), f'the harness answered for all {len(jobs)} drawn-size/control atlases')
+    for job, (label, expected_px, raw, least_raw), size in zip(jobs, meta, sides):
+        if size < 1:
+            check(False, f'{label}: made')
+            continue
+        _, upper, lower = read_txi(job[5])
+        used = np.array([u1 > u0 for (u0, _), (u1, _) in zip(upper, lower)])
+        heights = {b - t for (l, t, r, b), u in zip(boxes(upper, lower, size), used) if u}
+        check(heights == {expected_px}, f'{label}: cell heights {sorted(heights)}, {expected_px} wanted')
+        check(raw > least_raw, f'{label}: raw height {raw:.8f} is not above {least_raw:.8f} (regression)')
+    print(f'{main_atlases} atlases made; widths within {widest:.5f} px of whole pixels; '
           f'glyphs within {worst_y:.4f} texel of their place top to bottom')
+    print(f'{len(cases)} drawn-size cases checked')
     print(f'{len(failures)} failure(s)')
     return 1 if failures else 0
 

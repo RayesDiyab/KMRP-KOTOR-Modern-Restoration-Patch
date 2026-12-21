@@ -69,6 +69,14 @@ struct FontFixture {
     void loaded() {KmrpFontMetricsLoadedK1(texture.data());}
 };
 bool CloseEnough(float a,float b) {return std::fabs(a-b)<=(std::max)(1e-6f,std::fabs(b)*2e-6f);}
+// Independent copy of SizedOnWholePixels (K1AtlasAtSize.h), so expectations are not the code they check.
+float WholeSize(float target,float scale,float perSized) {
+    const double per=perSized>0.0f?perSized:1.0;
+    const double drawn=static_cast<double>(target)*scale*per*100.0;
+    if(!(drawn>0.0)||!(drawn<1.0e6))return target*scale;
+    const double whole=(std::max)(1.0,std::round(drawn));
+    return static_cast<float>(whole/100.0/per);
+}
 
 // OverrideFontFitted (2026-11-08) on the fixture Test-OverrideFontMetrics.py puts in the
 // Override folder beside this program: dialogfont10x10 a KMRP HD atlas (square, 2048 since issue 122,
@@ -188,10 +196,43 @@ void TestAtlasSizeOverflow() {
     std::cout<<"PASS: the atlas maker refuses a header whose pixel size wraps 32 bits and a new size past its largest side.\n";
 }
 
+// Whole-pixel heights (issues 141 and 147) at 3840x2160 for fnt_d16x16b and fnt_credits.
+void TestWholePixelSizes() {
+    float target,sized,drawn;
+    for(int percent:{69,70}) {
+        testGrouped=false;testTextPercent=percent;
+        assert(FontSizes(15,2160,target,sized,drawn) && std::fabs(target-0.48f)<1e-6f);
+        const float expected=percent==69?0.66f:0.67f;
+        assert(std::fabs(sized-expected)<1e-6f && drawn==sized && std::fabs(sized-WholeSize(target,percent/50.0f,1.0f))<1e-6f);
+        assert(std::fabs(sized*100.0f-std::round(sized*100.0f))<1e-4f && std::fabs(target*(percent/50.0f)-sized)>1e-3f);
+    }
+    testGrouped=false;testTextPercent=69;const float perSized=2160.0f/480.0f;
+    assert(FontSizes(9,2160,target,sized,drawn) && std::fabs(target-0.19f)<1e-6f && std::fabs(sized-WholeSize(target,69/50.0f,perSized))<1e-6f);
+    assert(std::fabs(drawn*100.0f-118.0f)<1e-4f && std::round(drawn*100.0f)==118 && std::fabs(drawn-sized*perSized)<1e-6f && target*(69/50.0f)!=sized);
+    std::cout<<"PASS: whole-pixel heights at 3840x2160: fnt_d16x16b at 69%/70% (0.66/0.67) and fnt_credits at 69% (118 px drawn).\n";
+}
+
+// The metrics hook gives the cached font the same whole-pixel height as FontSizes (issues 141, 147).
+void TestWholePixelHook() {
+    const char* names[]={"fnt_d16x16b","fnt_credits"};const unsigned indices[]={15,9};
+    for(unsigned k=0;k<2;++k)for(int percent:{69,70}) {
+        testGrouped=false;testTextPercent=percent;fontHeight=2160;
+        float target,sized,drawn;
+        assert(FontSizes(indices[k],2160,target,sized,drawn));FontFixture font(names[k]);font.info[1]=0.19f;const auto original=font.info;
+        overrideFontHeights.clear();overrideFontHeights[names[k]]=target;font.loaded();assert(font.info[1]==sized);
+        for(unsigned i=1;i<=5;++i)assert(CloseEnough(font.info[i],original[i]*(sized/original[1])));
+        const auto adjusted=font.info;font.loaded();assert(font.info==adjusted);
+    }
+    testTextPercent=50;testGrouped=false;fontHeight=720;overrideFontHeights.clear();
+    std::cout<<"PASS: the metrics hook finds the FontSizes whole-pixel height for fnt_d16x16b and fnt_credits at 69% and 70% on 2160 lines, idempotently.\n";
+}
+
 int main(int argc,char** argv) {
     assert(argc==2);std::ifstream input(argv[1]);assert(input);
     TestAtlasSizeOverflow();
     TestOverrideFit();
+    TestWholePixelSizes();
+    TestWholePixelHook();
     for(const char* font:fontNames)assert(KmrpRuntimeIsFontK1(font));
     assert(KmrpRuntimeIsFontK1("FNT_CONSOLE"));
     assert(!KmrpRuntimeIsFontK1(nullptr) && !KmrpRuntimeIsFontK1("") && !KmrpRuntimeIsFontK1("NormCubeMap"));
@@ -200,12 +241,15 @@ int main(int argc,char** argv) {
     for(unsigned i=0;i<18;++i){assert(KmrpTextOptions::FontGroup(fontNames[i])==expectedGroups[i]);groupsByName[fontNames[i]]=expectedGroups[i];}
     std::string name;float target,shared;int screenHeight;std::array<float,5> metrics;unsigned cases=0;
     while(input>>name>>target>>metrics[0]>>metrics[1]>>metrics[2]>>metrics[3]>>metrics[4]>>screenHeight>>shared) {
-        assert(FontTargetHeight(shared,screenHeight)==target);
+        const bool credits=name=="fnt_credits"||name=="fnt_creditsa"||name=="fnt_creditsb";
+        assert(FontTargetHeight(shared,credits?720:screenHeight)==target);
+        fontHeight=screenHeight;
+        const float perSized=credits&&fontHeight>0?static_cast<float>(fontHeight)/480.0f:1.0f;
         for(int selectedPercent:{25,50,75,100,-1}) for(float translationSize:{1.0f,0.8f}) {
             testGrouped=selectedPercent<0;
             const int sizePercent=testGrouped?mixedSizes[groupsByName.at(name)]:selectedPercent;
             testTextPercent=sizePercent;
-            const float sizedTarget=target*(sizePercent/50.0f);
+            const float sizedTarget=WholeSize(target,sizePercent/50.0f,perSized);
             FontFixture font(name);
             for(unsigned i=0;i<5;++i)font.info[i+1]=metrics[i]*translationSize;
             const auto original=font.info;const auto texture=font.texture;
@@ -224,8 +268,9 @@ int main(int argc,char** argv) {
             // target before the next caller; switching back must not compound.
             for(float next:{target*1.25f,target*0.75f,target}) {
                 font.info=original;overrideFontHeights[name]=next;font.loaded();
-                assert(font.info[1]==next*(sizePercent/50.0f));
-                for(unsigned i=1;i<=5;++i)assert(CloseEnough(font.info[i],original[i]*next*(sizePercent/50.0f)/original[1]));
+                const float expected=WholeSize(next,sizePercent/50.0f,perSized);
+                assert(font.info[1]==expected);
+                for(unsigned i=1;i<=5;++i)assert(CloseEnough(font.info[i],original[i]*expected/original[1]));
             }
             // Unknown/unoverridden fonts are completely unchanged.
             overrideFontHeights.clear();font.info=original;font.loaded();assert(font.info==original);

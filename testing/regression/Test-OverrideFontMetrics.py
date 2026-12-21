@@ -74,7 +74,10 @@ def main():
                     return float(match[1]) if match else 0.0
                 # The height the build works out for this size (hd_font_sizes.shared_font_txi,
                 # the TXI the blend helper is given), which the module must reach too.
-                height=field(sizes.shared_font_txi(name,int(size.split('x')[1])).decode(),'fontheight')
+                # K1RuntimeAssets.cpp FontSizes: the credits' target is kCreditsFontHeight =
+                # 720; other fonts' is the screen's height.
+                target_height=720 if name in ('fnt_credits','fnt_creditsa','fnt_creditsb') else int(size.split('x')[1])
+                height=field(sizes.shared_font_txi(name,target_height).decode(),'fontheight')
                 # The runtime's reference height: the size table's, baked at 6x, at the 3x the
                 # text sizes are reckoned from, in single precision (K1RuntimeAssets.cpp).
                 f32=lambda v:struct.unpack('<f',struct.pack('<f',v))[0]

@@ -77,6 +77,7 @@ constexpr int kLargestSide = 4096; // 64 MB of 32-bit texels; the 32-bit game's 
 // size makes cell and quad the same, one texel to one pixel. The text moves by at most half a
 // pixel from its fraction. `drawnPerSized`: the screen's pixels for one of the TXI's (the credits'
 // fonts, which the game draws at their TXI's size times its height / 480), else 1.
+// Build's ceil allows 1e-6 of the height for float rounding (issue 147).
 inline float SizedOnWholePixels(float target, float scale, float drawnPerSized = 1.0f)
 {
     const double perSized = drawnPerSized > 0.0f ? drawnPerSized : 1.0;
@@ -223,8 +224,12 @@ inline bool Build(std::vector<unsigned char>& txi, std::vector<unsigned char>& t
         // The width to the nearest pixel; the height up, so no glyph that reaches its cell's
         // foot (the underscore) loses a row: every cell of a font is as tall, so this is the
         // line step, at most a pixel more than the fraction.
+        // Allow 1e-6 of the height for float rounding in `scale` (issue 147); a
+        // genuinely fractional cell still rounds up.
+        const double cellHeight = h * scale;
+        const double slack = 1e-6 * cellHeight;
         sizes[c] = {(std::max)(1, static_cast<int>(std::lround(w * scale))),
-                    (std::max)(1, static_cast<int>(std::ceil(h * scale - 1e-6)))};
+                    (std::max)(1, static_cast<int>(std::ceil(cellHeight - slack)))};
         area += static_cast<long long>(sizes[c].first + kGap) * (sizes[c].second + kGap);
     }
     // The least power of two that holds them.
