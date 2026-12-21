@@ -122,6 +122,22 @@ proxy, and it applies the executable changes above as well.
 
 ## [Unreleased]
 
+### Whole-pixel font heights at text sizes on Windows (issues 141, 147)
+
+Windows port of the macOS fix for
+[issue #141](https://github.com/RayesDiyab/KMRP-KOTOR-Modern-Restoration-Patch/issues/141),
+and the candidate for
+[issue #147](https://github.com/RayesDiyab/KMRP-KOTOR-Modern-Restoration-Patch/issues/147)
+(verified in play on Linux/Proton Experimental at 2560x1440, Windows 4K not verified). `SizedAt`
+in `src/controller-native/K1RuntimeAssets.cpp` calls the shared
+`KmrpAtlasAtSize::SizedOnWholePixels` in `FontSizes` and
+`KmrpFontMetricsLoadedK1`, as `macos/patches/kmrp-assets/fonts.cpp` does. The shared
+`K1AtlasAtSize::Build` allows `1e-6 * cellHeight` for float rounding so an exact whole
+height is not a texel more (4K 69%/70% fnt_d16x16b 67/68 -> 66/67); fractional cells
+still round up. Updated `override_font_metrics_harness.cpp`,
+`Test-OverrideFontMetrics.py`, `Test-AtlasAtSize.py`. Portable checks passed. Not built or run on
+Windows. Seen working in play on Linux/Proton Experimental at 2560x1440. Windows 4K not verified.
+
 ### Letters' bottom row lost at text sizes between the whole ones (macOS)
 
 Issue [#141](https://github.com/RayesDiyab/KMRP-KOTOR-Modern-Restoration-Patch/issues/141):
@@ -162,6 +178,8 @@ sizes, Original Font and an override's font, the credits.
 **Windows** has the same sum in `K1RuntimeAssets.cpp` (`FontSizes`,
 `KmrpFontMetricsLoadedK1`), not changed and not looked at in the game:
 [item 27](docs/windows-changes-from-macos.md).
+
+*Updated 2026-12-21:* ported to Windows and the shared cell-height rounding fixed (entry above).
 
 ### HD Font in Turkish translations that write ı as í
 
