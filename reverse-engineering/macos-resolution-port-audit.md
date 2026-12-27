@@ -15,6 +15,54 @@ mode enumeration, and the user's resolution-popup check are distinguished below.
 | The texture-bucket and grass hooks as KMRP's | they are FTD's Stray Bug Fixes' in the shipped patches; KMRP's identical declarations are left out of its patch |
 | "combined package 84 hooks and minimal package 63"; `validate PATH_TO/kmrp.kpatch` | four patches of 16, 45, 24 and 24 hooks in the package of 2026-10-08; KMRP's file is `KMRP-macOS.kpatch` |
 
+## The desktop mode on macOS
+
+**Correction, 2026-12-27.** The whitelist check alone only helps sizes already in
+Aspyr's list. On a 32:9 display running at 5120×1440 and 60 Hz, the game's active
+KMRP 1.6.1 layout and saved size were both 3840×1080. CoreGraphics gave three
+different answers on that same main display.
+
+| Query | Result |
+| --- | --- |
+| `CGDisplayCopyDisplayMode` | 5120×1440 in both points and pixels |
+| `CGDisplayCopyAllDisplayModes` with no options | 36 modes, at most 3840×1080 |
+| Same query with `kCGDisplayShowDuplicateLowResolutionModes` | 84 modes, 5120×1440 only as the pixels of 2560×720 |
+
+With one pixel per point, Aspyr creates no Retina twins. The extra pixel size
+therefore passed KMRP's display check but was missing from the game's choices.
+Replacing Aspyr's 1344×756 preset with 5120×1440 in a local test gave a
+5120×1440 gameplay window and active KMRP layout. That loses a preset and
+works for one size. The change here keeps all three presets and adds the desktop
+to Aspyr's existing set. `DisplayOffers` also checks the active mode directly.
+
+Disassembled from the clean Steam Mac 1.4.0 `KOTOR_Exe`, 6,333,424 bytes, SHA-256
+`c1fcb8d37c702849882a17751c63ee0af7c2b9cbbc3b31b98a5f0edbc27c6d71`.
+These are preferred virtual addresses (FILE = VA − `0x100000000`).
+
+| VA | FILE | Size | Original | Change |
+| --- | --- | --- | --- | --- |
+| `0x10001df0d` | `0x1df0d` | 7 bytes | `c7 45 b0 00 04 00 00` | Detour to `KmrpAddDesktopMode`, then replay the write of 1024 |
+
+The one hook runs after the first extra size, before Aspyr filters the set
+against the desktop bounds and adds the pixel twins. The three pointers survive
+the call in callee-saved registers.
+
+```asm
+10001de34  lea r14, [rbp-0x98]    ; set of candidate modes
+10001def7  lea rbx, [rbp-0xb8]    ; SDL desktop format, width, height, refresh
+10001df01  lea r13, [rbp-0x30]    ; display index
+10001df08  call 0x10001e8e8       ; insert 1280x720, keeping unique entries
+10001df0d  mov dword ptr [rbp-0x50], 1024
+```
+
+Build `testing/regression/Test-MacDesktopMode.cpp` with `clang++ -std=c++17`
+and run it. It uses a stand-in for the insertion routine. To check the game,
+make the ultrawide the main display, restart KotOR and select the desktop size
+under Options → Graphics → Screen Resolution. Check for one entry, then restart
+and check the selection again. The general hook was built and checked against
+the Steam file. Only the single-size experiment was tested in play. The Mac
+App Store build and a Retina screen remain untested for this change.
+
 ## Confirmed missing port and repair
 
 Windows `ResolutionPatch.Apply` writes the selected width/height into the first
