@@ -221,7 +221,8 @@ def run(name, folder, timeout):
         if not Path(need).exists():
             return name, "skipped", 0.0, f"missing {need}"
     env = dict(os.environ)
-    env["PATH"] = r"C:\Program Files\dotnet;" + env["PATH"]
+    if os.name == "nt":
+        env["PATH"] = r"C:\Program Files\dotnet;" + env["PATH"]
     env.setdefault("PYTHONIOENCODING", "utf-8")
     start = time.time()
     log = folder / f"{name}.log"

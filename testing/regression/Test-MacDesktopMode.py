@@ -1,6 +1,8 @@
 """Check the Steam Mac desktop detour and its handler without a game or display."""
+import ctypes
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import tomllib
 
@@ -18,14 +20,24 @@ def check_detour():
     hook = matches[0]
     assert hook["address"] == site and hook["type"] == "detour" and hook["function"] == name, hook
     assert bytes(hook["original_bytes"]) == bytes.fromhex("c7 45 b0 00 04 00 00"), hook
+    # Replay the instruction that sets the width of Aspyr's 1024x768 preset.
+    assert not hook.get("skip_original_bytes", False), hook
     assert hook["parameters"] == [
         {"source": register, "type": "pointer"} for register in ("r14", "rbx", "r13")
     ], hook
+    return hook["function"]
 
 
 if __name__ == "__main__":
-    check_detour()
+    handler = check_detour()
     with tempfile.TemporaryDirectory() as folder:
+        # The C++ harness calls the function directly. Check the loader can find it by name too.
+        library = Path(folder) / "desktop-mode.so"
+        link = "-dynamiclib" if sys.platform == "darwin" else "-shared"
+        subprocess.run(["c++", "-std=c++17", "-O2", "-fPIC", "-fvisibility=hidden", link,
+                        ASSETS / "desktop_mode.cpp", "-o", library], check=True)
+        getattr(ctypes.CDLL(str(library)), handler)
+
         exe = Path(folder) / "desktop-mode"
         subprocess.run(["c++", "-std=c++17", "-O2", "-Wall", "-Wextra", "-Werror",
                         Path(__file__).with_suffix(".cpp"), "-o", exe], check=True)
