@@ -33,7 +33,14 @@ therefore passed KMRP's display check but was missing from the game's choices.
 Replacing Aspyr's 1344×756 preset with 5120×1440 in a local test gave a
 5120×1440 gameplay window and active KMRP layout. That loses a preset and
 works for one size. The change here keeps all three presets and adds the desktop
-to Aspyr's existing set. `DisplayOffers` also checks the active mode directly.
+to Aspyr's existing set.
+
+**What stayed unchanged.** The first revision also queried the active mode
+in `DisplayOffers`. With a temporary `swkotor.ini` on the same display, the
+original and revised checks both accepted 5120×1440, 3840×1080 and 2560×720
+and rejected 1344×756 and 12345×6789. The expanded mode list already supplied
+the missing size in pixels. We removed the extra query and left validation of
+saved sizes and menu choices unchanged.
 
 Disassembled from the clean Steam Mac 1.4.0 `KOTOR_Exe`, 6,333,424 bytes, SHA-256
 `c1fcb8d37c702849882a17751c63ee0af7c2b9cbbc3b31b98a5f0edbc27c6d71`.
@@ -55,13 +62,22 @@ the call in callee-saved registers.
 10001df0d  mov dword ptr [rbp-0x50], 1024
 ```
 
-Build `testing/regression/Test-MacDesktopMode.cpp` with `clang++ -std=c++17`
-and run it. It uses a stand-in for the insertion routine. To check the game,
-make the ultrawide the main display, restart KotOR and select the desktop size
-under Options → Graphics → Screen Resolution. Check for one entry, then restart
-and check the selection again. The general hook was built and checked against
-the Steam file. Only the single-size experiment was tested in play. The Mac
-App Store build and a Retina screen remain untested for this change.
+**Play test, 2026-12-27.** An earlier note covered only the single-size
+experiment. We then ran Steam Mac 1.4.0 with the general hook from `ad04974`,
+all three presets intact and 5120×1440 already saved. KotorPatcher logged both
+`KmrpAddDesktopMode` and `KmrpResolutionKnown`. KMRP laid out 73 screens at
+5120×1440. The game window measured 5120×1440 in play and at an in-game
+computer terminal. The subsequent cleanup produced identical machine code
+for the desktop hook and the same 48 hook declarations. We checked that build
+offline. The Mac App Store edition and physical Retina hardware remain untested.
+
+**How to verify.** On macOS or Linux with Python 3.11+ and a C++17 compiler, run
+`python3 testing/run_regression.py --only Test-MacDesktopMode`. It checks the
+detour, register order and original bytes, then calls the exported handler
+with a stand-in that records each insertion. Aspyr owns deduplication and
+the later Retina pass. To check the remaining in-game steps, start at a lower
+resolution, look for one desktop entry under Options → Graphics → Screen
+Resolution, select it and restart to verify that the selection persists.
 
 ## Confirmed missing port and repair
 

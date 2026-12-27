@@ -72,7 +72,6 @@ bool DisplayOffers(int width, int height) {
     void* cg = dlopen("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", RTLD_LAZY | RTLD_LOCAL);
     if (!cg) return false;
     const auto mainDisplay = reinterpret_cast<uint32_t (*)()>(dlsym(cg, "CGMainDisplayID"));
-    const auto copyCurrent = reinterpret_cast<void* (*)(uint32_t)>(dlsym(cg, "CGDisplayCopyDisplayMode"));
     const auto copyModes = reinterpret_cast<void* (*)(uint32_t, void*)>(dlsym(cg, "CGDisplayCopyAllDisplayModes"));
     const auto modeWidth = reinterpret_cast<size_t (*)(void*)>(dlsym(cg, "CGDisplayModeGetWidth"));
     const auto modeHeight = reinterpret_cast<size_t (*)(void*)>(dlsym(cg, "CGDisplayModeGetHeight"));
@@ -97,25 +96,14 @@ bool DisplayOffers(int width, int height) {
         options = createDictionary(nullptr, keys, values, 1, keyCallbacks, valueCallbacks);
     }
     bool offered = false;
-    if (mainDisplay && modeWidth && modeHeight && pixelWidth && pixelHeight && release) {
-        const auto display = mainDisplay();
-        const auto matches = [&](void* mode) {
-            const auto w = static_cast<size_t>(width), h = static_cast<size_t>(height);
-            return (modeWidth(mode) == w && modeHeight(mode) == h) || (pixelWidth(mode) == w && pixelHeight(mode) == h);
-        };
-        // The active mode need not be in the list, even with scaled modes requested.
-        // Check it for both the saved resolution and the in-game list.
-        if (copyCurrent) {
-            if (void* current = copyCurrent(display)) {
-                offered = matches(current);
-                release(current);
+    if (mainDisplay && copyModes && modeWidth && modeHeight && pixelWidth && pixelHeight && count && at && release) {
+        if (void* modes = copyModes(mainDisplay(), options)) {
+            for (long i = 0, n = count(modes); i < n && !offered; i++) {
+                void* mode = at(modes, i);
+                const auto w = static_cast<size_t>(width), h = static_cast<size_t>(height);
+                offered = (modeWidth(mode) == w && modeHeight(mode) == h) || (pixelWidth(mode) == w && pixelHeight(mode) == h);
             }
-        }
-        if (!offered && copyModes && count && at) {
-            if (void* modes = copyModes(display, options)) {
-                for (long i = 0, n = count(modes); i < n && !offered; i++) offered = matches(at(modes, i));
-                release(modes);
-            }
+            release(modes);
         }
     }
     if (options && release) release(options);

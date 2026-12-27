@@ -15,17 +15,14 @@ struct DesktopMode {
 struct InsertResult { void* node; bool inserted; };
 using InsertMode = InsertResult (*)(void*, const int*, const int*, const int*,
                                     const std::uint32_t*, const int*, const bool*);
-
-void AddDesktopMode(void* modes, const DesktopMode* desktop, const int* display, InsertMode insert) {
-    if (!modes || !desktop || !display || desktop->width <= 0 || desktop->height <= 0) return;
-    // Aspyr adds pixel twins in its next pass. Inserting a pixel size here
-    // would exceed that pass's desktop bounds on a Retina display.
-    const bool hiDpi = false;
-    insert(modes, &desktop->width, &desktop->height, &desktop->refresh, &desktop->format, display, &hiDpi);
-}
+auto insertMode = reinterpret_cast<InsertMode>(0x10001e8e8);
 }  // namespace
 
 extern "C" __attribute__((visibility("default")))
 void KmrpAddDesktopMode(void* modes, const DesktopMode* desktop, const int* display) {
-    AddDesktopMode(modes, desktop, display, reinterpret_cast<InsertMode>(0x10001e8e8));
+    if (!modes || !desktop || !display || desktop->width <= 0 || desktop->height <= 0) return;
+    // Aspyr adds pixel twins in its next pass. Inserting a pixel size here
+    // would exceed that pass's desktop bounds on a Retina display.
+    const bool hiDpi = false;
+    insertMode(modes, &desktop->width, &desktop->height, &desktop->refresh, &desktop->format, display, &hiDpi);
 }

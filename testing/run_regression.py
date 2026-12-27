@@ -117,6 +117,8 @@ TESTS = {
     "Test-LiveLayout": ("full", py("Test-LiveLayout"), [], ""),
     "Test-MacAppStore": ("mac", None, [], "needs the Mac package and executable"),
     "Test-MacAssets": ("mac", None, [], "needs the Mac bank"),
+    "Test-MacDesktopMode": ("mac", py("Test-MacDesktopMode") if os.name == "posix" else None, [],
+                            "runs on macOS and Ubuntu with a C++17 compiler"),
     "Test-MacFullscreen": ("mac", None, [], "runs kmrp-mac.sh's functions on macOS"),
     "Test-MacGuiNavigation": ("mac", None, [], "needs clang on macOS"),
     "Test-MacInstaller": ("mac", None, [], "needs the Mac package"),

@@ -29,6 +29,8 @@ jobs:
       # Pillow, numpy or any game file.
       - name: Byte-compile tools/
         run: python -m compileall -q tools
+      - name: Check the Mac desktop mode detour and handler
+        run: python testing/run_regression.py --only Test-MacDesktopMode --name desktop-mode
 
   # The regression tests that need only the source and the C++ compiler
   # (testing/run_regression.py, SOURCE_ONLY): harnesses built x86 from the module's own
