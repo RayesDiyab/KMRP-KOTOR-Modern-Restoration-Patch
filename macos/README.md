@@ -239,7 +239,10 @@ Graphics options." (Windows' words since 2026-10-09; "size" and "under Options, 
 until 2026-10-08), with the size on the right. The game's
 Screen Resolution list is Aspyr's list of the display's modes (each with its twin at the
 display's pixels), of which `KmrpResolutionKnown` accepts a size when KMRP has menus for it and
-the display reports a mode of it, in points or in pixels. Nothing is written for the list. For
+the display reports a mode of it, in points or in pixels. The desktop size can be missing
+from the modes SDL lists. KMRP now includes the desktop mode SDL reads separately at startup
+([5120×1440 measurements](../reverse-engineering/macos-resolution-port-audit.md#the-desktop-mode-on-macos)).
+Nothing is written to disk for the list. For
 one day (2026-10-07) step 3 had Windows' checklist of that week, with a custom size, written
 beside `KOTOR_Exe` as `kmrp-resolutions.txt` and read by a hook in Aspyr's list builder
 (`KmrpDisplayModes`, `0x10001deca`); Windows removed its checklist that day and the Mac's went
@@ -524,6 +527,7 @@ size, fixed at start (measured: 1024x768 chosen, viewport still 1512x982, `Width
 
 | Piece | Where | What it does |
 | --- | --- | --- |
+| Desktop mode | `KmrpAddDesktopMode` at `0x10001df0d` | Passes SDL's desktop size in points to Aspyr's existing set before the Retina pass. The three presets and KMRP's display checks stay unchanged. |
 | The list | `KmrpResolutionKnown`, a detour at `0x10026f1ee`, the game's whitelist of five sizes | a size is accepted when KMRP has menus for it and the display reports a mode of it, in points or in pixels (since 2026-10-08; from 2026-10-04 any size KMRP has menus for, which listed Aspyr's own 1280x720 and 1344x756 on a display with no such mode). `kmrp-layout` no longer writes the one configured size into that whitelist (it did from 2026-10-02 to 2026-10-04: [the port audit](../reverse-engineering/macos-resolution-port-audit.md)) |
 | Retina modes | the Widescreen Patch's own hook at `0x10001de6c` | the display's pixel/point ratio always, so Aspyr's list has every mode's pixel twin whatever size the game started at. Until its adjustment of 2026-10-04 that patch gave the ratio only for a start above the point size, and KMRP's module, which still contained the patch, took the hook with a function of its own (`KMRP_DisplayModeScale`, compiled now only under `KMRP_BUNDLED_WIDESCREEN`) |
 | The switch | `KmrpModeSwitch`, a detour on the call to `ReInitAurora`, `0x10026f0ec` | before the call: the widescreen patch's target set through `K1Widescreen_SetTargetResolution`, which applies that patch's size-dependent sites again, the new size's set registered under a new alias so it is searched first, and every font's TXI read again (`0x1001f866a` over the texture array `0x100635b58`). After it: the drawing surface resized |

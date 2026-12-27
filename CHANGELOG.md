@@ -122,6 +122,14 @@ proxy, and it applies the executable changes above as well.
 
 ## [Unreleased]
 
+### Missing desktop resolution on macOS
+
+On a 5120×1440 display, the list of modes available to KotOR stopped at
+3840×1080. The game reads the current desktop mode separately. KMRP now
+adds that mode to the same set when KotOR starts, keeping the other sizes
+and the game's Retina scaling. Choose the size under Options → Graphics →
+Screen Resolution. [Measurements and checks](reverse-engineering/macos-resolution-port-audit.md#the-desktop-mode-on-macos).
+
 ### Letters' bottom row lost at text sizes between the whole ones (macOS)
 
 Issue [#141](https://github.com/RayesDiyab/KMRP-KOTOR-Modern-Restoration-Patch/issues/141):
